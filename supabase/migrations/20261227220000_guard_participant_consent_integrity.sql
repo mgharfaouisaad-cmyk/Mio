@@ -55,7 +55,8 @@ set search_path = ''
 as $$
 begin
   if current_user in ('anon', 'authenticated') and tg_op = 'UPDATE' then
-    if new.owner_id is distinct from old.owner_id
+    if new.id is distinct from old.id
+       or new.owner_id is distinct from old.owner_id
        or new.study_subject_id is distinct from old.study_subject_id
        or new.invitee_email is distinct from old.invitee_email
        or new.token_hash is distinct from old.token_hash
