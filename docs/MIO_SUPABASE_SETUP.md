@@ -30,6 +30,7 @@ Le dépôt de code est `mgharfaouisaad-cmyk/genesis-benchmark`, branche `mio-cor
 - Après connexion, Mio charge les projets et éléments de travail du compte.
 - Si la base est vide, le transfert des données locales nécessite un clic explicite ; aucun import silencieux.
 - Une fois la synchronisation activée, les modifications sont envoyées au cloud. Les suppressions sont effectuées uniquement après les actions explicites de suppression dans l'interface.
+- Le journal `mio.activity` reçoit les événements de synchronisation et de suppression ; aucune donnée des tables Benchmark/EnterOS n'est utilisée.
 - Les sauvegardes JSON locales restent disponibles.
 
 ## Variables Vercel
