@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Activity, BrainCircuit, Check, CircleHelp, FolderKanban, Plus, Search, ShieldCheck, Sparkles, Trash2, Cloud, LogOut, LockKeyhole } from "lucide-react";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
+import type { AuthChangeEvent, Session } from "@supabase/supabase-js";
 import { loadMioCloudWorkspace, saveMioWorkspaceToCloud, deleteMioCloudEntry, deleteMioCloudProject } from "@/lib/mio/repository";
 
 type Project = { id: string; name: string; description: string; createdAt: string };
@@ -96,8 +97,8 @@ export default function MioWorkspace() {
   useEffect(() => {
     const client = getSupabaseBrowserClient();
     if (!client) return;
-    client.auth.getUser().then(({ data }) => setAuthUser(data.user ? { email: data.user.email } : null));
-    const { data: listener } = client.auth.onAuthStateChange((_event, session) => {
+    client.auth.getUser().then((result: { data: { user: { email?: string } | null } }) => setAuthUser(result.data.user ? { email: result.data.user.email } : null));
+    const { data: listener } = client.auth.onAuthStateChange((_event: AuthChangeEvent, session: Session | null) => {
       setAuthUser(session?.user ? { email: session.user.email } : null);
       if (!session?.user) { setCloudConnected(false); setCloudEmpty(false); }
     });
