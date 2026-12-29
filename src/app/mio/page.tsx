@@ -44,11 +44,15 @@ export default function MioWorkspace() {
   const [draftBody, setDraftBody] = useState("");
   const [kind, setKind] = useState<Entry["kind"]>("note");
   const [ready, setReady] = useState(false);
+  const [deletedSeedProjects, setDeletedSeedProjects] = useState<string[]>([]);
+  const [deletedSeedEntries, setDeletedSeedEntries] = useState<string[]>([]);
 
   useEffect(() => {
     let savedProjects: Project[] = [];
     let savedEntries: Entry[] = [];
     let savedActive = "";
+    let savedDeletedProjects: string[] = [];
+    let savedDeletedEntries: string[] = [];
     try {
       const raw = localStorage.getItem(STORE);
       if (raw) {
@@ -56,12 +60,16 @@ export default function MioWorkspace() {
         savedProjects = Array.isArray(data.projects) ? data.projects : [];
         savedEntries = Array.isArray(data.entries) ? data.entries : [];
         savedActive = typeof data.active === "string" ? data.active : "";
+        savedDeletedProjects = Array.isArray((data as any).deletedSeedProjects) ? (data as any).deletedSeedProjects.filter((id: unknown): id is string => typeof id === "string") : [];
+        savedDeletedEntries = Array.isArray((data as any).deletedSeedEntries) ? (data as any).deletedSeedEntries.filter((id: unknown): id is string => typeof id === "string") : [];
       }
     } catch { /* Keep the original local draft untouched; seed a safe workspace in memory. */ }
     const projectIds = new Set(savedProjects.map(project => project.id));
     const entryIds = new Set(savedEntries.map(entry => entry.id));
-    const mergedProjects = [...savedProjects, ...seedProjects.filter(project => !projectIds.has(project.id))];
-    const mergedEntries = [...savedEntries, ...seedEntries.filter(entry => !entryIds.has(entry.id))];
+    const mergedProjects = [...savedProjects, ...seedProjects.filter(project => !projectIds.has(project.id) && !savedDeletedProjects.includes(project.id))];
+    const mergedEntries = [...savedEntries, ...seedEntries.filter(entry => !entryIds.has(entry.id) && !savedDeletedEntries.includes(entry.id))];
+    setDeletedSeedProjects(savedDeletedProjects);
+    setDeletedSeedEntries(savedDeletedEntries);
     setProjects(mergedProjects);
     setEntries(mergedEntries);
     setActive(mergedProjects.some(project => project.id === savedActive) ? savedActive : (mergedProjects[0]?.id ?? ""));
@@ -69,8 +77,8 @@ export default function MioWorkspace() {
   }, []);
 
   useEffect(() => {
-    if (ready) localStorage.setItem(STORE, JSON.stringify({ projects, entries, active }));
-  }, [projects, entries, active, ready]);
+    if (ready) localStorage.setItem(STORE, JSON.stringify({ projects, entries, active, deletedSeedProjects, deletedSeedEntries }));
+  }, [projects, entries, active, deletedSeedProjects, deletedSeedEntries, ready]);
 
   const current = projects.find(p => p.id === active);
   const visible = useMemo(() => entries.filter(e => e.projectId === active && (query === "" || (e.title + " " + e.body).toLowerCase().includes(query.toLowerCase()))), [entries, active, query]);
@@ -85,15 +93,21 @@ export default function MioWorkspace() {
     setEntries(v => [{ id: crypto.randomUUID(), projectId: active, kind, title: draftTitle.trim(), body: draftBody.trim(), done: false, createdAt: new Date().toISOString() }, ...v]);
     setDraftTitle(""); setDraftBody("");
   };
-  const removeEntry = (id: string) => setEntries(v => v.filter(e => e.id !== id));
+  const removeEntry = (id: string) => {
+    setEntries(v => v.filter(e => e.id !== id));
+    if (seedEntries.some(entry => entry.id === id)) setDeletedSeedEntries(v => v.includes(id) ? v : [...v, id]);
+  };
   const toggleTask = (id: string) => setEntries(v => v.map(e => e.id === id ? { ...e, done: !e.done } : e));
   const removeProject = (id: string) => {
     setProjects(v => v.filter(p => p.id !== id));
+    if (seedProjects.some(project => project.id === id)) setDeletedSeedProjects(v => v.includes(id) ? v : [...v, id]);
+    const removedSeedEntryIds = seedEntries.filter(entry => entry.projectId === id).map(entry => entry.id);
+    setDeletedSeedEntries(v => [...new Set([...v, ...removedSeedEntryIds])]);
     setEntries(v => v.filter(e => e.projectId !== id));
     if (active === id) setActive(projects.find(p => p.id !== id)?.id ?? "");
   };
   const exportBackup = () => {
-    const payload = { format: "genesis-core-mio-backup", version: 1, exportedAt: new Date().toISOString(), projects, entries, active };
+    const payload = { format: "genesis-core-mio-backup", version: 1, exportedAt: new Date().toISOString(), projects, entries, active, deletedSeedProjects, deletedSeedEntries };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
@@ -105,7 +119,7 @@ export default function MioWorkspace() {
   const importBackup = async (file?: File) => {
     if (!file) return;
     try {
-      const parsed = JSON.parse(await file.text()) as { format?: string; version?: number; projects?: unknown; entries?: unknown };
+      const parsed = JSON.parse(await file.text()) as { format?: string; version?: number; projects?: unknown; entries?: unknown; deletedSeedProjects?: unknown; deletedSeedEntries?: unknown };
       if (parsed.format !== "genesis-core-mio-backup" || parsed.version !== 1 || !Array.isArray(parsed.projects) || !Array.isArray(parsed.entries)) {
         throw new Error("Format de sauvegarde non reconnu.");
       }
@@ -129,8 +143,12 @@ export default function MioWorkspace() {
       importedEntries.forEach(e => entryMap.set(e.id, e));
       const mergedProjects = [...projectMap.values()];
       const mergedEntries = [...entryMap.values()].filter(e => projectMap.has(e.projectId));
-      setProjects(mergedProjects);
-      setEntries(mergedEntries);
+      const importedDeletedProjects = Array.isArray(parsed.deletedSeedProjects) ? parsed.deletedSeedProjects.filter((id): id is string => typeof id === "string" && seedProjects.some(p => p.id === id)) : [];
+      const importedDeletedEntries = Array.isArray(parsed.deletedSeedEntries) ? parsed.deletedSeedEntries.filter((id): id is string => typeof id === "string" && seedEntries.some(e => e.id === id)) : [];
+      setDeletedSeedProjects(v => [...new Set([...v, ...importedDeletedProjects])]);
+      setDeletedSeedEntries(v => [...new Set([...v, ...importedDeletedEntries])]);
+      setProjects(mergedProjects.filter(p => !importedDeletedProjects.includes(p.id)));
+      setEntries(mergedEntries.filter(e => !importedDeletedEntries.includes(e.id) && !importedDeletedProjects.includes(e.projectId)));
       if (!mergedProjects.some(p => p.id === active)) setActive(mergedProjects[0]?.id ?? "");
       alert(`Import terminé : ${importedProjects.length} projet(s), ${importedEntries.length} élément(s) lus. Les contenus locaux portant le même identifiant ont été actualisés.`);
     } catch (error) {
