@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Activity, BrainCircuit, Check, CircleHelp, FolderKanban, Plus, Search, ShieldCheck, Sparkles, Trash2, Cloud, LogOut, LockKeyhole } from "lucide-react";
+import { Activity, BrainCircuit, Check, CircleHelp, FolderKanban, Plus, Search, ShieldCheck, Sparkles, Trash2, Cloud, LogOut, LockKeyhole, PlayCircle, Clock3, ArrowRight } from "lucide-react";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import type { AuthChangeEvent, Session } from "@supabase/supabase-js";
 import { loadMioCloudWorkspace, saveMioWorkspaceToCloud, deleteMioCloudEntry, deleteMioCloudProject } from "@/lib/mio/repository";
@@ -164,7 +164,28 @@ export default function MioWorkspace() {
 
 
   const current = projects.find(p => p.id === active);
-  const visible = useMemo(() => entries.filter(e => e.projectId === active && (query === "" || (e.title + " " + e.body).toLowerCase().includes(query.toLowerCase()))), [entries, active, query]);
+  const activeEntries = useMemo(() => entries.filter(entry => entry.projectId === active), [entries, active]);
+  const visible = useMemo(() => activeEntries.filter(e => query === "" || (e.title + " " + e.body).toLowerCase().includes(query.toLowerCase())), [activeEntries, query]);
+  const projectTasks = activeEntries.filter(entry => entry.kind === "task");
+  const nextTask = [...projectTasks]
+    .filter(entry => !entry.done)
+    .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt))[0] ?? null;
+  const latestDecision = [...activeEntries]
+    .filter(entry => entry.kind === "decision")
+    .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))[0] ?? null;
+  const latestUpdate = [...activeEntries]
+    .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))[0] ?? null;
+  const completedTasks = projectTasks.filter(entry => entry.done).length;
+  const taskProgress = projectTasks.length ? Math.round((completedTasks / projectTasks.length) * 100) : 0;
+  const focusTask = () => {
+    if (!nextTask) {
+      setKind("task");
+      document.getElementById("mio-draft-title")?.focus();
+      return;
+    }
+    setQuery(nextTask.title);
+    document.getElementById("mio-search")?.focus();
+  };
   const addProject = () => {
     const name = draftProject.trim();
     if (!name) return;
@@ -279,8 +300,31 @@ export default function MioWorkspace() {
         <section className="mio-panel mio-create-project"><div className="mio-panel-heading"><div><h2>Créer un espace projet</h2><p>Chaque projet possède ses propres éléments.</p></div><FolderKanban size={19}/></div><div className="mio-inline-form"><input id="new-project" value={draftProject} onChange={e => setDraftProject(e.target.value)} onKeyDown={e => e.key === "Enter" && addProject()} placeholder="Nom du nouveau projet"/><button onClick={addProject} disabled={!draftProject.trim()}><Plus size={16}/> Créer l’espace</button></div></section>
         {current ? <section className="mio-work-area">
           <div className="mio-section-head"><div><div className="mio-eyebrow">ESPACE ACTIF</div><h2>{current.name}</h2><p>{current.description}</p></div><button className="mio-delete-project" onClick={() => { if (confirm("Supprimer cet espace et tous ses éléments locaux ?")) removeProject(current.id); }}><Trash2 size={14}/> Supprimer</button></div>
-          <div className="mio-toolbar"><div className="mio-search"><Search size={16}/><input value={query} onChange={e => setQuery(e.target.value)} placeholder="Rechercher dans ce projet…"/></div><span>{visible.length} élément(s)</span></div>
-          <div className="mio-columns"><div className="mio-panel mio-entry-form"><div className="mio-panel-heading"><div><h3>Ajouter au dossier</h3><p>Capturer une information utile.</p></div><Plus size={18}/></div><div className="mio-kind-tabs">{(["note","task","decision"] as const).map(k => <button key={k} className={kind === k ? "chosen" : ""} onClick={() => setKind(k)}>{k === "note" ? "Note" : k === "task" ? "Tâche" : "Décision"}</button>)}</div><label>Titre</label><input value={draftTitle} onChange={e => setDraftTitle(e.target.value)} placeholder="Un titre clair"/><label>Contexte / détails</label><textarea value={draftBody} onChange={e => setDraftBody(e.target.value)} rows={4} placeholder="Contexte, éléments utiles, prochaine étape…"/><label>Source / référence (facultatif)</label><input value={draftSource} onChange={e => setDraftSource(e.target.value)} placeholder="Conversation, fichier, décision ou URL"/><label>Niveau de confiance</label><select value={draftConfidence} onChange={e => setDraftConfidence(e.target.value as Entry["confidence"])}><option value="confirmed">Confirmé</option><option value="probable">Probable</option><option value="unverified">Non vérifié</option></select><label>État de vérification</label><select value={draftVerification} onChange={e => setDraftVerification(e.target.value as Entry["verification"])}><option value="verified">Vérifié</option><option value="to_check">À vérifier</option><option value="not_applicable">Non applicable</option></select><button className="mio-primary" onClick={addEntry} disabled={!draftTitle.trim()}>Enregistrer</button></div>
+          <section className="mio-resume" aria-labelledby="mio-resume-title">
+            <div className="mio-resume-head">
+              <div><div className="mio-eyebrow"><PlayCircle size={14}/> POINT DE REPRISE</div><h3 id="mio-resume-title">Reprendre le travail</h3><p>Ce résumé est calculé à partir des éléments réellement enregistrés dans ce projet.</p></div>
+              <span className="mio-resume-scope">Projet actif</span>
+            </div>
+            <div className="mio-resume-grid">
+              <article className="mio-resume-card mio-resume-main">
+                <span className="mio-resume-label">PROCHAINE ACTION</span>
+                {nextTask ? <><strong>{nextTask.title}</strong><p>{nextTask.body || "Aucun détail complémentaire enregistré."}</p><button type="button" onClick={focusTask}>Afficher cette tâche <ArrowRight size={14}/></button></> : <><strong>Aucune tâche ouverte enregistrée</strong><p>Mio ne va pas inventer une prochaine étape. Ajoute une tâche pour définir précisément le prochain travail.</p><button type="button" onClick={focusTask}>Créer la prochaine action <ArrowRight size={14}/></button></>}
+              </article>
+              <article className="mio-resume-card">
+                <span className="mio-resume-label">DERNIÈRE DÉCISION</span>
+                {latestDecision ? <><strong>{latestDecision.title}</strong><p>{latestDecision.body || "Décision enregistrée sans détail complémentaire."}</p><small><Clock3 size={12}/> {new Date(latestDecision.createdAt).toLocaleDateString("fr-FR")}</small></> : <><strong>Aucune décision consignée</strong><p>Les décisions importantes apparaîtront ici lorsqu'elles seront enregistrées.</p></>}
+              </article>
+              <article className="mio-resume-card mio-resume-progress">
+                <span className="mio-resume-label">AVANCEMENT CONSIGNÉ</span>
+                <strong>{projectTasks.length ? `${taskProgress}%` : "Non renseigné"}</strong>
+                <p>{projectTasks.length ? `${completedTasks} tâche(s) terminée(s) sur ${projectTasks.length}.` : "Aucune tâche n'a encore été enregistrée."}</p>
+                {projectTasks.length > 0 && <div className="mio-resume-track"><span style={{width:`${taskProgress}%`}}/></div>}
+                {latestUpdate && <small><Clock3 size={12}/> Dernière activité : {new Date(latestUpdate.createdAt).toLocaleDateString("fr-FR")}</small>}
+              </article>
+            </div>
+          </section>
+          <div className="mio-toolbar"><div className="mio-search"><Search size={16}/><input id="mio-search" value={query} onChange={e => setQuery(e.target.value)} placeholder="Rechercher dans ce projet…"/></div><span>{visible.length} élément(s)</span></div>
+          <div className="mio-columns"><div className="mio-panel mio-entry-form"><div className="mio-panel-heading"><div><h3>Ajouter au dossier</h3><p>Capturer une information utile.</p></div><Plus size={18}/></div><div className="mio-kind-tabs">{(["note","task","decision"] as const).map(k => <button key={k} className={kind === k ? "chosen" : ""} onClick={() => setKind(k)}>{k === "note" ? "Note" : k === "task" ? "Tâche" : "Décision"}</button>)}</div><label>Titre</label><input id="mio-draft-title" value={draftTitle} onChange={e => setDraftTitle(e.target.value)} placeholder="Un titre clair"/><label>Contexte / détails</label><textarea value={draftBody} onChange={e => setDraftBody(e.target.value)} rows={4} placeholder="Contexte, éléments utiles, prochaine étape…"/><label>Source / référence (facultatif)</label><input value={draftSource} onChange={e => setDraftSource(e.target.value)} placeholder="Conversation, fichier, décision ou URL"/><label>Niveau de confiance</label><select value={draftConfidence} onChange={e => setDraftConfidence(e.target.value as Entry["confidence"])}><option value="confirmed">Confirmé</option><option value="probable">Probable</option><option value="unverified">Non vérifié</option></select><label>État de vérification</label><select value={draftVerification} onChange={e => setDraftVerification(e.target.value as Entry["verification"])}><option value="verified">Vérifié</option><option value="to_check">À vérifier</option><option value="not_applicable">Non applicable</option></select><button className="mio-primary" onClick={addEntry} disabled={!draftTitle.trim()}>Enregistrer</button></div>
           <div className="mio-panel mio-list-panel"><div className="mio-panel-heading"><div><h3>Fil de travail</h3><p>Les informations de ce projet uniquement.</p></div><Activity size={18}/></div>{visible.length ? <div className="mio-entry-list">{visible.map(e => <article className="mio-entry" key={e.id}><div className={"mio-entry-type " + e.kind}>{e.kind === "note" ? "NOTE" : e.kind === "task" ? "TÂCHE" : "DÉCISION"}</div><div className="mio-entry-copy"><strong className={e.done ? "completed" : ""}>{e.title}</strong>{e.body && <p>{e.body}</p>}{(e.confidence || e.verification || e.source) && <div className="mio-entry-meta"><span>{e.confidence === "confirmed" ? "Confiance : confirmée" : e.confidence === "probable" ? "Confiance : probable" : "Confiance : non vérifiée"}</span><span>{e.verification === "verified" ? "Vérifié" : e.verification === "not_applicable" ? "Sans vérification requise" : "À vérifier"}</span>{e.source && <span>Source : {e.source}</span>}</div>}<small>{new Date(e.createdAt).toLocaleString("fr-FR")}</small></div>{e.kind === "task" && <button className="mio-icon-btn" title="Changer le statut" onClick={() => toggleTask(e.id)}><Check size={16}/></button>}<button className="mio-icon-btn danger" title="Supprimer" onClick={() => removeEntry(e.id)}><Trash2 size={15}/></button></article>)}</div> : <div className="mio-empty"><CircleHelp size={25}/><strong>Aucun élément pour le moment</strong><span>Ajoute une note, une tâche ou une décision pour commencer.</span></div>}</div></div>
         </section> : <section className="mio-empty mio-no-project"><FolderKanban size={28}/><strong>Ton espace de travail commence ici.</strong><span>Crée un projet pour que Mio puisse organiser ses dossiers et ses décisions.</span></section>}
         <footer className="mio-footer"><span>GENESIS CORE · MIO</span><span>Les données de cette version restent dans le stockage local de ce navigateur.</span></footer>
