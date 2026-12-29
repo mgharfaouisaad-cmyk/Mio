@@ -1,12 +1,11 @@
 import { createBrowserClient } from "@supabase/ssr";
 
-export function createClient() {
+let browserClient: ReturnType<typeof createBrowserClient> | null = null;
+
+export function getSupabaseBrowserClient() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-
-  if (!url || !key) {
-    throw new Error("Configuration Supabase manquante. Ajoutez les variables NEXT_PUBLIC_SUPABASE_URL et NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY.");
-  }
-
-  return createBrowserClient(url, key);
+  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if (!url || !key) return null;
+  browserClient ??= createBrowserClient(url, key);
+  return browserClient;
 }
