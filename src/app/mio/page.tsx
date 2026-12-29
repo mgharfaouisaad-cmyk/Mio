@@ -92,6 +92,51 @@ export default function MioWorkspace() {
     setEntries(v => v.filter(e => e.projectId !== id));
     if (active === id) setActive(projects.find(p => p.id !== id)?.id ?? "");
   };
+  const exportBackup = () => {
+    const payload = { format: "genesis-core-mio-backup", version: 1, exportedAt: new Date().toISOString(), projects, entries, active };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `mio-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+  const importBackup = async (file?: File) => {
+    if (!file) return;
+    try {
+      const parsed = JSON.parse(await file.text()) as { format?: string; version?: number; projects?: unknown; entries?: unknown };
+      if (parsed.format !== "genesis-core-mio-backup" || parsed.version !== 1 || !Array.isArray(parsed.projects) || !Array.isArray(parsed.entries)) {
+        throw new Error("Format de sauvegarde non reconnu.");
+      }
+      const importedProjects = parsed.projects.filter((p): p is Project =>
+        !!p && typeof p === "object" && typeof (p as Project).id === "string" &&
+        typeof (p as Project).name === "string" && typeof (p as Project).description === "string" &&
+        typeof (p as Project).createdAt === "string"
+      );
+      const validProjectIds = new Set(importedProjects.map(p => p.id));
+      const importedEntries = parsed.entries.filter((e): e is Entry =>
+        !!e && typeof e === "object" && typeof (e as Entry).id === "string" &&
+        validProjectIds.has((e as Entry).projectId) &&
+        ["note", "task", "decision"].includes((e as Entry).kind) &&
+        typeof (e as Entry).title === "string" && typeof (e as Entry).body === "string" &&
+        typeof (e as Entry).done === "boolean" && typeof (e as Entry).createdAt === "string"
+      );
+      if (!importedProjects.length) throw new Error("La sauvegarde ne contient aucun projet valide.");
+      const projectMap = new Map(projects.map(p => [p.id, p]));
+      importedProjects.forEach(p => projectMap.set(p.id, p));
+      const entryMap = new Map(entries.map(e => [e.id, e]));
+      importedEntries.forEach(e => entryMap.set(e.id, e));
+      const mergedProjects = [...projectMap.values()];
+      const mergedEntries = [...entryMap.values()].filter(e => projectMap.has(e.projectId));
+      setProjects(mergedProjects);
+      setEntries(mergedEntries);
+      if (!mergedProjects.some(p => p.id === active)) setActive(mergedProjects[0]?.id ?? "");
+      alert(`Import terminé : ${importedProjects.length} projet(s), ${importedEntries.length} élément(s) lus. Les contenus locaux portant le même identifiant ont été actualisés.`);
+    } catch (error) {
+      alert(error instanceof Error ? error.message : "Impossible de lire cette sauvegarde.");
+    }
+  };
 
   return <main className="mio-app">
     <aside className="mio-sidebar">
@@ -103,7 +148,7 @@ export default function MioWorkspace() {
       <div className="mio-sidebar-bottom"><ShieldCheck size={15}/> Espaces cloisonnés</div>
     </aside>
     <section className="mio-main">
-      <header className="mio-topbar"><div><span className="mio-crumb">GENESIS CORE</span><span className="mio-slash">/</span><strong>Mio Workspace</strong></div><span className="mio-local"><i/> Prototype local · données sur cet appareil</span></header>
+      <header className="mio-topbar"><div><span className="mio-crumb">GENESIS CORE</span><span className="mio-slash">/</span><strong>Mio Workspace</strong></div><div className="mio-top-actions"><button type="button" onClick={exportBackup} className="mio-backup-btn">Exporter une sauvegarde</button><label className="mio-backup-btn mio-import-btn">Importer<input type="file" accept="application/json,.json" onChange={e => { void importBackup(e.target.files?.[0]); e.currentTarget.value = ""; }}/></label><span className="mio-local"><i/> Données locales</span></div></header>
       <div className="mio-content">
         <div className="mio-welcome"><div><div className="mio-eyebrow"><Sparkles size={14}/> INTELLIGENCE DE TRAVAIL</div><h1>Bonjour. Je suis <em>Mio.</em></h1><p>Un centre de continuité pour organiser les projets, conserver les décisions et transformer les idées en travail vérifiable.</p></div><div className="mio-orb"><BrainCircuit size={43}/></div></div>
         <div className="mio-stats"><article><span>Projets</span><strong>{projects.length}</strong><small>Espaces indépendants</small></article><article><span>Éléments suivis</span><strong>{entries.length}</strong><small>Tâches, notes, décisions</small></article><article><span>À accomplir</span><strong>{entries.filter(e => e.kind === "task" && !e.done).length}</strong><small>Tâches ouvertes</small></article></div>
