@@ -125,3 +125,24 @@ a{color:inherit;text-decoration:none}button,input{font:inherit}.shell{max-width:
 
 /* Mio provenance and confidence fields */
 .mio-entry-form select{width:100%;border:1px solid rgba(159,181,214,.17);background:#091322;color:#eff5ff;border-radius:9px;padding:11px 12px;font:inherit;font-size:12px;outline:none}.mio-entry-form select:focus{border-color:#70ded8}.mio-entry-meta{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.mio-entry-meta span{border:1px solid rgba(159,181,214,.15);border-radius:6px;padding:4px 6px;color:#93a9c3;font-size:9px;overflow-wrap:anywhere}.mio-entry-meta span:first-child{color:#a7e4df;border-color:rgba(112,226,219,.2)}
+
+
+/* Evidence-based project resumption */
+.mio-resume{margin:0 0 16px;padding:17px;border:1px solid rgba(112,226,219,.2);border-radius:14px;background:linear-gradient(135deg,rgba(17,34,51,.96),rgba(12,23,38,.96))}
+.mio-resume-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:13px}
+.mio-resume-head h3{font-size:17px;margin:6px 0 4px;color:var(--text)}
+.mio-resume-head p{font-size:11px;line-height:1.55;color:var(--muted);margin:0}
+.mio-resume-scope{padding:6px 9px;border:1px solid rgba(112,226,219,.2);border-radius:20px;color:#9de8e2;font-size:9px;white-space:nowrap}
+.mio-resume-grid{display:grid;grid-template-columns:1.25fr 1fr .8fr;gap:10px}
+.mio-resume-card{min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:13px;border:1px solid rgba(159,181,214,.14);border-radius:10px;background:rgba(5,14,25,.38)}
+.mio-resume-main{border-color:rgba(112,226,219,.24);background:rgba(112,226,219,.045)}
+.mio-resume-label{font-size:8px;letter-spacing:.1em;color:#8fa5bd;font-weight:800}
+.mio-resume-card strong{font-size:12px;line-height:1.5;color:#e8f0fa;overflow-wrap:anywhere}
+.mio-resume-card p{font-size:10px;line-height:1.6;color:#94a7be;margin:0;overflow-wrap:anywhere}
+.mio-resume-card small{display:flex;align-items:center;gap:5px;font-size:9px;color:#8297b0;margin-top:auto}
+.mio-resume-card button{display:inline-flex;align-items:center;gap:6px;margin-top:auto;border:1px solid rgba(112,226,219,.22);border-radius:7px;padding:7px 9px;background:rgba(112,226,219,.1);color:#a7eee8;font-size:9px;cursor:pointer}
+.mio-resume-progress>strong{font-size:23px}
+.mio-resume-track{width:100%;height:5px;overflow:hidden;border-radius:10px;background:rgba(145,169,255,.12)}
+.mio-resume-track span{display:block;height:100%;border-radius:10px;background:#70ded8}
+@media(max-width:1050px){.mio-resume-grid{grid-template-columns:1fr 1fr}.mio-resume-progress{grid-column:1/-1}}
+@media(max-width:700px){.mio-resume{padding:13px}.mio-resume-grid{grid-template-columns:1fr}.mio-resume-progress{grid-column:auto}.mio-resume-head h3{font-size:15px}}
