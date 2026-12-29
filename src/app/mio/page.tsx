@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Activity, ArrowUpRight, BrainCircuit, Check, CircleHelp, FolderKanban, Plus, Search, ShieldCheck, Sparkles, Trash2 } from "lucide-react";
+import { Activity, BrainCircuit, Check, CircleHelp, FolderKanban, Plus, Search, ShieldCheck, Sparkles, Trash2, Cloud, LogOut, LockKeyhole } from "lucide-react";
+import { getSupabaseBrowserClient } from "@/lib/supabase/client";
+import { loadMioCloudWorkspace, saveMioWorkspaceToCloud, deleteMioCloudEntry, deleteMioCloudProject } from "@/lib/mio/repository";
 
 type Project = { id: string; name: string; description: string; createdAt: string };
 type Entry = { id: string; projectId: string; kind: "task" | "note" | "decision"; title: string; body: string; done: boolean; createdAt: string; confidence?: "confirmed" | "probable" | "unverified"; source?: string; verification?: "verified" | "to_check" | "not_applicable" };
@@ -49,6 +51,15 @@ export default function MioWorkspace() {
   const [ready, setReady] = useState(false);
   const [deletedSeedProjects, setDeletedSeedProjects] = useState<string[]>([]);
   const [deletedSeedEntries, setDeletedSeedEntries] = useState<string[]>([]);
+  const [authUser, setAuthUser] = useState<{ email?: string } | null>(null);
+  const [authEmail, setAuthEmail] = useState("");
+  const [authPassword, setAuthPassword] = useState("");
+  const [authBusy, setAuthBusy] = useState(false);
+  const [authError, setAuthError] = useState("");
+  const [cloudConnected, setCloudConnected] = useState(false);
+  const [cloudEmpty, setCloudEmpty] = useState(false);
+  const [cloudBusy, setCloudBusy] = useState(false);
+  const [cloudMessage, setCloudMessage] = useState("");
 
   useEffect(() => {
     let savedProjects: Project[] = [];
@@ -82,6 +93,74 @@ export default function MioWorkspace() {
   useEffect(() => {
     if (ready) localStorage.setItem(STORE, JSON.stringify({ projects, entries, active, deletedSeedProjects, deletedSeedEntries }));
   }, [projects, entries, active, deletedSeedProjects, deletedSeedEntries, ready]);
+  useEffect(() => {
+    const client = getSupabaseBrowserClient();
+    if (!client) return;
+    client.auth.getUser().then(({ data }) => setAuthUser(data.user ? { email: data.user.email } : null));
+    const { data: listener } = client.auth.onAuthStateChange((_event, session) => {
+      setAuthUser(session?.user ? { email: session.user.email } : null);
+      if (!session?.user) { setCloudConnected(false); setCloudEmpty(false); }
+    });
+    return () => listener.subscription.unsubscribe();
+  }, []);
+
+  useEffect(() => {
+    if (!ready || !authUser) return;
+    let cancelled = false;
+    setCloudBusy(true);
+    loadMioCloudWorkspace().then(({ projects: cloudProjects, entries: cloudEntries }) => {
+      if (cancelled) return;
+      if (cloudProjects.length || cloudEntries.length) {
+        setProjects(cloudProjects); setEntries(cloudEntries); setActive(cloudProjects[0]?.id ?? "");
+        setCloudConnected(true); setCloudEmpty(false);
+        setCloudMessage("Mémoire cloud chargée depuis la base Mio.");
+      } else {
+        setCloudEmpty(true);
+        setCloudMessage("La base Mio est prête. Tes données locales attendent ton transfert explicite.");
+      }
+    }).catch(error => { if (!cancelled) setCloudMessage(error instanceof Error ? error.message : "Lecture cloud impossible."); })
+      .finally(() => { if (!cancelled) setCloudBusy(false); });
+    return () => { cancelled = true; };
+  }, [ready, authUser]);
+
+  async function signIn(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault(); setAuthError("");
+    const client = getSupabaseBrowserClient();
+    if (!client) { setAuthError("La connexion Supabase n'est pas configurée pour cet environnement."); return; }
+    setAuthBusy(true);
+    const { error } = await client.auth.signInWithPassword({ email: authEmail.trim(), password: authPassword });
+    if (error) setAuthError(error.message);
+    setAuthBusy(false);
+    if (!error) setAuthPassword("");
+  }
+
+  async function signOut() {
+    const client = getSupabaseBrowserClient();
+    if (!client) return;
+    await client.auth.signOut(); setAuthUser(null); setCloudConnected(false);
+  }
+
+  async function transferToCloud() {
+    setCloudBusy(true); setCloudMessage("");
+    try {
+      const result = await saveMioWorkspaceToCloud(projects, entries);
+      setCloudConnected(true); setCloudEmpty(false);
+      setCloudMessage(`Synchronisation activée : ${result.projectsSaved} projets et ${result.entriesSaved} éléments enregistrés dans Mio.`);
+    } catch (error) {
+      setCloudMessage(error instanceof Error ? error.message : "Synchronisation impossible.");
+    } finally { setCloudBusy(false); }
+  }
+
+  useEffect(() => {
+    if (!ready || !cloudConnected) return;
+    const timer = window.setTimeout(() => {
+      saveMioWorkspaceToCloud(projects, entries)
+        .then(() => setCloudMessage("Toutes les modifications sont synchronisées avec Mio."))
+        .catch(error => setCloudMessage(error instanceof Error ? error.message : "Échec de synchronisation."));
+    }, 650);
+    return () => window.clearTimeout(timer);
+  }, [projects, entries, cloudConnected, ready]);
+
 
   const current = projects.find(p => p.id === active);
   const visible = useMemo(() => entries.filter(e => e.projectId === active && (query === "" || (e.title + " " + e.body).toLowerCase().includes(query.toLowerCase()))), [entries, active, query]);
@@ -97,11 +176,13 @@ export default function MioWorkspace() {
     setDraftTitle(""); setDraftBody(""); setDraftSource(""); setDraftConfidence("unverified"); setDraftVerification("to_check");
   };
   const removeEntry = (id: string) => {
+    if (cloudConnected) void deleteMioCloudEntry(id).catch(error => setCloudMessage(error instanceof Error ? error.message : "Suppression cloud impossible."));
     setEntries(v => v.filter(e => e.id !== id));
     if (seedEntries.some(entry => entry.id === id)) setDeletedSeedEntries(v => v.includes(id) ? v : [...v, id]);
   };
   const toggleTask = (id: string) => setEntries(v => v.map(e => e.id === id ? { ...e, done: !e.done } : e));
   const removeProject = (id: string) => {
+    if (cloudConnected) void deleteMioCloudProject(id).catch(error => setCloudMessage(error instanceof Error ? error.message : "Suppression cloud impossible."));
     setProjects(v => v.filter(p => p.id !== id));
     if (seedProjects.some(project => project.id === id)) setDeletedSeedProjects(v => v.includes(id) ? v : [...v, id]);
     const removedSeedEntryIds = seedEntries.filter(entry => entry.projectId === id).map(entry => entry.id);
@@ -171,6 +252,27 @@ export default function MioWorkspace() {
     <section className="mio-main">
       <header className="mio-topbar"><div><span className="mio-crumb">GENESIS CORE</span><span className="mio-slash">/</span><strong>Mio Workspace</strong></div><div className="mio-top-actions"><button type="button" onClick={exportBackup} className="mio-backup-btn">Exporter une sauvegarde</button><label className="mio-backup-btn mio-import-btn">Importer<input type="file" accept="application/json,.json" onChange={e => { void importBackup(e.target.files?.[0]); e.currentTarget.value = ""; }}/></label><span className="mio-local"><i/> Données locales</span></div></header>
       <div className="mio-content">
+        <section className="mio-panel" style={{marginBottom:22,padding:18}}>
+          {!authUser ? <div style={{display:"grid",gap:12,maxWidth:520}}>
+            <div className="mio-panel-heading"><div><h2>Connexion à la mémoire Mio</h2><p>Connecte-toi pour accéder à tes dossiers persistants et synchronisés.</p></div><LockKeyhole size={20}/></div>
+            <form onSubmit={signIn} style={{display:"grid",gap:10}}>
+              <label htmlFor="mio-email">Adresse e-mail</label>
+              <input id="mio-email" type="email" autoComplete="username" required value={authEmail} onChange={e=>setAuthEmail(e.target.value)} placeholder="Ton adresse e-mail"/>
+              <label htmlFor="mio-password">Mot de passe</label>
+              <input id="mio-password" type="password" autoComplete="current-password" required value={authPassword} onChange={e=>setAuthPassword(e.target.value)} placeholder="Mot de passe"/>
+              <button className="mio-primary" disabled={authBusy}>{authBusy ? "Connexion…" : "Se connecter à Mio"}</button>
+            </form>
+            {authError && <p role="alert" style={{color:"#b42318",margin:0}}>{authError}</p>}
+            <p style={{margin:0,fontSize:13}}>Pas encore de compte ? <a href="/signup">Créer un compte GENESIS</a></p>
+          </div> : <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:14,flexWrap:"wrap"}}>
+            <div><div className="mio-eyebrow"><Cloud size={14}/> MÉMOIRE CLOUD · SUPABASE / MIO</div><strong>{authUser.email}</strong><p style={{margin:"5px 0 0",fontSize:13,color:"var(--muted)"}}>{cloudMessage || (cloudBusy ? "Connexion à la base Mio…" : cloudConnected ? "Synchronisation active" : "Compte connecté · transfert initial requis si la base est vide")}</p></div>
+            <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
+              {cloudEmpty && !cloudConnected && <button className="mio-backup-btn" type="button" onClick={transferToCloud} disabled={cloudBusy}><Cloud size={14}/> {cloudBusy ? "Transfert…" : "Transférer les données locales"}</button>}
+              {cloudConnected && <span className="mio-local"><i/> Cloud synchronisé</span>}
+              <button className="mio-backup-btn" type="button" onClick={signOut}><LogOut size={14}/> Déconnexion</button>
+            </div>
+          </div>}
+        </section>
         <div className="mio-welcome"><div><div className="mio-eyebrow"><Sparkles size={14}/> INTELLIGENCE DE TRAVAIL</div><h1>Bonjour. Je suis <em>Mio.</em></h1><p>Un centre de continuité pour organiser les projets, conserver les décisions et transformer les idées en travail vérifiable.</p></div><div className="mio-orb"><BrainCircuit size={43}/></div></div>
         <div className="mio-stats"><article><span>Projets</span><strong>{projects.length}</strong><small>Espaces indépendants</small></article><article><span>Éléments suivis</span><strong>{entries.length}</strong><small>Tâches, notes, décisions</small></article><article><span>À accomplir</span><strong>{entries.filter(e => e.kind === "task" && !e.done).length}</strong><small>Tâches ouvertes</small></article></div>
         <section className="mio-panel mio-create-project"><div className="mio-panel-heading"><div><h2>Créer un espace projet</h2><p>Chaque projet possède ses propres éléments.</p></div><FolderKanban size={19}/></div><div className="mio-inline-form"><input id="new-project" value={draftProject} onChange={e => setDraftProject(e.target.value)} onKeyDown={e => e.key === "Enter" && addProject()} placeholder="Nom du nouveau projet"/><button onClick={addProject} disabled={!draftProject.trim()}><Plus size={16}/> Créer l’espace</button></div></section>
