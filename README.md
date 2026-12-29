@@ -2,31 +2,46 @@
 
 GENESIS CORE est l'espace de travail central de Mio : continuité des projets, dossiers, tâches, décisions, mémoire explicite et bibliothèque documentaire.
 
-## Fondations livrées
-- Interface Next.js 15 / React 19 / TypeScript sur `/mio`.
-- Espaces projets isolés dans l'interface ; notes, tâches et décisions.
-- Recherche limitée au projet actif ; persistance locale navigateur.
-- Migrations Mio isolées dans `supabase/mio/migrations/` : modèle de données, RLS, bibliothèque privée, provenance/confiance et journal d'activité.
-- Adaptateur de lecture/enregistrement Supabase et endpoint de contrôle `/api/mio/connection`.
-- Procédure de raccordement isolée : `docs/MIO_SUPABASE_SETUP.md`.
-- Workflow GitHub Actions pour typecheck et build.
+## Architecture de référence
+- Dépôt : `mgharfaouisaad-cmyk/genesis-benchmark`, branche de travail `mio-core`.
+- Interface : Next.js 15 / React 19 / TypeScript, route `/mio`.
+- Base officielle Mio : Supabase `thrgplygafnwuntqyqoq`, URL `https://thrgplygafnwuntqyqoq.supabase.co`.
+- Schéma applicatif : `mio` (profiles, projects, dossiers, sources, work_items, memories, documents, activity).
+- RLS activé sur les huit tables ; isolation par `auth.uid() = owner_id`.
+- Stockage : bucket privé existant `mio-private-documents`.
+- Le schéma `mio` est déjà exposé à PostgREST et les privilèges authentifiés sont présents.
 
-## Activation du backend
-1. Créer un NOUVEAU projet Supabase nommé GENESIS CORE dans l'organisation choisie.
-2. Appliquer `supabase/migrations/0001_genesis_core.sql` uniquement à ce nouveau projet.
-3. Configurer les variables de `.env.example` dans l'environnement.
-4. Installer l'authentification puis connecter les écrans au backend.
-5. Configurer un fournisseur IA côté serveur avant d'activer les réponses de Mio.
+## Intégration livrée sur mio-core
+- Client Supabase compatible avec la clé publique `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (fallback anon conservé).
+- Dépôt de données raccordé au schéma existant `mio`, et non aux anciennes tables hypothétiques `gc_*`.
+- Connexion par Supabase Auth depuis la page Mio.
+- Chargement cloud des projets et work_items après authentification.
+- Transfert initial des données locales vers le cloud uniquement après action explicite.
+- Après activation, synchronisation des projets et éléments ; suppressions transmises au cloud.
+- Métadonnées de provenance, confiance et vérification stockées dans `work_items.metadata`.
+- Variables Vercel de prévisualisation configurées pour la branche `mio-core` uniquement.
 
-## Limites vérifiées
-- Aucun modèle IA n'est connecté ; Mio ne prétend pas raisonner automatiquement.
-- Aucun accès automatique aux conversations ChatGPT ou aux comptes externes.
-- Stockage actuel local navigateur, sans synchronisation multi-appareils.
-- Migration préparée mais non appliquée ; aucun Supabase dédié créé.
-- Pas encore d'OCR ni extraction PDF/DOCX.
+## Règles de sécurité et de continuité
+- Ne jamais créer un second projet Supabase pour Mio.
+- Ne jamais appliquer les anciennes migrations `gc_*` ; elles ne correspondent pas à la base réelle.
+- Ne pas modifier les tables Benchmark/EnterOS historiques.
+- Ne pas utiliser de clé `service_role` dans le navigateur.
+- Aucun transfert local vers le cloud sans action explicite de départ.
+- Aucun appel IA payant ni configuration de fournisseur IA sans autorisation explicite.
+- Conserver les sauvegardes JSON locales pendant la phase de raccordement.
+
+## Prochaines intégrations
+1. Dossiers, mémoires, sources et documents dans leurs tables dédiées.
+2. Téléversement et téléchargement dans `mio-private-documents` avec chemins par utilisateur.
+3. Journal d'activité unifié.
+4. Résolution de conflits, synchronisation multi-appareils et tests de restauration.
+5. Coordination des modules Mio et des missions EnterOS avec autorisations explicites.
+
+## Limites
+- Le raccordement initial projets / éléments de travail est en cours de validation sur la prévisualisation `mio-core`.
+- Les données historiques des conversations ChatGPT ne sont pas importées automatiquement.
+- Mio n'accède qu'aux informations fournies, enregistrées ou rendues disponibles dans son espace.
+- L'assistance IA reste désactivée tant qu'aucun fournisseur n'est autorisé.
 
 ## Développement
 Node.js 20+ : `npm install`, `npm run typecheck`, `npm run build`, `npm run dev`.
-
-## Séparation impérative
-Ne jamais réutiliser les ressources du Benchmark historique, d'EduConnect, Riad El Malaika, WA Business AI, Léo, PlanningPZAS ou d'autres projets. Le Benchmark historique reste sauvegardé sur `archive/benchmark-2026-12-29`.
