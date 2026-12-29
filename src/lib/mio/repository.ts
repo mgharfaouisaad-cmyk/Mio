@@ -37,7 +37,7 @@ export async function saveMioWorkspaceToCloud(projects: MioProjectRecord[], entr
   const db = client.schema("mio");
   const projectRows = projects.map(project => ({ id: project.id, owner_id: auth.user.id, name: project.name, description: project.description, status: "active", created_at: project.createdAt }));
   if (projectRows.length) { const { error } = await db.from("projects").upsert(projectRows, { onConflict: "id" }); if (error) throw new Error("Enregistrement des projets impossible : " + error.message); }
-  const entryRows = entries.map(entry => ({ id: entry.id, owner_id: auth.user.id, project_id: entry.projectId, kind: entry.kind, title: entry.title, content: entry.body, status: entry.done ? "done" : "open", priority: 3, metadata: { confidence: entry.confidence ?? "unverified", source: entry.source ?? "", verification: entry.verification ?? "to_check" }, created_at: entry.createdAt }));
+  const entryRows = entries.map(entry => ({ id: entry.id, owner_id: auth.user.id, project_id: entry.projectId, kind: entry.kind, title: entry.title, content: entry.body, status: entry.done ? "completed" : "open", priority: 3, metadata: { confidence: entry.confidence ?? "unverified", source: entry.source ?? "", verification: entry.verification ?? "to_check" }, created_at: entry.createdAt }));
   if (entryRows.length) { const { error } = await db.from("work_items").upsert(entryRows, { onConflict: "id" }); if (error) throw new Error("Enregistrement des éléments Mio impossible : " + error.message); }
   return { projectsSaved: projectRows.length, entriesSaved: entryRows.length };
 }
