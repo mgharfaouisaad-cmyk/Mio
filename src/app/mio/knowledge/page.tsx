@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
-import { ArrowLeft, BookOpen, FileText, FolderOpen, Link2, Plus, Trash2, Upload, Brain, ExternalLink, RefreshCw } from "lucide-react";
+import { ArrowLeft, FileText, FolderOpen, Link2, Plus, Trash2, Upload, Brain, ExternalLink, RefreshCw } from "lucide-react";
 
 type Project = { id: string; name: string };
 type Dossier = { id: string; title: string; description: string | null; status: string; project_id: string | null };
@@ -41,6 +41,7 @@ export default function MioKnowledgePage() {
   const db = client?.schema("mio");
 
   const load = useCallback(async () => {
+    const db = client?.schema("mio");
     if (!client || !db || !userId) return;
     setBusy(true); setError("");
     try {
@@ -61,7 +62,7 @@ export default function MioKnowledgePage() {
       setMessage("Mémoire Mio actualisée.");
     } catch (e) { setError(e instanceof Error ? e.message : "Lecture de la mémoire impossible."); }
     finally { setBusy(false); }
-  }, [client, db, userId, projectId]);
+  }, [client, userId, projectId]);
 
   useEffect(() => {
     if (!client) { setError("Configuration Supabase absente."); return; }
@@ -177,7 +178,7 @@ export default function MioKnowledgePage() {
         <nav style={{display:"flex",gap:8,flexWrap:"wrap",marginBottom:18}}>{tabs.map(t=><button key={t.id} onClick={()=>{setTab(t.id);resetForm();}} style={{...btn,background:tab===t.id?"#172f55":"white",color:tab===t.id?"white":"#33415b",borderColor:tab===t.id?"#172f55":"#dce3ed"}}><t.icon size={15}/>{t.label}</button>)}</nav>
         {error && <div role="alert" style={{...panel,borderColor:"#f1b7b7",color:"#9b2525",marginBottom:14}}>{error}</div>}
         {message && <p role="status" style={{color:"#496b55",fontSize:13}}>{message}</p>}
-        <section style={{display:"grid",gridTemplateColumns:"minmax(260px, .8fr) minmax(0,1.5fr)",gap:16,alignItems:"start"}}>
+        <section style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(min(100%,320px),1fr))",gap:16,alignItems:"start"}}>
           <div style={panel}>
             <h2 style={{fontSize:17,margin:"0 0 15px"}}>{tab==="dossiers"?"Nouveau dossier":tab==="memories"?"Nouvelle mémoire":tab==="sources"?"Enregistrer une source":"Ajouter un document"}</h2>
             {tab !== "documents" && <><label style={label}>Titre</label><input value={title} onChange={e=>setTitle(e.target.value)} placeholder="Titre clair" style={field}/></>}
