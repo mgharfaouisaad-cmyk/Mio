@@ -238,7 +238,7 @@ export default function PilotProgramPage() {
         });
         participantMap[row.id] = people;
         consentMap[row.id] = (consentResult.data ?? []) as Consent[];
-        const subjectIds = people.map(person => person.id);
+        const subjectIds = people.map((person: Participant) => person.id);
         if (subjectIds.length) {
           const observationResult = await supabase.from("benchmark_observations")
             .select("id,study_subject_id,metric_id,numeric_value,period_start,period_end,verification_status,source_title,source_url,verification_note,created_at")
