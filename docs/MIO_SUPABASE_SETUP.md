@@ -1,75 +1,56 @@
 # Raccordement Supabase — GENESIS CORE / Mio
 
-## Périmètre et sécurité
+## Décision de référence
 
-Ce guide concerne exclusivement le nouveau projet Supabase **GENESIS CORE**. Ne pas utiliser les projets Supabase d'EduConnect, de Riad El Malaika, ni une base du Benchmark historique. Ne jamais copier leurs URL, clés, identifiants ou données.
+Mio doit utiliser le projet Supabase existant que l'utilisateur a identifié comme « Riad El Malaika » ; ce nom d'affichage n'a pas encore été renommé. **Ne pas créer un second projet Supabase et ne pas repartir sur un projet vierge.** Cette consigne remplace les anciennes instructions de création d'un nouveau projet.
 
-Les migrations Mio sont isolées dans `supabase/mio/migrations/`. Ne pas lancer `supabase db push` depuis la racine de ce dépôt : le dossier `supabase/migrations/` contient l'historique SQL du Benchmark et ne fait pas partie du raccordement Mio.
+La base doit être traitée comme la base de Mio selon la décision actuelle de l'utilisateur. Préserver les tables, fichiers, données, fonctions et historiques déjà présents. Ne supprimer, vider, renommer ou migrer aucune ressource existante sans audit et validation.
 
-## Étape 1 — Créer le projet dédié
+## État observé par l'accès Supabase connecté le 29-12-2026
 
-1. Dans Supabase, créer un nouveau projet nommé **GENESIS CORE** dans l'organisation choisie.
-2. Choisir une région adaptée à la résidence des données et à la latence des utilisateurs.
-3. Conserver les identifiants du projet dans le gestionnaire sécurisé approprié. Ne jamais les committer dans Git.
-4. Activer l'authentification par e-mail. Configurer les URL de redirection pour les domaines de preview et de production réellement utilisés.
+- Organisation accessible : `1SAZ` (plan Free).
+- Un seul projet est retourné par l'accès MCP actuel : référence `thrgplygafnwuntqyqoq`, région `eu-central-1`, état `ACTIVE_HEALTHY`.
+- Le nom renvoyé par l'API est `mgharfaouisaad@gmail.com's Project`, et non « Riad El Malaika ». Il faut donc faire correspondre cette référence au projet que l'utilisateur voit dans son tableau de bord avant toute migration.
+- La base contient déjà des tables `enteros_*` (dont `enteros_projects`, `enteros_memory`, `enteros_missions`, `enteros_sources`, `enteros_activity_logs`) avec RLS activé.
+- Un bucket privé `mio-private-documents` existe déjà.
+- Six lignes existent dans `enteros_activity_logs`. Ne pas les supprimer.
+- Les tables `gc_*` attendues par l'adaptateur actuel (`gc_projects`, `gc_work_items`, etc.) ne sont pas présentes dans le schéma public observé.
+- Le bucket `genesis-core-private` prévu dans les migrations du dépôt n'existe pas ; le bucket existant est `mio-private-documents`.
 
-Aucune création de projet ni aucun coût d'hébergement n'est déclenché par ce dépôt.
+## Incompatibilité à résoudre avant connexion applicative
 
-## Étape 2 — Appliquer les migrations, dans l'ordre
+Le dépôt contient une première architecture Mio sous `supabase/mio/migrations/0001_genesis_core.sql` et `0002_mio_provenance_and_activity.sql`, qui créent des tables `gc_*` et un bucket `genesis-core-private`. L'adaptateur `src/lib/mio/repository.ts` et la route `/api/mio/connection` interrogent ces tables.
 
-Dans le SQL Editor du nouveau projet uniquement, exécuter :
+La base existante utilise actuellement une architecture `enteros_*` et un bucket `mio-private-documents`. **Ne pas appliquer les migrations `gc_*` telles quelles** : cela créerait un second modèle parallèle sans résoudre la continuité avec les données Mio déjà présentes.
 
-1. `supabase/mio/migrations/0001_genesis_core.sql`
-2. `supabase/mio/migrations/0002_mio_provenance_and_activity.sql`
+Étape de conception requise : établir une correspondance explicite entre les fonctions Mio et les tables existantes, puis choisir soit une extension non destructive du modèle existant, soit un schéma Mio séparé dans ce même projet. Préserver intégralement les tables Benchmark historiques et les données EnterOS déjà présentes.
 
-Ne pas appliquer les anciennes migrations du Benchmark. Vérifier ensuite la présence des tables `gc_projects`, `gc_dossiers`, `gc_work_items`, `gc_memories`, `gc_documents` et `gc_activity`, ainsi que du bucket privé `genesis-core-private`.
+## Configuration applicative déjà préparée
 
-## Étape 3 — Configurer Vercel
-
-Dans le projet Vercel correspondant à GENESIS CORE, définir uniquement les variables publiques suivantes avec les valeurs du nouveau projet :
-
+Le dépôt attend actuellement :
 - `NEXT_PUBLIC_SUPABASE_URL`
 - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
 
-La clé anon/publishable est destinée au client ; les règles RLS sont obligatoires. Ne jamais mettre de clé service-role dans une variable `NEXT_PUBLIC_*` ou dans le navigateur.
+La clé publique/anon peut être utilisée côté navigateur avec RLS. Aucune clé `service_role` ne doit être exposée au client ou placée dans une variable `NEXT_PUBLIC_*`.
 
-Ne pas configurer `OPENAI_API_KEY` pour ce raccordement. Le fournisseur IA est indépendant et reste désactivé tant qu'aucune autorisation explicite n'est donnée.
+Le client navigateur et le client serveur Supabase existent déjà dans `src/lib/supabase/`. La route `/api/mio/connection` vérifie l'authentification puis l'accès à `gc_projects` ; elle devra être adaptée à l'architecture retenue avant de pouvoir indiquer `ready`.
 
-## Étape 4 — Contrôle de connexion
+Ne pas configurer `OPENAI_API_KEY` pour le raccordement mémoire. Le fournisseur IA est indépendant et reste désactivé sans autorisation explicite.
 
-Après déploiement et configuration des variables, ouvrir `/api/mio/connection`.
+## Ordre de raccordement
 
-États attendus :
-- `not_configured` : variables absentes.
-- `authentication_required` : Supabase répond, mais aucune session utilisateur n'est ouverte.
-- `migration_required` : connexion authentifiée, mais la table de base Mio est absente.
-- `schema_unavailable` : autre problème de schéma ou de droits.
-- `ready` : session valide et table `gc_projects` accessible.
-
-Cette route ne renvoie aucune URL, clé, donnée métier ni identifiant utilisateur.
-
-## Étape 5 — Synchronisation contrôlée
-
-Le module `src/lib/mio/repository.ts` prépare les fonctions de lecture et d'enregistrement :
-- lecture soumise aux politiques RLS ;
-- enregistrement lié à l'utilisateur connecté ;
-- mise à jour par identifiants stables ;
-- aucune suppression distante automatique.
-
-La synchronisation doit être déclenchée explicitement depuis l'interface, après connexion et après comparaison/sauvegarde locale. Ne pas automatiser un écrasement global. Les suppressions, dossiers, documents et souvenirs détaillés nécessitent encore leurs flux UI spécifiques.
-
-## Contrôles avant mise en service
-
-- [ ] Le projet Supabase est bien le projet dédié GENESIS CORE.
-- [ ] Les deux migrations Mio seulement ont été appliquées dans l'ordre.
-- [ ] RLS est activé sur toutes les tables `gc_*`.
-- [ ] Un utilisateur test ne voit que ses propres projets.
-- [ ] Les fichiers du bucket sont privés et isolés par dossier utilisateur.
-- [ ] Les variables Vercel correspondent au projet dédié.
-- [ ] `/api/mio/connection` retourne `ready` après authentification.
-- [ ] Une sauvegarde JSON locale a été exportée avant le premier transfert.
-- [ ] Un test de synchronisation a été effectué avec des données de test avant les données réelles.
+1. Confirmer que la référence Supabase utilisée correspond bien au projet que l'utilisateur appelle « Riad El Malaika » et qui est destiné à Mio.
+2. Cartographier toutes les tables, politiques RLS, fonctions et objets Storage existants ; sauvegarder les définitions avant toute modification.
+3. Définir et documenter le modèle cible sans supprimer ni renommer les tables existantes.
+4. Préparer une migration additive et réversible, puis la relire.
+5. Vérifier RLS sur chaque table et l'isolation par utilisateur.
+6. Configurer les variables Vercel avec l'URL et la clé publique du projet cible.
+7. Ajouter l'authentification UI, puis adapter le dépôt de données et la route de diagnostic.
+8. Exporter une sauvegarde JSON locale avant le premier transfert ; tester avec des données de test.
+9. N'activer la synchronisation qu'après un choix explicite de l'utilisateur. Les upserts ne doivent jamais provoquer de suppression distante automatique.
 
 ## Limites actuelles
 
-Le dépôt contient les migrations et l'adaptateur de données, mais aucun projet Supabase dédié n'a été confirmé ni raccordé. La page Mio utilise encore localStorage et n'appelle pas encore l'adaptateur. L'authentification UI, le bouton de synchronisation, la résolution des conflits, la migration des documents et l'import complet des sauvegardes restent à implémenter.
+La page Mio utilise encore `localStorage`. Le dépôt de données Supabase existe, mais il vise `gc_*` et n'est pas encore branché à l'interface. L'authentification UI, le flux de synchronisation, la résolution des conflits, la migration des documents et le transfert contrôlé des sauvegardes restent à implémenter.
+
+Aucun schéma de base n'a été modifié pendant cet audit.
