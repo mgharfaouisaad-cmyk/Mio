@@ -7,6 +7,33 @@ type Project = { id: string; name: string; description: string; createdAt: strin
 type Entry = { id: string; projectId: string; kind: "task" | "note" | "decision"; title: string; body: string; done: boolean; createdAt: string };
 const STORE = "genesis-core-mio-v1";
 
+// Initial project map and continuity notes. Stable IDs make seeding repeatable;
+// existing user projects and entries are always retained.
+const seedProjects: Project[] = [
+  { id: "a1000000-0000-4000-8000-000000000001", name: "GENESIS CORE — Mio", description: "Compagnon de continuité, d'analyse et de pilotage du travail dans ChatGPT.", createdAt: "2026-12-29T00:00:00.000Z" },
+  { id: "a1000000-0000-4000-8000-000000000002", name: "EduConnect", description: "SaaS scolaire multi-établissements au Maroc.", createdAt: "2026-12-29T00:00:00.000Z" },
+  { id: "a1000000-0000-4000-8000-000000000003", name: "Riad El Malaika", description: "Audit et gestion financière de la crèche et de l'école primaire.", createdAt: "2026-12-29T00:00:00.000Z" },
+  { id: "a1000000-0000-4000-8000-000000000004", name: "WA Business AI", description: "Assistant commercial WhatsApp pour le marché marocain.", createdAt: "2026-12-29T00:00:00.000Z" },
+  { id: "a1000000-0000-4000-8000-000000000005", name: "Léo", description: "Lionceau virtuel doré en 3D pour les enfants.", createdAt: "2026-12-29T00:00:00.000Z" },
+  { id: "a1000000-0000-4000-8000-000000000006", name: "PlanningPZAS", description: "Application de planning Excel, strictement isolée.", createdAt: "2026-12-29T00:00:00.000Z" },
+  { id: "a1000000-0000-4000-8000-000000000007", name: "Gestion de stock Excel", description: "Gestion des stocks alimentaires pour plusieurs dépôts.", createdAt: "2026-12-29T00:00:00.000Z" },
+  { id: "a1000000-0000-4000-8000-000000000008", name: "Studio vidéo arabe — العم بشير", description: "Production poétique en arabe littéraire et personnages 3D cohérents.", createdAt: "2026-12-29T00:00:00.000Z" },
+  { id: "a1000000-0000-4000-8000-000000000009", name: "Syndic de copropriété", description: "Assemblées générales, décisions et procès-verbaux.", createdAt: "2026-12-29T00:00:00.000Z" },
+  { id: "a1000000-0000-4000-8000-000000000010", name: "GENESIS Benchmark — archive", description: "Référence historique conservée séparément, sans modification.", createdAt: "2026-12-29T00:00:00.000Z" },
+];
+const seedEntries: Entry[] = [
+  { id: "b1000000-0000-4000-8000-000000000001", projectId: seedProjects[0].id, kind: "note", title: "Mandat de Mio et règles de continuité", body: "Mio est le compagnon de travail numérique de GENESIS CORE. Sa mission est de retrouver le contexte disponible dans ChatGPT, organiser les dossiers, suivre les décisions, vérifier les livrables et faire avancer les projets. Priorité à Mio dans GENESIS. Audit avant modification ; préserver main ; travailler sur mio-core. Ne pas mélanger les projets. Aucune dépense ou API payante sans accord. Cette note est une synthèse, pas un import automatique des conversations.", done: false, createdAt: "2026-12-29T00:00:00.000Z" },
+  { id: "b1000000-0000-4000-8000-000000000002", projectId: seedProjects[1].id, kind: "note", title: "Vision et état de continuité — EduConnect", body: "SaaS scolaire multi-établissements pour le Maroc, français par défaut, arabe/RTL et anglais ; maternelle et primaire ; direction, enseignants, parents et élèves. Dépôt de référence : mgharfaouisaad-cmyk/atlas-school-bridge ; Supabase dédié : ocvhqnlmcufujmtroit. Priorités : audit avant correction, module enseignant, présence, devoirs, évaluations et emploi du temps. Préserver /dashboard et isoler toutes les ressources. Ne pas mélanger avec GENESIS.", done: false, createdAt: "2026-12-29T00:00:00.000Z" },
+  { id: "b1000000-0000-4000-8000-000000000003", projectId: seedProjects[2].id, kind: "note", title: "Périmètre de l'audit — Riad El Malaika", body: "Dossier indépendant couvrant la crèche et l'école primaire Riad El Malaika. Orientation retenue : dépenses exclusivement communes. Continuer l'audit financier et la traçabilité à partir de données vérifiées. Dépôt mentionné : mgharfaouisaad-cmyk/Riadelmalaika-. Ne pas réutiliser les données ou ressources d'EduConnect ou de GENESIS.", done: false, createdAt: "2026-12-29T00:00:00.000Z" },
+  { id: "b1000000-0000-4000-8000-000000000004", projectId: seedProjects[3].id, kind: "note", title: "Positionnement — WA Business AI", body: "Assistant commercial WhatsApp au Maroc, en français, arabe et darija. Cas d'usage : prise de commandes, relance de prospects et rendez-vous. Projet séparé de GENESIS et de Léo. Contrainte financière : démarrer sans achat ni dépense supplémentaire ; vérifier les prérequis Meta/WhatsApp et le compte marchand avant mise en production.", done: false, createdAt: "2026-12-29T00:00:00.000Z" },
+  { id: "b1000000-0000-4000-8000-000000000005", projectId: seedProjects[4].id, kind: "note", title: "Direction artistique — Léo", body: "Lionceau virtuel doré, 3D réaliste et attachante, destiné aux enfants. Caractère joueur, malicieux et affectueux ; voix masculine chaleureuse ; univers savane. Vision : présence plein écran et autonome, d'abord sur iPhone, avec un résultat visible et testable. Léo reste indépendant de Mio, de GENESIS et de WA Business AI.", done: false, createdAt: "2026-12-29T00:00:00.000Z" },
+  { id: "b1000000-0000-4000-8000-000000000006", projectId: seedProjects[5].id, kind: "note", title: "Règle d'isolation absolue — PlanningPZAS", body: "Application de planning Excel. Aucun dépôt GitHub, base Supabase, fichier, compte, clé, configuration ou ressource ne doit être réutilisé, modifié ou connecté depuis un autre projet. Créer et utiliser uniquement des ressources dédiées, après validation explicite des choix nécessaires.", done: false, createdAt: "2026-12-29T00:00:00.000Z" },
+  { id: "b1000000-0000-4000-8000-000000000007", projectId: seedProjects[6].id, kind: "note", title: "Spécification — Gestion de stock Excel", body: "Classeur Excel Desktop pour produits alimentaires, avec 3 à 5 dépôts, suivi des entrées et sorties, automatisations, contrôles et tableau de bord. Pas de gestion des lots ni des dates de péremption. Une première approche Office Script monolithique a échoué ; reprendre par étapes vérifiables.", done: false, createdAt: "2026-12-29T00:00:00.000Z" },
+  { id: "b1000000-0000-4000-8000-000000000008", projectId: seedProjects[7].id, kind: "note", title: "Bible de production — العم بشير", body: "Studio de chansons et récits poétiques en arabe littéraire. Personnages 3D cohérents, références visuelles professionnelles, vues multi-angles et continuité stricte de l'identité dans Kling. Le personnage central travaillé est العم بشير.", done: false, createdAt: "2026-12-29T00:00:00.000Z" },
+  { id: "b1000000-0000-4000-8000-000000000009", projectId: seedProjects[8].id, kind: "note", title: "Dossier d'assemblée générale et de syndic", body: "Première assemblée du 8 novembre 2026 sans quorum ; seconde assemblée prévue le 29 novembre 2026 ; changement des représentants avec un président (appartement 14) et un adjoint (appartement 8), ainsi qu'une clause de discussion et d'approbation des points financiers. Toute rédaction finale doit rester fidèle aux décisions effectivement votées.", done: false, createdAt: "2026-12-29T00:00:00.000Z" },
+  { id: "b1000000-0000-4000-8000-000000000010", projectId: seedProjects[9].id, kind: "note", title: "Périmètre de l'archive — GENESIS Benchmark", body: "Espace de référence uniquement pour l'ancien Benchmark/EnterOS. Préserver les fondations et l'archive datée ; ne pas confondre avec GENESIS CORE — Mio. Le dépôt historique est mgharfaouisaad-cmyk/genesis-benchmark ; la trajectoire CORE/Mio reste distincte et ne doit pas écraser l'archive.", done: false, createdAt: "2026-12-29T00:00:00.000Z" },
+];
+
 export default function MioWorkspace() {
   const [projects, setProjects] = useState<Project[]>([]);
   const [entries, setEntries] = useState<Entry[]>([]);
@@ -19,15 +46,25 @@ export default function MioWorkspace() {
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
+    let savedProjects: Project[] = [];
+    let savedEntries: Entry[] = [];
+    let savedActive = "";
     try {
       const raw = localStorage.getItem(STORE);
       if (raw) {
         const data = JSON.parse(raw) as { projects?: Project[]; entries?: Entry[]; active?: string };
-        setProjects(data.projects ?? []);
-        setEntries(data.entries ?? []);
-        setActive(data.active ?? data.projects?.[0]?.id ?? "");
+        savedProjects = Array.isArray(data.projects) ? data.projects : [];
+        savedEntries = Array.isArray(data.entries) ? data.entries : [];
+        savedActive = typeof data.active === "string" ? data.active : "";
       }
-    } catch { /* Invalid local draft is ignored; no remote data is touched. */ }
+    } catch { /* Keep the original local draft untouched; seed a safe workspace in memory. */ }
+    const projectIds = new Set(savedProjects.map(project => project.id));
+    const entryIds = new Set(savedEntries.map(entry => entry.id));
+    const mergedProjects = [...savedProjects, ...seedProjects.filter(project => !projectIds.has(project.id))];
+    const mergedEntries = [...savedEntries, ...seedEntries.filter(entry => !entryIds.has(entry.id))];
+    setProjects(mergedProjects);
+    setEntries(mergedEntries);
+    setActive(mergedProjects.some(project => project.id === savedActive) ? savedActive : (mergedProjects[0]?.id ?? ""));
     setReady(true);
   }, []);
 
