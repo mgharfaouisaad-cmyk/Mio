@@ -268,6 +268,7 @@ export default function MioWorkspace() {
       <a className="mio-brand" href="/"><span className="mio-mark">M</span><span>GENESIS <small>CORE</small></span></a>
       <div className="mio-side-label">ESPACE DE TRAVAIL</div>
       <div className="mio-nav active"><BrainCircuit size={17}/> Mio · Compagnon</div>
+      <a className="mio-nav" href="/mio/knowledge"><FolderKanban size={17}/> Dossiers & connaissances</a>
       <div className="mio-side-label mio-project-label">PROJETS <button aria-label="Ajouter un projet" onClick={() => document.getElementById("new-project")?.focus()}><Plus size={15}/></button></div>
       {projects.map(p => <button key={p.id} className={"mio-project-link " + (p.id === active ? "selected" : "")} onClick={() => setActive(p.id)}><FolderKanban size={15}/><span>{p.name}</span></button>)}
       <div className="mio-sidebar-bottom"><ShieldCheck size={15}/> Espaces cloisonnés</div>
