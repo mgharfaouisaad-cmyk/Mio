@@ -66,7 +66,8 @@ export default function MioKnowledgePage() {
 
   useEffect(() => {
     if (!client) { setError("Configuration Supabase absente."); return; }
-    client.auth.getUser().then((result: { data: { user: { id: string; email?: string } | null }; error: unknown }) => {\n      const { data, error } = result;
+    client.auth.getUser().then((result: { data: { user: { id: string; email?: string } | null }; error: unknown }) => {
+      const { data, error } = result;
       if (error || !data.user) { setError("Connecte-toi depuis Mio Workspace pour ouvrir la mémoire persistante."); return; }
       setUserId(data.user.id); setEmail(data.user.email ?? "");
     });
