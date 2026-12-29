@@ -21,8 +21,8 @@ export async function loadMioCloudWorkspace() {
   ]);
   if (projectsResult.error) throw new Error("Lecture des projets Mio impossible : " + projectsResult.error.message);
   if (entriesResult.error) throw new Error("Lecture des éléments Mio impossible : " + entriesResult.error.message);
-  const projects: MioProjectRecord[] = (projectsResult.data ?? []).map(row => ({ id: row.id, name: row.name, description: row.description ?? "", createdAt: row.created_at }));
-  const entries: MioEntryRecord[] = (entriesResult.data ?? []).filter(row => row.kind === "task" || row.kind === "note" || row.kind === "decision").map(row => {
+  const projects: MioProjectRecord[] = (projectsResult.data ?? []).map((row: any) => ({ id: row.id, name: row.name, description: row.description ?? "", createdAt: row.created_at }));
+  const entries: MioEntryRecord[] = (entriesResult.data ?? []).filter((row: any) => row.kind === "task" || row.kind === "note" || row.kind === "decision").map((row: any) => {
     const metadata = (row.metadata ?? {}) as Record<string, unknown>;
     return { id: row.id, projectId: row.project_id ?? "", kind: row.kind, title: row.title, body: row.content ?? "", done: row.status === "done" || row.status === "completed", createdAt: row.created_at, confidence: metadata.confidence === "confirmed" || metadata.confidence === "probable" || metadata.confidence === "unverified" ? metadata.confidence : "unverified", source: typeof metadata.source === "string" ? metadata.source : "", verification: metadata.verification === "verified" || metadata.verification === "not_applicable" || metadata.verification === "to_check" ? metadata.verification : "to_check" };
   });
