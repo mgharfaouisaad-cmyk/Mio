@@ -6,7 +6,9 @@ GENESIS CORE est l'espace de travail central de Mio : continuité des projets, d
 - Interface Next.js 15 / React 19 / TypeScript sur `/mio`.
 - Espaces projets isolés dans l'interface ; notes, tâches et décisions.
 - Recherche limitée au projet actif ; persistance locale navigateur.
-- Migrations SQL dédiées : modèle de données isolé, RLS, bibliothèque privée, provenance/confiance et journal d'activité automatique.
+- Migrations Mio isolées dans `supabase/mio/migrations/` : modèle de données, RLS, bibliothèque privée, provenance/confiance et journal d'activité.
+- Adaptateur de lecture/enregistrement Supabase et endpoint de contrôle `/api/mio/connection`.
+- Procédure de raccordement isolée : `docs/MIO_SUPABASE_SETUP.md`.
 - Workflow GitHub Actions pour typecheck et build.
 
 ## Activation du backend
