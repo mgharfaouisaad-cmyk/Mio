@@ -19,6 +19,7 @@ GENESIS CORE est l'espace de travail central de Mio : continuité des projets, d
 - Transfert initial des données locales vers le cloud uniquement après action explicite.
 - Après activation, synchronisation des projets et éléments ; suppressions transmises au cloud.
 - Métadonnées de provenance, confiance et vérification stockées dans `work_items.metadata`.
+- Journal `mio.activity` alimenté lors des synchronisations et suppressions.
 - Variables Vercel de prévisualisation configurées pour la branche `mio-core` uniquement.
 
 ## Règles de sécurité et de continuité
