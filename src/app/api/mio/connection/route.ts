@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   const configured = Boolean(
     process.env.NEXT_PUBLIC_SUPABASE_URL &&
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
   );
   if (!configured) {
     return NextResponse.json({
@@ -43,7 +43,7 @@ export async function GET() {
   }
 
   const { error: schemaError } = await client
-    .from("gc_projects")
+    .schema("mio").from("projects")
     .select("id")
     .limit(1);
 
@@ -64,5 +64,6 @@ export async function GET() {
     authenticated: true,
     schemaReady: true,
     state: "ready",
+    schema: "mio",
   });
 }
