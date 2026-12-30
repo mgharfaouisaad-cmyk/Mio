@@ -19,6 +19,7 @@ export async function GET(request: Request) {
       .from("conversations")
       .select("id,title,project_id,status,created_at,updated_at")
       .eq("id", conversationId)
+      .eq("owner_id", user.id)
       .maybeSingle();
     if (conversationError) return NextResponse.json({ error: "Lecture de la conversation impossible." }, { status: 503 });
     if (!conversation) return NextResponse.json({ error: "Conversation introuvable." }, { status: 404 });
@@ -30,6 +31,7 @@ export async function GET(request: Request) {
       .from("conversation_messages")
       .select("id,role,content,metadata,created_at")
       .eq("conversation_id", conversationId)
+      .eq("owner_id", user.id)
       .order("created_at", { ascending: true })
       .limit(200);
     if (messagesError) return NextResponse.json({ error: "Lecture des messages impossible." }, { status: 503 });
@@ -39,6 +41,7 @@ export async function GET(request: Request) {
   let listQuery = db
     .from("conversations")
     .select("id,title,project_id,status,created_at,updated_at")
+    .eq("owner_id", user.id)
     .eq("status", "active");
   if (projectId) {
     listQuery = listQuery.eq("project_id", projectId);
