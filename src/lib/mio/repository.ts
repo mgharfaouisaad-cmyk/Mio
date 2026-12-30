@@ -29,18 +29,31 @@ async function requireUser() {
 export async function loadMioCloudWorkspace() {
   const { client, user } = await requireUser();
   const db = client.schema("mio");
-  const [projectsResult, entriesResult] = await Promise.all([
+  const [projectsResult, entriesResult, dossiersResult, memoriesResult, sourcesResult, documentsResult, activityResult] = await Promise.all([
     db.from("projects").select("id,name,description,created_at,updated_at").order("created_at", { ascending: true }),
     db.from("work_items").select("id,project_id,kind,title,content,status,metadata,created_at,updated_at").order("created_at", { ascending: false }),
+    db.from("dossiers").select("id").limit(1),
+    db.from("memories").select("id").limit(1),
+    db.from("sources").select("id").limit(1),
+    db.from("documents").select("id").limit(1),
+    db.from("activity").select("id").limit(1),
   ]);
-  if (projectsResult.error) throw new Error("Lecture des projets Mio impossible : " + projectsResult.error.message);
-  if (entriesResult.error) throw new Error("Lecture des éléments Mio impossible : " + entriesResult.error.message);
+  for (const [label, result] of [
+    ["projets", projectsResult], ["éléments", entriesResult], ["dossiers", dossiersResult],
+    ["mémoires", memoriesResult], ["sources", sourcesResult], ["documents", documentsResult], ["activité", activityResult],
+  ] as const) {
+    if (result.error) throw new Error("Lecture de la mémoire Mio (" + label + ") impossible : " + result.error.message);
+  }
   const projects: MioProjectRecord[] = (projectsResult.data ?? []).map((row: any) => ({ id: row.id, name: row.name, description: row.description ?? "", createdAt: row.created_at }));
   const entries: MioEntryRecord[] = (entriesResult.data ?? []).filter((row: any) => row.kind === "task" || row.kind === "note" || row.kind === "decision").map((row: any) => {
     const metadata = (row.metadata ?? {}) as Record<string, unknown>;
     return { id: row.id, projectId: row.project_id ?? "", kind: row.kind, title: row.title, body: row.content ?? "", done: row.status === "done" || row.status === "completed", createdAt: row.created_at, confidence: metadata.confidence === "confirmed" || metadata.confidence === "probable" || metadata.confidence === "unverified" ? metadata.confidence : "unverified", source: typeof metadata.source === "string" ? metadata.source : "", verification: metadata.verification === "verified" || metadata.verification === "not_applicable" || metadata.verification === "to_check" ? metadata.verification : "to_check" };
   });
-  return { projects, entries, userId: user.id };
+  const hasCloudData = Boolean(
+    projectsResult.data?.length || entriesResult.data?.length || dossiersResult.data?.length ||
+    memoriesResult.data?.length || sourcesResult.data?.length || documentsResult.data?.length || activityResult.data?.length
+  );
+  return { projects, entries, userId: user.id, hasCloudData };
 }
 
 function sameProject(local: MioProjectRecord, cloud: any) {
