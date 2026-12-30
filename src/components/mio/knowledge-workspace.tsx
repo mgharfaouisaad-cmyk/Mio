@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
+import type { AuthChangeEvent, Session } from "@supabase/supabase-js";
 import { ArrowLeft, FileText, FolderOpen, Link2, Plus, Trash2, Upload, Brain, ExternalLink, RefreshCw, Pencil } from "lucide-react";
 
 type Project = { id: string; name: string };
@@ -86,19 +87,19 @@ export default function MioKnowledgeWorkspace() {
   useEffect(() => {
     if (!client) { setError("Configuration Supabase absente."); return; }
     let active = true;
-    const applySession = (session: { user: { id: string; email?: string } } | null) => {
+    const applySession = (user: { id: string; email?: string } | null) => {
       if (!active) return;
-      const nextId = session?.user.id ?? "";
+      const nextId = user?.id ?? "";
       if (nextId !== activeUserIdRef.current) clearPrivateData();
       activeUserIdRef.current = nextId;
-      setUserId(nextId); setEmail(session?.user.email ?? "");
+      setUserId(nextId); setEmail(user?.email ?? "");
       if (!nextId) setError("Connecte-toi depuis Mio Workspace pour ouvrir la mémoire persistante.");
       else setError("");
     };
-    void client.auth.getUser().then(({ data, error: authError }) => {
-      if (active) applySession(authError ? null : data.user);
+    void client.auth.getUser().then((result: { data: { user: { id: string; email?: string } | null }; error: unknown }) => {
+      if (active) applySession(result.error ? null : result.data.user);
     });
-    const { data: listener } = client.auth.onAuthStateChange((_event, session) => applySession(session));
+    const { data: listener } = client.auth.onAuthStateChange((_event: AuthChangeEvent, session: Session | null) => applySession(session?.user ?? null));
     return () => { active = false; listener.subscription.unsubscribe(); };
   }, [client, clearPrivateData]);
 
