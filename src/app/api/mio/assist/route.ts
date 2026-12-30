@@ -162,6 +162,8 @@ export async function POST(request: Request) {
       body: JSON.stringify({
         model: process.env.MIO_MODEL || "gpt-4.1-mini",
         temperature: 0.2,
+        // Bound generated output to keep latency and provider usage predictable.
+        max_completion_tokens: 2200,
         response_format: {
           type: "json_schema",
           json_schema: {
