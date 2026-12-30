@@ -117,19 +117,25 @@ export default function MioWorkspace() {
       if (cancelled) return;
       if (cloudProjects.length || cloudEntries.length) {
         // Preserve the pre-login local workspace before cloud data replaces the active view.
-        const localSnapshot = {
-          format: "mio-preserved-local-workspace",
-          savedAt: new Date().toISOString(),
-          projects,
-          entries,
-          active,
-          deletedSeedProjects,
-          deletedSeedEntries,
-        };
-        if (projects.length || entries.length) {
-          localStorage.setItem(PRESERVED_LOCAL_STORE, JSON.stringify(localSnapshot));
-          setLocalSnapshotAvailable(true);
+        const alreadyPreserved = localStorage.getItem(PRESERVED_LOCAL_STORE);
+        if (!alreadyPreserved) {
+          // Read the persisted browser snapshot rather than relying on a stale React closure.
+          const stored = localStorage.getItem(STORE);
+          const parsed = stored ? JSON.parse(stored) as { projects?: Project[]; entries?: Entry[]; active?: string; deletedSeedProjects?: string[]; deletedSeedEntries?: string[] } : {};
+          const localSnapshot = {
+            format: "mio-preserved-local-workspace",
+            savedAt: new Date().toISOString(),
+            projects: Array.isArray(parsed.projects) ? parsed.projects : projects,
+            entries: Array.isArray(parsed.entries) ? parsed.entries : entries,
+            active: parsed.active ?? active,
+            deletedSeedProjects: parsed.deletedSeedProjects ?? deletedSeedProjects,
+            deletedSeedEntries: parsed.deletedSeedEntries ?? deletedSeedEntries,
+          };
+          if (localSnapshot.projects.length || localSnapshot.entries.length) {
+            localStorage.setItem(PRESERVED_LOCAL_STORE, JSON.stringify(localSnapshot));
+          }
         }
+        setLocalSnapshotAvailable(Boolean(localStorage.getItem(PRESERVED_LOCAL_STORE)));
         setProjects(cloudProjects); setEntries(cloudEntries); setActive(cloudProjects[0]?.id ?? "");
         setCloudConnected(true); setCloudEmpty(false);
         setCloudMessage("Mémoire cloud chargée. La copie locale précédente est conservée séparément.");
