@@ -25,7 +25,7 @@ export default function MioForgotPasswordPage() {
 
       const { error: resetError } = await client.auth.resetPasswordForEmail(
         email.trim().toLowerCase(),
-        { redirectTo: `${window.location.origin}/mio/reset-password` }
+        { redirectTo: `${window.location.origin}/auth/callback?next=%2Fmio%2Freset-password` }
       );
 
       if (resetError) throw resetError;
