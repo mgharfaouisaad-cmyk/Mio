@@ -48,10 +48,17 @@ export async function POST(request: Request) {
     if (error) return NextResponse.json({ error: "Historique Mio indisponible. La migration de conversations doit être appliquée." }, { status: 503 });
     if (!data) return NextResponse.json({ error: "Conversation introuvable pour ce compte." }, { status: 404 });
     conversation = data;
+    if (conversation && typeof body.projectId === "string" && body.projectId && conversation.project_id !== body.projectId) {
+      return NextResponse.json({ error: "Cette conversation appartient à un autre projet." }, { status: 409 });
+    }
   } else {
     // Until the workspace exposes a thread picker, continue the most recent active thread.
-    const { data, error } = await db.from("conversations")
-      .select("id,title,project_id").eq("status", "active")
+    let activeQuery = db.from("conversations")
+      .select("id,title,project_id").eq("status", "active");
+    if (typeof body.projectId === "string" && body.projectId) {
+      activeQuery = activeQuery.eq("project_id", body.projectId);
+    }
+    const { data, error } = await activeQuery
       .order("updated_at", { ascending: false }).limit(1).maybeSingle();
     if (error) return NextResponse.json({ error: "Historique Mio indisponible. La migration de conversations doit être appliquée." }, { status: 503 });
     conversation = data;
@@ -80,15 +87,17 @@ export async function POST(request: Request) {
     if (!titleError) conversation.title = title;
   }
 
-  // All private workspace context is fetched server-side under the authenticated RLS session.
+  // Strict project boundary: only the project attached to this conversation may enter the model context.
+  // A conversation without a project receives no project workspace records.
+  const contextProjectId = conversation.project_id ?? "00000000-0000-0000-0000-000000000000";
   const [projects, workItems, dossiers, memories, sources, documents, activity] = await Promise.all([
-    db.from("projects").select("id,name,description,status,updated_at").order("updated_at", { ascending: false }).limit(20),
-    db.from("work_items").select("id,project_id,dossier_id,kind,title,content,status,priority,due_at,metadata,updated_at").order("updated_at", { ascending: false }).limit(40),
-    db.from("dossiers").select("id,project_id,title,description,status,content,updated_at").order("updated_at", { ascending: false }).limit(20),
-    db.from("memories").select("id,project_id,source_id,title,content,category,confidence,status,verified_at,updated_at").order("updated_at", { ascending: false }).limit(30),
-    db.from("sources").select("id,project_id,dossier_id,source_type,title,excerpt,captured_at").order("captured_at", { ascending: false }).limit(20),
-    db.from("documents").select("id,project_id,dossier_id,source_id,filename,mime_type,size_bytes,created_at").order("created_at", { ascending: false }).limit(20),
-    db.from("activity").select("entity_type,action,details,created_at,project_id").order("created_at", { ascending: false }).limit(20),
+    db.from("projects").select("id,name,description,status,updated_at").eq("id", contextProjectId).limit(1),
+    db.from("work_items").select("id,project_id,dossier_id,kind,title,content,status,priority,due_at,metadata,updated_at").eq("project_id", contextProjectId).order("updated_at", { ascending: false }).limit(40),
+    db.from("dossiers").select("id,project_id,title,description,status,content,updated_at").eq("project_id", contextProjectId).order("updated_at", { ascending: false }).limit(20),
+    db.from("memories").select("id,project_id,source_id,title,content,category,confidence,status,verified_at,updated_at").eq("project_id", contextProjectId).order("updated_at", { ascending: false }).limit(30),
+    db.from("sources").select("id,project_id,dossier_id,source_type,title,excerpt,captured_at").eq("project_id", contextProjectId).order("captured_at", { ascending: false }).limit(20),
+    db.from("documents").select("id,project_id,dossier_id,source_id,filename,mime_type,size_bytes,created_at").eq("project_id", contextProjectId).order("created_at", { ascending: false }).limit(20),
+    db.from("activity").select("entity_type,action,details,created_at,project_id").eq("project_id", contextProjectId).order("created_at", { ascending: false }).limit(20),
   ]);
 
   const queryErrors = [projects, workItems, dossiers, memories, sources, documents, activity].filter(result => result.error);
