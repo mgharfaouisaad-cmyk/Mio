@@ -108,9 +108,13 @@ export default function MioWorkspace() {
         setCloudEmpty(false);
         setTransferPreview(null);
         setLocalSnapshotAvailable(false);
+        setAssistantMessages([]);
+        setAssistantError("");
         setCloudMessage("Changement de compte : espace isolé, chargement de la mémoire du nouveau compte.");
       }
       if (!session?.user) {
+        setAssistantMessages([]);
+        setAssistantError("");
         setCloudConnected(false);
         setCloudEmpty(false);
         setTransferPreview(null);
