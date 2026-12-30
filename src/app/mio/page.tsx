@@ -53,6 +53,7 @@ export default function MioWorkspace() {
   const [assistantDraft, setAssistantDraft] = useState("");
   const [assistantBusy, setAssistantBusy] = useState(false);
   const [assistantMessages, setAssistantMessages] = useState<Array<{ role: "user" | "assistant"; content: string }>>([]);
+  const assistantRequestRef = useRef<AbortController | null>(null);
   const [assistantError, setAssistantError] = useState("");
 
   useEffect(() => {
@@ -108,11 +109,17 @@ export default function MioWorkspace() {
         setCloudEmpty(false);
         setTransferPreview(null);
         setLocalSnapshotAvailable(false);
+        assistantRequestRef.current?.abort();
+        assistantRequestRef.current = null;
+        setAssistantBusy(false);
         setAssistantMessages([]);
         setAssistantError("");
         setCloudMessage("Changement de compte : espace isolé, chargement de la mémoire du nouveau compte.");
       }
       if (!session?.user) {
+        assistantRequestRef.current?.abort();
+        assistantRequestRef.current = null;
+        setAssistantBusy(false);
         setAssistantMessages([]);
         setAssistantError("");
         setCloudConnected(false);
@@ -460,6 +467,8 @@ export default function MioWorkspace() {
     setAssistantError("");
     setAssistantMessages(items => [...items, { role: "user", content: message }]);
     setAssistantBusy(true);
+    const controller = new AbortController();
+    assistantRequestRef.current = controller;
     try {
       const response = await fetch("/api/mio/assist", {
         method: "POST",
@@ -468,13 +477,16 @@ export default function MioWorkspace() {
           message,
           history: assistantMessages.slice(-10).map(item => ({ role: item.role, content: item.content })),
         }),
+        signal: controller.signal,
       });
       const result = await response.json() as { answer?: string; error?: string; context?: Record<string, number> };
+      if (controller.signal.aborted) return;
       if (!response.ok || !result.answer) throw new Error(result.error || "Mio n'a pas pu répondre.");
       setAssistantMessages(items => [...items, { role: "assistant", content: result.answer! }]);
     } catch (error) {
-      setAssistantError(error instanceof Error ? error.message : "Connexion à Mio impossible.");
+      if (!controller.signal.aborted) setAssistantError(error instanceof Error ? error.message : "Connexion à Mio impossible.");
     } finally {
+      if (assistantRequestRef.current === controller) assistantRequestRef.current = null;
       setAssistantBusy(false);
     }
   }
