@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { ArrowLeft, FileText, FolderOpen, Link2, Plus, Trash2, Upload, Brain, ExternalLink, RefreshCw, Pencil } from "lucide-react";
 
@@ -26,6 +26,7 @@ const DOSSIER_STATUSES = ["open", "in_progress", "blocked", "completed", "archiv
 export default function MioKnowledgeWorkspace() {
   const client = getSupabaseBrowserClient();
   const [userId, setUserId] = useState("");
+  const activeUserIdRef = useRef("");
   const [email, setEmail] = useState("");
   const [projects, setProjects] = useState<Project[]>([]);
   const [projectId, setProjectId] = useState("");
@@ -58,7 +59,8 @@ export default function MioKnowledgeWorkspace() {
   }, []);
 
   const load = useCallback(async () => {
-    if (!client || !db || !userId) return;
+    if (!client || !userId) return;
+    const db = client.schema("mio");
     setBusy(true); setError("");
     try {
       const [p, d, m, s, f, w] = await Promise.all([
@@ -79,7 +81,7 @@ export default function MioKnowledgeWorkspace() {
       setMessage("Mémoire Mio actualisée.");
     } catch (e) { setError(e instanceof Error ? e.message : "Lecture de la mémoire impossible."); }
     finally { setBusy(false); }
-  }, [client, db, userId, projectId, selectedDossierId]);
+  }, [client, userId, projectId, selectedDossierId]);
 
   useEffect(() => {
     if (!client) { setError("Configuration Supabase absente."); return; }
@@ -87,7 +89,8 @@ export default function MioKnowledgeWorkspace() {
     const applySession = (session: { user: { id: string; email?: string } } | null) => {
       if (!active) return;
       const nextId = session?.user.id ?? "";
-      if (nextId !== userId) clearPrivateData();
+      if (nextId !== activeUserIdRef.current) clearPrivateData();
+      activeUserIdRef.current = nextId;
       setUserId(nextId); setEmail(session?.user.email ?? "");
       if (!nextId) setError("Connecte-toi depuis Mio Workspace pour ouvrir la mémoire persistante.");
       else setError("");
