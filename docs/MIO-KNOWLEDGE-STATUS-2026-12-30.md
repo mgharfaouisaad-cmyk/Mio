@@ -125,3 +125,15 @@ Commits : `33626f8`, `aed1bc6` sur `mio-core`.
 - Si la mémoire cloud est connectée, la synchronisation existante enregistre la tâche ; sinon, elle reste locale et peut être transférée ultérieurement. Aucune écriture n'est déclenchée par la simple génération d'une réponse.
 - Le titre est extrait de la première ligne utile et plafonné ; la tâche reste modifiable et supprimable dans l'espace de travail.
 - Ce premier mécanisme enregistre une proposition entière comme tâche. Il ne découpe pas encore automatiquement une réponse en plusieurs tâches indépendantes, ne lance pas d'actions externes et n'exécute pas de modifications sans validation humaine.
+
+## Cycle d'action Mio — propositions structurées et approbation
+
+Commits applicatifs : `dd86d12`, `619ca00` sur `mio-core`.
+
+- L'API assistant demande désormais une réponse structurée JSON Schema : réponse conversationnelle et jusqu'à cinq propositions d'action (titre + description).
+- Les propositions sont contrôlées côté serveur (types, longueur, nombre maximal) avant d'être renvoyées au navigateur.
+- L'interface affiche chaque proposition séparément avec son propre bouton « Approuver et créer la tâche ».
+- Une action approuvée crée une entrée `work_items` de type tâche via l'état de l'espace existant ; confiance `unverified`, vérification `to_check`, source indiquant l'approbation humaine. La synchronisation cloud existante prend ensuite le relais si elle est active.
+- Chaque proposition peut être approuvée indépendamment. Les propositions non approuvées ne sont pas enregistrées. Le statut « Ajoutée aux tâches » est conservé dans la conversation courante.
+- Les actions restent des propositions de tâches internes. Aucune opération externe, modification de compte, envoi de message, dépense, suppression ou changement de configuration n'est déclenché par Mio.
+- Limites : la session conversationnelle reste temporaire dans le navigateur ; l'extraction dépend de la conformité JSON Schema du modèle choisi ; les tests d'authentification/RLS réels nécessitent une session utilisateur et n'ont pas été simulés.
