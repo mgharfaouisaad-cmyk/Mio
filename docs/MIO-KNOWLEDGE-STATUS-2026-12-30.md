@@ -220,5 +220,5 @@ Dernier commit audité : `8e8490d332b71d715c294b288eb5f162873f5a8c` sur `mio-cor
 - Ajout d'un mode OCR manuel pour les PDF dont l'extraction texte native renvoie un résultat vide.
 - Langues demandées au moteur local Tesseract : français, arabe et anglais ; cache OCR désactivé pour cette exécution.
 - L'interface propose le bouton « Lancer l'OCR (FR/AR/EN) » uniquement pour un PDF dont l'extraction initiale est vide.
-- Le moteur est arrêté après l'opération pour libérer les ressources.
+- Les workers OCR sont laissés à leur mécanisme d'auto-termination après inactivité afin de ne pas interrompre une autre requête concurrente.
 - Les images importées seules restent en attente d'un traitement OCR spécifique.
