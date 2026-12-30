@@ -240,10 +240,27 @@ export default function MioKnowledgeWorkspace() {
       }
       await load();
     } catch (e) {
-      if (sourceId) await db.from("sources").delete().eq("id", sourceId).eq("owner_id", userId);
+      let recoveryRecordSaved = false;
       if (uploadedPath) {
         const cleanup = await client.storage.from(BUCKET).remove([path]);
-        if (cleanup.error) setMessage("Échec partiel : l’import a été annulé, mais le nettoyage Storage doit être vérifié.");
+        if (cleanup.error) {
+          // Preserve a retryable DB pointer when Storage cleanup fails after a partial upload.
+          const recovery = await db.from("documents").insert({
+            owner_id: userId, project_id: projectId || null, dossier_id: dossierId || null,
+            source_id: sourceId, storage_path: path, filename: file.name, mime_type: mime, size_bytes: file.size,
+            metadata: { lifecycle: { status: "cleanup_required", reason: cleanup.error.message.slice(0, 300), recorded_at: new Date().toISOString() } },
+          });
+          recoveryRecordSaved = !recovery.error;
+          setMessage(recoveryRecordSaved
+            ? "Import interrompu : le fichier privé n’a pas pu être nettoyé. Une fiche de récupération a été conservée ; supprime-la après vérification pour relancer le nettoyage."
+            : "Import interrompu : le nettoyage Storage a échoué et la fiche de récupération n’a pas pu être créée. Le chemin du fichier doit être récupéré dans les journaux techniques.");
+        }
+      }
+      if (sourceId && !recoveryRecordSaved) {
+        const sourceCleanup = await db.from("sources").delete().eq("id", sourceId).eq("owner_id", userId);
+        if (sourceCleanup.error) {
+          setMessage("La source créée pendant l’import n’a pas pu être nettoyée automatiquement : " + sourceCleanup.error.message);
+        }
       }
       setError(e instanceof Error ? e.message : "Téléversement impossible.");
     } finally { setBusy(false); }
