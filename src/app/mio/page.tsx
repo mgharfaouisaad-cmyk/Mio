@@ -10,6 +10,7 @@ type Project = { id: string; name: string; description: string; createdAt: strin
 type Entry = { id: string; projectId: string; kind: "task" | "note" | "decision"; title: string; body: string; done: boolean; createdAt: string; confidence?: "confirmed" | "probable" | "unverified"; source?: string; verification?: "verified" | "to_check" | "not_applicable" };
 const STORE = "genesis-core-mio-v1";
 const PRESERVED_LOCAL_STORE = "mio-local-preserved-before-cloud-v1";
+const preservedLocalStoreKey = (ownerId: string) => `${PRESERVED_LOCAL_STORE}:${ownerId}`;
 
 // Initial project map and continuity notes. Stable IDs make seeding repeatable;
 // existing user projects and entries are always retained.
@@ -54,7 +55,7 @@ export default function MioWorkspace() {
   const [ready, setReady] = useState(false);
   const [deletedSeedProjects, setDeletedSeedProjects] = useState<string[]>([]);
   const [deletedSeedEntries, setDeletedSeedEntries] = useState<string[]>([]);
-  const [authUser, setAuthUser] = useState<{ email?: string } | null>(null);
+  const [authUser, setAuthUser] = useState<{ id: string; email?: string } | null>(null);
   const [authEmail, setAuthEmail] = useState("");
   const [authPassword, setAuthPassword] = useState("");
   const [authBusy, setAuthBusy] = useState(false);
@@ -66,6 +67,7 @@ export default function MioWorkspace() {
   const [transferPreview, setTransferPreview] = useState<MioTransferPreview | null>(null);
   const [localSnapshotAvailable, setLocalSnapshotAvailable] = useState(false);
   const skipNextCloudAutosave = useRef(false);
+  const activeUserIdRef = useRef<string | null>(null);
 
   useEffect(() => {
     let savedProjects: Project[] = [];
@@ -102,15 +104,20 @@ export default function MioWorkspace() {
   useEffect(() => {
     const client = getSupabaseBrowserClient();
     if (!client) return;
-    client.auth.getUser().then((result: { data: { user: { email?: string } | null } }) => setAuthUser(result.data.user ? { email: result.data.user.email } : null));
+    client.auth.getUser().then((result: { data: { user: { id: string; email?: string } | null } }) => {
+      activeUserIdRef.current = result.data.user?.id ?? null;
+      setAuthUser(result.data.user ? { id: result.data.user.id, email: result.data.user.email } : null);
+    });
     const { data: listener } = client.auth.onAuthStateChange((_event: AuthChangeEvent, session: Session | null) => {
-      setAuthUser(session?.user ? { email: session.user.email } : null);
+      const previousUserId = activeUserIdRef.current;
+      activeUserIdRef.current = session?.user.id ?? null;
+      setAuthUser(session?.user ? { id: session.user.id, email: session.user.email } : null);
       if (!session?.user) {
         setCloudConnected(false);
         setCloudEmpty(false);
         setTransferPreview(null);
         try {
-          const raw = localStorage.getItem(PRESERVED_LOCAL_STORE);
+          const raw = previousUserId ? localStorage.getItem(preservedLocalStoreKey(previousUserId)) : null;
           if (raw) {
             const snapshot = JSON.parse(raw) as { projects?: Project[]; entries?: Entry[]; active?: string };
             if (Array.isArray(snapshot.projects) && Array.isArray(snapshot.entries)) {
@@ -122,6 +129,7 @@ export default function MioWorkspace() {
         } catch {
           // Keep the preserved local snapshot untouched if it cannot be parsed.
         }
+        setLocalSnapshotAvailable(false);
       }
     });
     return () => listener.subscription.unsubscribe();
@@ -135,7 +143,8 @@ export default function MioWorkspace() {
       if (cancelled) return;
       if (hasCloudData) {
         // Preserve the pre-login local workspace before cloud data replaces the active view.
-        const alreadyPreserved = localStorage.getItem(PRESERVED_LOCAL_STORE);
+        const preserveKey = preservedLocalStoreKey(authUser.id);
+        const alreadyPreserved = localStorage.getItem(preserveKey);
         if (!alreadyPreserved) {
           // Read the persisted browser snapshot rather than relying on a stale React closure.
           const stored = localStorage.getItem(STORE);
@@ -150,10 +159,10 @@ export default function MioWorkspace() {
             deletedSeedEntries: parsed.deletedSeedEntries ?? deletedSeedEntries,
           };
           if (localSnapshot.projects.length || localSnapshot.entries.length) {
-            localStorage.setItem(PRESERVED_LOCAL_STORE, JSON.stringify(localSnapshot));
+            localStorage.setItem(preserveKey, JSON.stringify(localSnapshot));
           }
         }
-        setLocalSnapshotAvailable(Boolean(localStorage.getItem(PRESERVED_LOCAL_STORE)));
+        setLocalSnapshotAvailable(Boolean(localStorage.getItem(preserveKey)));
         skipNextCloudAutosave.current = true;
         setProjects(cloudProjects); setEntries(cloudEntries); setActive(cloudProjects[0]?.id ?? "");
         setCloudConnected(true); setCloudEmpty(false);
@@ -194,10 +203,11 @@ export default function MioWorkspace() {
   async function signOut() {
     const client = getSupabaseBrowserClient();
     if (!client) return;
+    const ownerId = authUser?.id ?? activeUserIdRef.current;
     const { error } = await client.auth.signOut();
     if (error) { setCloudMessage("Déconnexion impossible : " + error.message); return; }
     try {
-      const raw = localStorage.getItem(PRESERVED_LOCAL_STORE);
+      const raw = ownerId ? localStorage.getItem(preservedLocalStoreKey(ownerId)) : null;
       if (raw) {
         const snapshot = JSON.parse(raw) as { projects?: Project[]; entries?: Entry[]; active?: string };
         if (Array.isArray(snapshot.projects) && Array.isArray(snapshot.entries)) {
@@ -209,7 +219,9 @@ export default function MioWorkspace() {
     } catch {
       setCloudMessage("Déconnecté. La copie locale préservée existe, mais sa lecture a échoué ; elle n'a pas été supprimée.");
     }
+    activeUserIdRef.current = null;
     setAuthUser(null);
+    setLocalSnapshotAvailable(false);
     setCloudConnected(false);
     setCloudEmpty(false);
     setTransferPreview(null);
@@ -218,7 +230,9 @@ export default function MioWorkspace() {
 
   function getLocalTransferSource() {
     if (localSnapshotAvailable) {
-      const raw = localStorage.getItem(PRESERVED_LOCAL_STORE);
+      const ownerId = authUser?.id;
+      if (!ownerId) throw new Error("Connexion requise pour accéder à la copie locale préservée.");
+      const raw = localStorage.getItem(preservedLocalStoreKey(ownerId));
       if (!raw) throw new Error("La copie locale préservée est introuvable. Aucun transfert n'a été lancé.");
       const snapshot = JSON.parse(raw) as { projects?: Project[]; entries?: Entry[] };
       if (!Array.isArray(snapshot.projects) || !Array.isArray(snapshot.entries)) throw new Error("La copie locale préservée est illisible.");
