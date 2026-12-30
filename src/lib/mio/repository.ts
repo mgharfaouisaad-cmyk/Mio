@@ -58,7 +58,7 @@ export async function deleteMioCloudEntry(id: string) {
     owner_id: auth.user.id, project_id: row.project_id, entity_type: "work_item",
     entity_id: id, action: "delete", details: { title: row.title },
   });
-  if (activityError) throw new Error("Élément supprimé, mais journalisation impossible : " + activityError.message);
+  if (activityError) console.warn("Mio activity log:", activityError.message);
 }
 
 export async function deleteMioCloudProject(id: string) {
@@ -82,5 +82,5 @@ export async function deleteMioCloudProject(id: string) {
     owner_id: auth.user.id, project_id: null, entity_type: "project",
     entity_id: id, action: "delete", details: { name: row.name },
   });
-  if (activityError) throw new Error("Projet supprimé, mais journalisation impossible : " + activityError.message);
+  if (activityError) console.warn("Mio activity log:", activityError.message);
 }
