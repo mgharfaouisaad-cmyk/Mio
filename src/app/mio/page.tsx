@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Activity, BrainCircuit, Check, CircleHelp, FolderKanban, Plus, Search, ShieldCheck, Sparkles, Trash2, Cloud, LogOut, LockKeyhole, PlayCircle, Clock3, ArrowRight } from "lucide-react";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import type { AuthChangeEvent, Session } from "@supabase/supabase-js";
@@ -65,6 +65,7 @@ export default function MioWorkspace() {
   const [cloudMessage, setCloudMessage] = useState("");
   const [transferPreview, setTransferPreview] = useState<MioTransferPreview | null>(null);
   const [localSnapshotAvailable, setLocalSnapshotAvailable] = useState(false);
+  const skipNextCloudAutosave = useRef(false);
 
   useEffect(() => {
     let savedProjects: Project[] = [];
@@ -153,6 +154,7 @@ export default function MioWorkspace() {
           }
         }
         setLocalSnapshotAvailable(Boolean(localStorage.getItem(PRESERVED_LOCAL_STORE)));
+        skipNextCloudAutosave.current = true;
         setProjects(cloudProjects); setEntries(cloudEntries); setActive(cloudProjects[0]?.id ?? "");
         setCloudConnected(true); setCloudEmpty(false);
         setCloudMessage("Mémoire cloud chargée. La copie locale précédente est conservée séparément.");
@@ -230,6 +232,7 @@ export default function MioWorkspace() {
       const local = getLocalTransferSource();
       const result = await transferMioWorkspaceWithoutOverwrite(local.projects, local.entries);
       const cloud = await loadMioCloudWorkspace();
+      skipNextCloudAutosave.current = true;
       setProjects(cloud.projects); setEntries(cloud.entries);
       setActive(cloud.projects[0]?.id ?? "");
       setCloudConnected(true); setCloudEmpty(false);
@@ -242,6 +245,10 @@ export default function MioWorkspace() {
 
   useEffect(() => {
     if (!ready || !cloudConnected) return;
+    if (skipNextCloudAutosave.current) {
+      skipNextCloudAutosave.current = false;
+      return;
+    }
     const timer = window.setTimeout(() => {
       saveMioWorkspaceToCloud(projects, entries)
         .then(() => setCloudMessage("Toutes les modifications sont synchronisées avec Mio."))
@@ -335,10 +342,10 @@ export default function MioWorkspace() {
         typeof (p as Project).name === "string" && typeof (p as Project).description === "string" &&
         typeof (p as Project).createdAt === "string"
       );
-      const validProjectIds = new Set(importedProjects.map(p => p.id));
+      const importedProjectIds = new Set(importedProjects.map(p => p.id));
       const importedEntries = parsed.entries.filter((e): e is Entry =>
         !!e && typeof e === "object" && typeof (e as Entry).id === "string" &&
-        validProjectIds.has((e as Entry).projectId) &&
+        importedProjectIds.has((e as Entry).projectId) &&
         ["note", "task", "decision"].includes((e as Entry).kind) &&
         typeof (e as Entry).title === "string" && typeof (e as Entry).body === "string" &&
         typeof (e as Entry).done === "boolean" && typeof (e as Entry).createdAt === "string"
