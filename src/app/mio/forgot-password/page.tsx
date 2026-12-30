@@ -12,19 +12,36 @@ export default function MioForgotPasswordPage() {
 
   async function sendReset(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setBusy(true); setError(""); setMessage("");
-    const client = getSupabaseBrowserClient();
-    if (!client) {
-      setError("La connexion Supabase n'est pas configurée pour cet environnement.");
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    setMessage("");
+
+    try {
+      const client = getSupabaseBrowserClient();
+      if (!client) {
+        throw new Error("La connexion Supabase n'est pas configurée pour cet environnement.");
+      }
+
+      const { error: resetError } = await client.auth.resetPasswordForEmail(
+        email.trim().toLowerCase(),
+        { redirectTo: `${window.location.origin}/mio/reset-password` }
+      );
+
+      if (resetError) throw resetError;
+
+      setMessage(
+        "La demande a été transmise. Si cette adresse correspond à un compte, un e-mail de réinitialisation sera envoyé. Vérifie aussi les courriers indésirables."
+      );
+    } catch (cause) {
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : "Impossible de transmettre la demande. Réessaie dans quelques instants."
+      );
+    } finally {
       setBusy(false);
-      return;
     }
-    const { error: resetError } = await client.auth.resetPasswordForEmail(email.trim().toLowerCase(), {
-      redirectTo: `${window.location.origin}/mio/reset-password`,
-    });
-    if (resetError) setError(resetError.message);
-    else setMessage("Si cette adresse correspond à un compte, un e-mail de réinitialisation vient d'être demandé. Consulte ta boîte de réception et tes courriers indésirables.");
-    setBusy(false);
   }
 
   return <main style={{minHeight:"100vh",display:"grid",placeItems:"center",padding:24,background:"#f5f7fb",fontFamily:"Inter,system-ui,sans-serif",color:"#172033"}}>
@@ -37,7 +54,7 @@ export default function MioForgotPasswordPage() {
         <input id="reset-email" type="email" autoComplete="email" required value={email} onChange={e=>setEmail(e.target.value)} placeholder="Ton adresse e-mail" style={{padding:13,border:"1px solid #cfd7e4",borderRadius:10,fontSize:16}}/>
         <button disabled={busy} style={{padding:13,border:0,borderRadius:10,background:"#172b4d",color:"#fff",fontWeight:700,fontSize:15,opacity:busy?.65:1}}>{busy?"Envoi…":"Envoyer le lien de réinitialisation"}</button>
       </form>
-      {error && <p role="alert" style={{color:"#b42318",marginTop:14}}>{error}</p>}
+      {error && <p role="alert" style={{color:"#b42318",marginTop:14,lineHeight:1.6}}>{error}</p>}
       {message && <p role="status" style={{color:"#176b45",marginTop:14,lineHeight:1.6}}>{message}</p>}
       <p style={{marginTop:20,fontSize:14}}><Link href="/mio" style={{color:"#2457a7",fontWeight:700}}>Retour à la connexion Mio</Link></p>
     </section>
