@@ -61,6 +61,7 @@ export default function MioKnowledgeWorkspace() {
   const clearPrivateData = useCallback(() => {
     // Invalidate any in-flight request before clearing the previous account's private data.
     loadGenerationRef.current += 1;
+    setBusy(false);
     setProjects([]); setProjectId(""); setDossiers([]); setMemories([]);
     setSources([]); setDocuments([]); setWorkItems([]); setActivity([]); setSelectedDossierId("");
   }, []);
