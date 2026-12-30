@@ -527,6 +527,16 @@ export default function MioWorkspace() {
     const message = assistantMessages[messageIndex];
     const action = message?.actions?.[actionIndex];
     if (!message || message.role !== "assistant" || !action || action.saved || !active) return;
+    const alreadySaved = entries.some(entry => entry.kind === "task"
+      && entry.source === "Action proposée par Mio — approuvée explicitement"
+      && entry.title === action.title && entry.body === action.description);
+    if (alreadySaved) {
+      setAssistantMessages(items => items.map((item, index) => index !== messageIndex ? item : {
+        ...item,
+        actions: item.actions?.map((candidate, index2) => index2 === actionIndex ? { ...candidate, saved: true } : candidate),
+      }));
+      return;
+    }
     const entry: Entry = {
       id: crypto.randomUUID(),
       projectId: active,
@@ -559,7 +569,12 @@ export default function MioWorkspace() {
       setAssistantMessages((result.messages ?? []).map(message => ({
         role: message.role, content: message.content,
         actions: message.role === "assistant" && Array.isArray(message.metadata?.actions)
-          ? message.metadata.actions.map(action => ({ ...action, saved: false })) : undefined
+          ? message.metadata.actions.map(action => ({
+              ...action,
+              saved: entries.some(entry => entry.kind === "task"
+                && entry.source === "Action proposée par Mio — approuvée explicitement"
+                && entry.title === action.title && entry.body === action.description),
+            })) : undefined
       })));
     } catch (error) {
       setConversationError(error instanceof Error ? error.message : "Chargement du fil impossible.");
