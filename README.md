@@ -32,7 +32,7 @@ GENESIS CORE est l'espace de travail central de Mio : continuité des projets, d
 - Conserver les sauvegardes JSON locales pendant la phase de raccordement.
 
 ## Prochaines intégrations
-1. OCR des images seules et des PDF scannés ; l'extraction actuelle porte sur les couches texte natives.
+1. OCR des images PNG/JPEG/WebP importées seules ; l'OCR à la demande des PDF scannés est désormais disponible.
 2. Recherche documentaire plus fine avec citations de passages et filtres par dossier.
 3. Journal d'activité unifié et vérification des opérations multi-appareils.
 4. Résolution de conflits et tests de restauration.
