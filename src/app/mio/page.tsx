@@ -464,7 +464,10 @@ export default function MioWorkspace() {
       const response = await fetch("/api/mio/assist", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message }),
+        body: JSON.stringify({
+          message,
+          history: assistantMessages.slice(-10).map(item => ({ role: item.role, content: item.content })),
+        }),
       });
       const result = await response.json() as { answer?: string; error?: string; context?: Record<string, number> };
       if (!response.ok || !result.answer) throw new Error(result.error || "Mio n'a pas pu répondre.");
