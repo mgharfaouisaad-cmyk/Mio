@@ -459,6 +459,21 @@ export default function MioWorkspace() {
     }
   };
 
+  function saveAssistantResponseAsTask(content: string) {
+    if (!active) {
+      setCloudMessage("Sélectionne d'abord un projet GENESIS pour enregistrer cette action.");
+      return;
+    }
+    const firstLine = content.split("\\n").map(line => line.replace(/^#+\\s*|^[-*]\\s*/, "").trim()).find(Boolean) ?? "Plan de travail proposé par Mio";
+    const title = (firstLine.length > 92 ? firstLine.slice(0, 89) + "…" : firstLine) || "Plan de travail proposé par Mio";
+    const entry: Entry = {
+      id: crypto.randomUUID(), projectId: active, kind: "task", title: title.startsWith("Plan Mio") ? title : "Plan Mio — " + title,
+      body: content, done: false, createdAt: new Date().toISOString(), confidence: "unverified", source: "Conversation Mio — validation humaine requise", verification: "to_check",
+    };
+    setEntries(items => [entry, ...items]);
+    setCloudMessage(cloudConnected ? "Plan enregistré comme tâche. Synchronisation cloud en cours." : "Plan enregistré localement. Il sera transférable vers le cloud après connexion.");
+  }
+
   async function sendAssistantMessage(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const message = assistantDraft.trim();
@@ -539,7 +554,7 @@ export default function MioWorkspace() {
           {!authUser ? <p style={{fontSize:13,color:"var(--muted)"}}>Connecte-toi pour utiliser l’assistant avec ta mémoire privée.</p> : <>
             <div aria-live="polite" style={{display:"grid",gap:10,maxHeight:320,overflowY:"auto",margin:"14px 0"}}>
               {assistantMessages.length === 0 && <p style={{fontSize:13,color:"var(--muted)",margin:0}}>Tu peux me demander de reprendre un dossier, retrouver une décision, résumer les tâches ouvertes ou préparer la prochaine action.</p>}
-              {assistantMessages.map((item,index) => <div key={index} style={{justifySelf:item.role === "user" ? "end" : "stretch",maxWidth:item.role === "user" ? "85%" : "100%",padding:12,borderRadius:12,background:item.role === "user" ? "var(--soft, #eef3fb)" : "#f8fafc",whiteSpace:"pre-wrap",fontSize:14}}><strong style={{display:"block",fontSize:11,marginBottom:5,color:"var(--muted)"}}>{item.role === "user" ? "TOI" : "MIO"}</strong>{item.content}</div>)}
+              {assistantMessages.map((item,index) => <div key={index} style={{justifySelf:item.role === "user" ? "end" : "stretch",maxWidth:item.role === "user" ? "85%" : "100%",padding:12,borderRadius:12,background:item.role === "user" ? "var(--soft, #eef3fb)" : "#f8fafc",whiteSpace:"pre-wrap",fontSize:14}}><strong style={{display:"block",fontSize:11,marginBottom:5,color:"var(--muted)"}}>{item.role === "user" ? "TOI" : "MIO"}</strong>{item.content}{item.role === "assistant" && <div style={{marginTop:10}}><button type="button" className="mio-secondary" onClick={() => saveAssistantResponseAsTask(item.content)} disabled={!current}><Plus size={14}/> Enregistrer comme tâche</button></div>}</div>)}
               {assistantBusy && <p style={{fontSize:13,color:"var(--muted)"}}>Mio consulte la mémoire et prépare sa réponse…</p>}
             </div>
             <form onSubmit={sendAssistantMessage} style={{display:"grid",gridTemplateColumns:"1fr auto",gap:8}}>
