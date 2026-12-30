@@ -168,7 +168,7 @@ export default function MioKnowledgePage() {
     <div style={{maxWidth:1120,margin:"0 auto"}}>
       <a href="/mio" style={{display:"inline-flex",alignItems:"center",gap:8,color:"#52627b",textDecoration:"none",fontSize:14,marginBottom:22}}><ArrowLeft size={16}/> Retour à Mio Workspace</a>
       <header style={{display:"flex",justifyContent:"space-between",gap:16,alignItems:"center",flexWrap:"wrap",marginBottom:24}}>
-        <div><div style={{fontSize:11,fontWeight:800,letterSpacing:".13em",color:"#687895"}}>GENESIS CORE · MÉMOIRE PERSISTANTE</div><h1 style={{fontSize:30,margin:"8px 0 5px"}}>Dossiers & connaissances</h1><p style={{margin:0,color:"#687895"}}>{email || "Session Mio"} · données privées par compte</p></div>
+        <div><div style={{fontSize:11,fontWeight:800,letterSpacing:".13em",color:"#687895"}}>MIO · MÉMOIRE PERSISTANTE</div><h1 style={{fontSize:30,margin:"8px 0 5px"}}>Dossiers & connaissances</h1><p style={{margin:0,color:"#687895"}}>{email || "Session Mio"} · données privées par compte</p></div>
         <button onClick={() => void load()} disabled={busy} style={btn}><RefreshCw size={15}/> Actualiser</button>
       </header>
       {!userId ? <section style={panel}><strong>Connexion requise</strong><p>{error || "Vérification de la session…"}</p><a href="/mio">Ouvrir Mio Workspace</a></section> : <>
