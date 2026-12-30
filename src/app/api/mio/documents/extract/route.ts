@@ -9,7 +9,14 @@ export const dynamic = "force-dynamic";
 const BUCKET = "mio-private-documents";
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
 const MAX_EXTRACTED_CHARS = 80_000;
-const ALLOWED_EXTENSIONS = new Set(["pdf", "docx", "xlsx", "pptx", "txt"]);
+const MIME_BY_EXTENSION: Record<string, string> = {
+  pdf: "application/pdf",
+  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+  txt: "text/plain",
+};
+const ALLOWED_EXTENSIONS = new Set(Object.keys(MIME_BY_EXTENSION));
 
 function normalizeExtractedText(value: string) {
   return value
@@ -78,6 +85,10 @@ export async function POST(request: Request) {
   const useOcr = body.ocr === true;
   if (!ALLOWED_EXTENSIONS.has(extension)) {
     return NextResponse.json({ error: "Format non pris en charge pour l'extraction." }, { status: 415 });
+  }
+  const declaredMime = typeof document.mime_type === "string" ? document.mime_type : "";
+  if (declaredMime && declaredMime !== MIME_BY_EXTENSION[extension]) {
+    return NextResponse.json({ error: "Le type MIME enregistré ne correspond pas à l'extension du document." }, { status: 415 });
   }
   if (useOcr && extension !== "pdf") {
     return NextResponse.json({ error: "L'OCR à la demande est actuellement réservé aux PDF scannés." }, { status: 415 });
