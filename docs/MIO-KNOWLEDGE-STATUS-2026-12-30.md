@@ -162,3 +162,16 @@ Commits : 0b2aa50, c0c1aa6, ef94864 sur mio-core.
 - Les propositions d'action déjà enregistrées sont restaurées avec leur contenu ; l'état visuel « ajoutée » est local à l'affichage et peut être réinitialisé lors d'une réouverture. La création d'une tâche reste protégée par l'approbation explicite.
 - La migration 0003 reste non appliquée à Supabase. L'interface affichera l'erreur de migration tant que les tables ne seront pas créées sur le seul projet GENESIS/Mio.
 - Validation automatisée de cette dernière série de commits à attendre ; aucun test de bout en bout avec une session réelle n'a été effectué.
+
+## Clôture de l'audit conversationnel — 30 décembre 2026
+
+Commits complémentaires : `bff19f5`, `3c693ec` sur `mio-core`.
+
+- La migration `0003_mio_durable_conversations.sql` a été appliquée explicitement au seul projet Supabase GENESIS/Mio `thrgplygafnwuntqyqoq`, version `20261230104848`. Vérification SQL : les deux tables existent, RLS est activé et chacune possède sa politique propriétaire. Le déclencheur de mise à jour de conversation est présent ; sa fonction est Security Invoker.
+- Correction documentaire : les anciennes notes ci-dessus qui indiquent que la migration est « non appliquée » décrivent l'état antérieur et sont remplacées par ce constat final.
+- L'interface restaure maintenant l'état « action déjà ajoutée » en comparant les propositions restaurées aux tâches existantes dont la source est l'approbation Mio. Le clic d'approbation vérifie aussi cette correspondance avant de créer une tâche, afin de limiter les doublons après réouverture.
+- L'API enregistre maintenant le message utilisateur et la réponse assistant dans une seule insertion multi-lignes après obtention de la réponse. Cela évite de laisser un message utilisateur isolé quand l'appel IA échoue avant génération. Si la sauvegarde du lot échoue, l'API le signale explicitement.
+- GitHub Actions run `52734774407` : installation, `npm run typecheck` et `npm run build` terminés avec succès sur le commit `3c693ec6a6d3d4a6781b496767b27a2b6f75702f`.
+- Le contrôle d'intégration réelle reste impossible à certifier : aucune clé `OPENAI_API_KEY` n'est configurée dans ce périmètre de travail et aucun test authentifié de bout en bout sur un déploiement n'a été exécuté. Ne pas demander à l'utilisateur de transmettre une clé dans le chat.
+- La PR #15 reste ouverte, en brouillon, non fusionnée. Aucun déploiement n'a été effectué. Aucun autre projet Supabase, dépôt, compte ou ressource externe n'a été touché.
+- Les propositions approuvées sont rapprochées des tâches présentes dans l'espace de travail chargé. Cette protection réduit les doublons dans l'état connu, mais ne constitue pas encore un registre d'approbation atomique multi-appareils : une évolution future devra persister l'identifiant de tâche approuvée dans les métadonnées du message ou via une relation dédiée.
