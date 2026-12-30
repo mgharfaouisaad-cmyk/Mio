@@ -404,7 +404,12 @@ export default function MioKnowledgeWorkspace() {
               ...dossiers.filter(x => [x.title, x.description || "", JSON.stringify(x.content || {})].join(" ").toLocaleLowerCase().includes(q)).map(x => ({ type: "Dossier", title: x.title, detail: x.description || x.status, action: () => { setTab("dossiers"); setSelectedDossierId(x.id); setProjectId(x.project_id || ""); } })),
               ...memories.filter(x => [x.title, x.content, x.category].join(" ").toLocaleLowerCase().includes(q)).map(x => ({ type: "Mémoire", title: x.title, detail: x.content, action: () => setTab("memories") })),
               ...sources.filter(x => [x.title, x.excerpt || "", x.source_uri || ""].join(" ").toLocaleLowerCase().includes(q)).map(x => ({ type: "Source", title: x.title, detail: x.excerpt || x.source_uri || x.source_type, action: () => setTab("sources") })),
-              ...documents.filter(x => x.filename.toLocaleLowerCase().includes(q)).map(x => ({ type: "Document", title: x.filename, detail: x.mime_type || "Fichier privé", action: () => setTab("documents") })),
+              ...documents.filter(x => [x.filename, x.metadata?.extraction?.extracted_text || ""].join(" ").toLocaleLowerCase().includes(q)).map(x => {
+                const extracted = x.metadata?.extraction?.extracted_text || "";
+                const matchAt = extracted.toLocaleLowerCase().indexOf(q);
+                const excerpt = matchAt >= 0 ? extracted.slice(Math.max(0, matchAt - 100), matchAt + q.length + 180) : "";
+                return { type: "Document", title: x.filename, detail: excerpt || x.mime_type || "Fichier privé", action: () => setTab("documents") };
+              }),
               ...workItems.filter(x => [x.title, x.content || "", x.kind, x.status, String(x.metadata?.decisionStatus || ""), String(x.metadata?.confidence || "")].join(" ").toLocaleLowerCase().includes(q)).map(x => ({ type: x.kind === "decision" ? "Décision" : x.kind === "task" ? "Tâche" : "Travail", title: x.title, detail: [x.content || x.status, x.metadata?.decisionStatus === "superseded" ? "remplacée" : x.kind === "decision" ? "en vigueur" : "", x.metadata?.confidence ? String(x.metadata.confidence) : ""].filter(Boolean).join(" · "), action: () => { setTab("dossiers"); if (x.dossier_id) setSelectedDossierId(x.dossier_id); } })),
               ...activity.filter(x => [x.action, x.entity_type, JSON.stringify(x.details || {})].join(" ").toLocaleLowerCase().includes(q)).map(x => ({ type: "Historique", title: String(x.details?.title || x.details?.filename || x.entity_type), detail: x.action + " · " + new Date(x.created_at).toLocaleString("fr-FR"), action: () => { setTab("dossiers"); if (x.project_id) setProjectId(x.project_id); } }))
             ];
