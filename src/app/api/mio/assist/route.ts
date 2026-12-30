@@ -103,12 +103,26 @@ export async function POST(request: Request) {
     db.from("dossiers").select("id,project_id,title,description,status,content,updated_at").eq("project_id", contextProjectId).order("updated_at", { ascending: false }).limit(20),
     db.from("memories").select("id,project_id,source_id,title,content,category,confidence,status,verified_at,updated_at").eq("project_id", contextProjectId).order("updated_at", { ascending: false }).limit(30),
     db.from("sources").select("id,project_id,dossier_id,source_type,title,excerpt,captured_at").eq("project_id", contextProjectId).order("captured_at", { ascending: false }).limit(20),
-    db.from("documents").select("id,project_id,dossier_id,source_id,filename,mime_type,size_bytes,created_at").eq("project_id", contextProjectId).order("created_at", { ascending: false }).limit(20),
+    db.from("documents").select("id,project_id,dossier_id,source_id,filename,mime_type,size_bytes,metadata,created_at").eq("project_id", contextProjectId).order("created_at", { ascending: false }).limit(20),
     db.from("activity").select("entity_type,action,details,created_at,project_id").eq("project_id", contextProjectId).order("created_at", { ascending: false }).limit(20),
   ]);
 
   const queryErrors = [projects, workItems, dossiers, memories, sources, documents, activity].filter(result => result.error);
   if (queryErrors.length) return NextResponse.json({ error: "Lecture de la mémoire persistante Mio impossible. Vérifie le schéma et les droits RLS." }, { status: 503 });
+
+  const queryTerms = Array.from(new Set((body.message.toLocaleLowerCase("fr").match(/[\\p{L}\\p{N}]{3,}/gu) ?? []).filter(term => !["avec", "dans", "pour", "estce", "comment", "faire", "cette", "cela", "document"].includes(term)))).slice(0, 18);
+  const rankedDocumentContent = (documents.data ?? []).map(row => {
+    const metadata = row.metadata && typeof row.metadata === "object" && !Array.isArray(row.metadata)
+      ? row.metadata as Record<string, unknown> : {};
+    const extraction = metadata.extraction && typeof metadata.extraction === "object" && !Array.isArray(metadata.extraction)
+      ? metadata.extraction as Record<string, unknown> : {};
+    const extractedText = typeof extraction.extracted_text === "string" ? extraction.extracted_text : "";
+    const haystack = (String(row.filename ?? "") + " " + extractedText).toLocaleLowerCase("fr");
+    const score = queryTerms.reduce((total, term) => total + (haystack.includes(term) ? 1 : 0), 0);
+    return { row, extractedText, score, status: typeof extraction.status === "string" ? extraction.status : "pending" };
+  }).filter(item => item.extractedText.length > 0)
+    .sort((a, b) => b.score - a.score || new Date(b.row.created_at).getTime() - new Date(a.row.created_at).getTime())
+    .slice(0, 4);
 
   const memoryContext = {
     projects: (projects.data ?? []).map(row => ({ id: row.id, name: clip(row.name, 180), description: clip(row.description, 500), status: row.status })),
@@ -116,7 +130,17 @@ export async function POST(request: Request) {
     dossiers: (dossiers.data ?? []).map(row => ({ id: row.id, project_id: row.project_id, title: clip(row.title, 180), description: clip(row.description, 500), status: row.status, content: clip(row.content, 1200), updated_at: row.updated_at })),
     memories: (memories.data ?? []).map(row => ({ id: row.id, project_id: row.project_id, source_id: row.source_id, title: clip(row.title, 180), content: clip(row.content, 1000), category: row.category, confidence: row.confidence, status: row.status, verified_at: row.verified_at })),
     sources: (sources.data ?? []).map(row => ({ id: row.id, project_id: row.project_id, dossier_id: row.dossier_id, source_type: row.source_type, title: clip(row.title, 180), excerpt: clip(row.excerpt, 500), captured_at: row.captured_at })),
-    documents: (documents.data ?? []).map(row => ({ id: row.id, project_id: row.project_id, dossier_id: row.dossier_id, source_id: row.source_id, filename: clip(row.filename, 180), mime_type: row.mime_type, size_bytes: row.size_bytes, created_at: row.created_at })),
+    documents: (documents.data ?? []).map(row => {
+      const metadata = row.metadata && typeof row.metadata === "object" && !Array.isArray(row.metadata)
+        ? row.metadata as Record<string, unknown> : {};
+      const extraction = metadata.extraction && typeof metadata.extraction === "object" && !Array.isArray(metadata.extraction)
+        ? metadata.extraction as Record<string, unknown> : {};
+      return { id: row.id, project_id: row.project_id, dossier_id: row.dossier_id, source_id: row.source_id, filename: clip(row.filename, 180), mime_type: row.mime_type, size_bytes: row.size_bytes, extraction_status: extraction.status ?? "pending", created_at: row.created_at };
+    }),
+    relevant_document_content: rankedDocumentContent.map(item => ({
+      document_id: item.row.id, filename: clip(item.row.filename, 180), relevance_score: item.score,
+      extracted_text: clip(item.extractedText, 2200),
+    })),
     recent_activity: (activity.data ?? []).map(row => ({ entity_type: row.entity_type, action: row.action, details: row.details, created_at: row.created_at, project_id: row.project_id })),
   };
   const context = JSON.stringify(memoryContext).slice(0, 26000);
