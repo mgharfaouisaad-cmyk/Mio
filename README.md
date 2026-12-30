@@ -32,10 +32,10 @@ GENESIS CORE est l'espace de travail central de Mio : continuité des projets, d
 - Conserver les sauvegardes JSON locales pendant la phase de raccordement.
 
 ## Prochaines intégrations
-1. Dossiers, mémoires, sources et documents dans leurs tables dédiées.
-2. Téléversement et téléchargement dans `mio-private-documents` avec chemins par utilisateur.
-3. Journal d'activité unifié.
-4. Résolution de conflits, synchronisation multi-appareils et tests de restauration.
+1. OCR des images seules et des PDF scannés ; l'extraction actuelle porte sur les couches texte natives.
+2. Recherche documentaire plus fine avec citations de passages et filtres par dossier.
+3. Journal d'activité unifié et vérification des opérations multi-appareils.
+4. Résolution de conflits et tests de restauration.
 5. Coordination des modules Mio et des missions EnterOS avec autorisations explicites.
 
 ## Limites
