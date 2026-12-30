@@ -11,7 +11,9 @@ export async function GET(request: Request) {
   if (authError || !user) return NextResponse.json({ error: "Authentification requise." }, { status: 401 });
 
   const db = supabase.schema("mio");
-  const conversationId = new URL(request.url).searchParams.get("id");
+  const params = new URL(request.url).searchParams;
+  const conversationId = params.get("id");
+  const projectId = params.get("projectId");
   if (conversationId) {
     const { data: conversation, error: conversationError } = await db
       .from("conversations")
@@ -20,6 +22,9 @@ export async function GET(request: Request) {
       .maybeSingle();
     if (conversationError) return NextResponse.json({ error: "Lecture de la conversation impossible." }, { status: 503 });
     if (!conversation) return NextResponse.json({ error: "Conversation introuvable." }, { status: 404 });
+    if (projectId !== null && conversation.project_id !== projectId) {
+      return NextResponse.json({ error: "Cette conversation n'appartient pas au projet actif." }, { status: 409 });
+    }
     const { data: messages, error: messagesError } = await db
       .from("conversation_messages")
       .select("id,role,content,metadata,created_at")
@@ -30,10 +35,17 @@ export async function GET(request: Request) {
     return NextResponse.json({ conversation, messages: messages ?? [] });
   }
 
-  const { data, error } = await db
+  let listQuery = db
     .from("conversations")
     .select("id,title,project_id,status,created_at,updated_at")
-    .eq("status", "active")
+    .eq("status", "active");
+  if (projectId) {
+    listQuery = listQuery.eq("project_id", projectId);
+  } else {
+    // Unscoped history must never expose threads from another project.
+    listQuery = listQuery.is("project_id", null);
+  }
+  const { data, error } = await listQuery
     .order("updated_at", { ascending: false })
     .limit(50);
   if (error) return NextResponse.json({ error: "Liste des conversations indisponible. La migration Mio doit être appliquée." }, { status: 503 });
