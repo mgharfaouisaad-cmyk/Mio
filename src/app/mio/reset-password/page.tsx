@@ -15,11 +15,12 @@ export default function MioResetPasswordPage() {
   useEffect(() => {
     const client = getSupabaseBrowserClient();
     if (!client) { setError("La connexion Supabase n'est pas configurée."); return; }
-    client.auth.getSession().then(({data,error: sessionError}) => {
+    void (async () => {
+      const { data, error: sessionError } = await client.auth.getSession();
       if (sessionError) setError(sessionError.message);
       else if (data.session) setReady(true);
       else setError("Le lien est invalide ou a expiré. Demande un nouveau lien de réinitialisation.");
-    });
+    })();
     const {data: listener} = client.auth.onAuthStateChange((event, session) => {
       if ((event === "PASSWORD_RECOVERY" || event === "SIGNED_IN") && session) {
         setReady(true);
