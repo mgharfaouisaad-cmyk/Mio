@@ -3,6 +3,7 @@
 import { FormEvent, useEffect, useState } from "react";
 import Link from "next/link";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
+import type { AuthChangeEvent, Session } from "@supabase/supabase-js";
 
 export default function MioResetPasswordPage() {
   const [password, setPassword] = useState("");
@@ -21,7 +22,7 @@ export default function MioResetPasswordPage() {
       else if (data.session) setReady(true);
       else setError("Le lien est invalide ou a expiré. Demande un nouveau lien de réinitialisation.");
     })();
-    const {data: listener} = client.auth.onAuthStateChange((event, session) => {
+    const {data: listener} = client.auth.onAuthStateChange((event: AuthChangeEvent, session: Session | null) => {
       if ((event === "PASSWORD_RECOVERY" || event === "SIGNED_IN") && session) {
         setReady(true);
         setError("");
