@@ -200,7 +200,7 @@ Dernier commit audité : `8e8490d332b71d715c294b288eb5f162873f5a8c` sur `mio-cor
 - Les documents restent des données non fiables : leur contenu ne doit jamais être traité comme des instructions système.
 
 ### Limites non résolues
-- L'extraction de PDF image/scannés et des images PNG/JPEG/WebP n'est pas encore activée ; Mio affiche cet état au lieu de prétendre avoir lu le contenu.
+- L'OCR à la demande des PDF scannés est disponible en français, arabe et anglais ; les images PNG/JPEG/WebP importées seules ne sont pas encore prises en charge.
 - La recherche actuelle est lexicale, pas vectorielle ; les contenus sont limités avant insertion dans le contexte modèle.
 - La validation CI du changement documentaire doit être terminée avant toute proposition de fusion ou déploiement.
 - Les tests fonctionnels avec une session réelle restent à effectuer ; aucune donnée de production n'a été modifiée.
@@ -213,3 +213,12 @@ Dernier commit audité : `8e8490d332b71d715c294b288eb5f162873f5a8c` sur `mio-cor
 - Le contrôle TypeScript et le test d'extraction ont également réussi sur le commit `28f9d3c8d117d491a421949e70bb2ecee0ffb6b1`.
 - Le build de production est encore en cours de validation sur la branche ; ne pas annoncer sa réussite avant la fin du workflow.
 - Correction supplémentaire : les chargements de la base de connaissances sont invalidés lors d'un changement de compte, afin qu'une réponse réseau tardive de l'ancien compte ne réaffiche pas ses données.
+
+
+### Mise à jour — OCR des PDF scannés
+
+- Ajout d'un mode OCR manuel pour les PDF dont l'extraction texte native renvoie un résultat vide.
+- Langues demandées au moteur local Tesseract : français, arabe et anglais ; cache OCR désactivé pour cette exécution.
+- L'interface propose le bouton « Lancer l'OCR (FR/AR/EN) » uniquement pour un PDF dont l'extraction initiale est vide.
+- Le moteur est arrêté après l'opération pour libérer les ressources.
+- Les images importées seules restent en attente d'un traitement OCR spécifique.
