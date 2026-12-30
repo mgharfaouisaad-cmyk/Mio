@@ -22,7 +22,8 @@ export async function GET(request: Request) {
       .maybeSingle();
     if (conversationError) return NextResponse.json({ error: "Lecture de la conversation impossible." }, { status: 503 });
     if (!conversation) return NextResponse.json({ error: "Conversation introuvable." }, { status: 404 });
-    if (projectId !== null && conversation.project_id !== projectId) {
+    const expectedProjectId = projectId || null;
+    if (conversation.project_id !== expectedProjectId) {
       return NextResponse.json({ error: "Cette conversation n'appartient pas au projet actif." }, { status: 409 });
     }
     const { data: messages, error: messagesError } = await db
@@ -64,6 +65,12 @@ export async function POST(request: Request) {
   const title = typeof body.title === "string" ? body.title.trim().slice(0, 240) : "";
   const projectId = typeof body.projectId === "string" && body.projectId ? body.projectId : null;
   if (!title) return NextResponse.json({ error: "Un titre est requis." }, { status: 400 });
+  if (projectId) {
+    const { data: ownedProject, error: projectError } = await supabase.schema("mio").from("projects")
+      .select("id").eq("id", projectId).eq("owner_id", user.id).maybeSingle();
+    if (projectError) return NextResponse.json({ error: "Vérification du projet impossible." }, { status: 503 });
+    if (!ownedProject) return NextResponse.json({ error: "Projet introuvable ou accès refusé." }, { status: 404 });
+  }
 
   const { data, error } = await supabase.schema("mio").from("conversations")
     .insert({ owner_id: user.id, project_id: projectId, title })
