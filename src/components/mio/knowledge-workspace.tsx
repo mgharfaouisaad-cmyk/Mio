@@ -70,7 +70,8 @@ export default function MioKnowledgeWorkspace() {
         db.from("memories").select("id,title,content,category,confidence,project_id,source_id").eq("owner_id", userId).eq("status", "active").order("updated_at", { ascending: false }),
         db.from("sources").select("id,title,source_type,source_uri,excerpt,project_id,dossier_id").eq("owner_id", userId).order("captured_at", { ascending: false }),
         db.from("documents").select("id,filename,mime_type,size_bytes,storage_path,project_id,dossier_id,source_id").eq("owner_id", userId).order("created_at", { ascending: false }),
-        db.from("work_items").select("id,title,content,kind,status,project_id,dossier_id,source_id,created_at").eq("owner_id", userId).order("created_at", { ascending: false })
+        db.from("work_items").select("id,title,content,kind,status,project_id,dossier_id,source_id,created_at").eq("owner_id", userId).order("created_at", { ascending: false }),
+        db.from("activity").select("id,project_id,entity_type,entity_id,action,details,created_at").eq("owner_id", userId).order("created_at", { ascending: false }).limit(40)
       ]);
       for (const result of [p, d, m, s, f, w, a]) if (result.error) throw result.error;
       const nextDossiers = (d.data ?? []) as Dossier[];
