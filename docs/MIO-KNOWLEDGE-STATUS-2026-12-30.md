@@ -101,3 +101,17 @@ Commit applicatif : `6b0270891b7da09da582fb221e7e803daa9e5169`.
 - Correction du contrôle `/api/health` : la configuration Supabase est désormais reconnue avec la clé publishable actuelle ou, en compatibilité, l'ancienne clé anon. L'ancien contrôle ne reconnaissait que la variable anon et pouvait signaler à tort une configuration absente.
 - GitHub Actions sur ce commit : installation, vérification TypeScript et compilation de production terminées avec succès dans les deux workflows contrôlés (runs `52723355856`, `52723363565` et `52723363567`).
 - La PR #15 reste ouverte, en brouillon et non fusionnée. Aucun déploiement manuel, changement de branche principale ou modification SQL n'a été effectué.
+
+## Mise à jour — assistant conversationnel raccordé à la mémoire
+
+Commits applicatifs : `ea9d1c7`, `5524acd`, `49664ea`, `36a0afc`, `803d12d`, `be937b5`.
+
+- L'espace `/mio` expose maintenant un panneau de conversation avec l'assistant.
+- `POST /api/mio/assist` récupère côté serveur, sous la session authentifiée, les projets, work items, dossiers, mémoires, sources, métadonnées de documents et activités récentes du schéma `mio`. Les contenus des fichiers eux-mêmes ne sont pas extraits ni transmis.
+- Le navigateur ne peut plus fournir le contexte de mémoire utilisé par l'assistant ; celui-ci est construit côté serveur et les requêtes sont soumises aux politiques RLS du compte.
+- Les dix derniers tours de la conversation courante sont transmis avec des limites de taille. Ils restent temporaires dans l'interface et ne sont pas enregistrés comme conversations persistantes.
+- Le changement de compte et la déconnexion effacent les messages temporaires et annulent la requête navigateur en cours pour éviter d'afficher une réponse d'un autre compte.
+- Le fournisseur IA exige toujours `OPENAI_API_KEY`. Aucune clé n'a été ajoutée, aucun appel payant n'a été activé et aucune dépense n'a été engagée.
+- Validation GitHub Actions sur le dernier commit applicatif `be937b5` : installation, TypeScript et build de production réussis (run `52724527516`).
+
+Limites restant à valider : connexion réelle sur le déploiement, présence/configuration du fournisseur IA, lecture réelle de données sous RLS et comportement conversationnel de bout en bout. Les données documentaires sont référencées par métadonnées uniquement. Aucun déploiement n'est revendiqué.
