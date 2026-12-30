@@ -279,11 +279,16 @@ export default function MioKnowledgeWorkspace() {
     try {
       if (type === "documents") {
         const file = documents.find(row => row.id === id);
-        const result = await db.from("documents").delete().eq("id", id).eq("owner_id", userId);
-        if (result.error) throw result.error;
+        // Remove the private object first. If Storage refuses, keep its DB record
+        // so the exact storage_path remains available for a safe retry.
         if (file) {
           const removed = await client.storage.from(BUCKET).remove([file.storage_path]);
-          if (removed.error) setMessage("Métadonnées supprimées ; le fichier Storage n’a pas pu être nettoyé : " + removed.error.message);
+          if (removed.error) throw new Error("Fichier non supprimé dans Storage ; sa fiche est conservée pour permettre une nouvelle tentative. " + removed.error.message);
+        }
+        const result = await db.from("documents").delete().eq("id", id).eq("owner_id", userId);
+        if (result.error) {
+          if (file) setMessage("Fichier Storage supprimé, mais sa fiche reste présente. Relance la suppression pour terminer le nettoyage.");
+          throw result.error;
         }
       } else if (type === "dossiers") {
         const result = await db.from("dossiers").delete().eq("id", id).eq("owner_id", userId);
