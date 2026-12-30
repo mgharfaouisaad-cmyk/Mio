@@ -104,7 +104,24 @@ export default function MioWorkspace() {
     client.auth.getUser().then((result: { data: { user: { email?: string } | null } }) => setAuthUser(result.data.user ? { email: result.data.user.email } : null));
     const { data: listener } = client.auth.onAuthStateChange((_event: AuthChangeEvent, session: Session | null) => {
       setAuthUser(session?.user ? { email: session.user.email } : null);
-      if (!session?.user) { setCloudConnected(false); setCloudEmpty(false); }
+      if (!session?.user) {
+        setCloudConnected(false);
+        setCloudEmpty(false);
+        setTransferPreview(null);
+        try {
+          const raw = localStorage.getItem(PRESERVED_LOCAL_STORE);
+          if (raw) {
+            const snapshot = JSON.parse(raw) as { projects?: Project[]; entries?: Entry[]; active?: string };
+            if (Array.isArray(snapshot.projects) && Array.isArray(snapshot.entries)) {
+              setProjects(snapshot.projects);
+              setEntries(snapshot.entries);
+              setActive(snapshot.active && snapshot.projects.some(p => p.id === snapshot.active) ? snapshot.active : (snapshot.projects[0]?.id ?? ""));
+            }
+          }
+        } catch {
+          // Keep the preserved local snapshot untouched if it cannot be parsed.
+        }
+      }
     });
     return () => listener.subscription.unsubscribe();
   }, []);
