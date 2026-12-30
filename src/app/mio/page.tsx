@@ -64,6 +64,19 @@ export default function MioWorkspace() {
   const [assistantError, setAssistantError] = useState("");
 
   useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const authError = params.get("auth_error");
+    if (!authError) return;
+    const messages: Record<string, string> = {
+      missing_code: "Le lien de confirmation est incomplet. Demande un nouveau message de confirmation.",
+      auth_unavailable: "Le service d'authentification est momentanément indisponible.",
+      confirmation_failed: "Le lien est invalide ou expiré. Demande un nouveau lien puis réessaie.",
+    };
+    setAuthError(messages[authError] ?? "La confirmation du compte n'a pas abouti. Réessaie.");
+    window.history.replaceState({}, "", window.location.pathname);
+  }, []);
+
+  useEffect(() => {
     let savedProjects: Project[] = [];
     let savedEntries: Entry[] = [];
     let savedActive = "";
