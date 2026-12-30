@@ -10,7 +10,7 @@ type Dossier = { id: string; title: string; description: string | null; status: 
 type Memory = { id: string; title: string; content: string; category: string; confidence: string; project_id: string | null; source_id: string | null };
 type Source = { id: string; title: string; source_type: string; source_uri: string | null; excerpt: string | null; project_id: string | null; dossier_id: string | null };
 type DocumentRow = { id: string; filename: string; mime_type: string | null; size_bytes: number | null; storage_path: string; project_id: string | null; dossier_id: string | null; source_id: string | null };
-type WorkItem = { id: string; title: string; content: string | null; kind: string; status: string; project_id: string | null; dossier_id: string | null; source_id: string | null; created_at: string };
+type WorkItem = { id: string; title: string; content: string | null; kind: string; status: string; project_id: string | null; dossier_id: string | null; source_id: string | null; created_at: string };\ntype ActivityRow = { id: number; project_id: string | null; entity_type: string; entity_id: string | null; action: string; details: Record<string, unknown>; created_at: string };
 type Tab = "dossiers" | "memories" | "sources" | "documents";
 
 const BUCKET = "mio-private-documents";
@@ -36,7 +36,7 @@ export default function MioKnowledgeWorkspace() {
   const [memories, setMemories] = useState<Memory[]>([]);
   const [sources, setSources] = useState<Source[]>([]);
   const [documents, setDocuments] = useState<DocumentRow[]>([]);
-  const [workItems, setWorkItems] = useState<WorkItem[]>([]);
+  const [workItems, setWorkItems] = useState<WorkItem[]>([]);\n  const [activity, setActivity] = useState<ActivityRow[]>([]);\n  const [continuityQuery, setContinuityQuery] = useState("");
   const [selectedDossierId, setSelectedDossierId] = useState("");
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -56,7 +56,7 @@ export default function MioKnowledgeWorkspace() {
 
   const clearPrivateData = useCallback(() => {
     setProjects([]); setProjectId(""); setDossiers([]); setMemories([]);
-    setSources([]); setDocuments([]); setWorkItems([]); setSelectedDossierId("");
+    setSources([]); setDocuments([]); setWorkItems([]); setActivity([]); setSelectedDossierId("");
   }, []);
 
   const load = useCallback(async () => {
@@ -64,7 +64,7 @@ export default function MioKnowledgeWorkspace() {
     const db = client.schema("mio");
     setBusy(true); setError("");
     try {
-      const [p, d, m, s, f, w] = await Promise.all([
+      const [p, d, m, s, f, w, a] = await Promise.all([
         db.from("projects").select("id,name").eq("owner_id", userId).order("created_at"),
         db.from("dossiers").select("id,title,description,status,project_id,content").eq("owner_id", userId).order("updated_at", { ascending: false }),
         db.from("memories").select("id,title,content,category,confidence,project_id,source_id").eq("owner_id", userId).eq("status", "active").order("updated_at", { ascending: false }),
@@ -72,11 +72,11 @@ export default function MioKnowledgeWorkspace() {
         db.from("documents").select("id,filename,mime_type,size_bytes,storage_path,project_id,dossier_id,source_id").eq("owner_id", userId).order("created_at", { ascending: false }),
         db.from("work_items").select("id,title,content,kind,status,project_id,dossier_id,source_id,created_at").eq("owner_id", userId).order("created_at", { ascending: false })
       ]);
-      for (const result of [p, d, m, s, f, w]) if (result.error) throw result.error;
+      for (const result of [p, d, m, s, f, w, a]) if (result.error) throw result.error;
       const nextDossiers = (d.data ?? []) as Dossier[];
       setProjects((p.data ?? []) as Project[]); setDossiers(nextDossiers);
       setMemories((m.data ?? []) as Memory[]); setSources((s.data ?? []) as Source[]);
-      setDocuments((f.data ?? []) as DocumentRow[]); setWorkItems((w.data ?? []) as WorkItem[]);
+      setDocuments((f.data ?? []) as DocumentRow[]); setWorkItems((w.data ?? []) as WorkItem[]); setActivity((a.data ?? []) as ActivityRow[]);
       if (!projectId && p.data?.length) setProjectId(p.data[0].id);
       if (selectedDossierId && !nextDossiers.some(row => row.id === selectedDossierId)) setSelectedDossierId("");
       setMessage("Mémoire Mio actualisée.");
@@ -328,6 +328,26 @@ export default function MioKnowledgeWorkspace() {
           {dossierSources.length > 0 && <div style={{ marginTop: 14 }}><strong>Sources</strong>{dossierSources.map(row => <div key={row.id} style={{ display: "flex", justifyContent: "space-between", gap: 8, padding: "7px 0" }}><span>{row.title} · {row.source_type}</span><button onClick={() => void openSource(row)} style={btn}><ExternalLink size={13}/> Ouvrir</button></div>)}</div>}
           {dossierDocuments.length > 0 && <div style={{ marginTop: 14 }}><strong>Documents</strong>{dossierDocuments.map(row => <div key={row.id} style={{ display: "flex", justifyContent: "space-between", gap: 8, padding: "7px 0" }}><span>{row.filename}</span><button onClick={() => void openDocument(row)} style={btn}><ExternalLink size={13}/> Ouvrir</button></div>)}</div>}
         </section>}
+        <section style={{ ...panel, marginBottom: 18 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
+            <div><div style={{ fontSize: 11, fontWeight: 800, letterSpacing: ".1em", color: "#687895" }}>GENESIS CORE · CONTINUITÉ</div><h2 style={{ fontSize: 18, margin: "6px 0" }}>Retrouver le fil du travail</h2><p style={{ margin: 0, color: "#687895", fontSize: 13 }}>Recherche transversale dans les dossiers, mémoires, sources, documents et tâches de ce compte.</p></div>
+            <input value={continuityQuery} onChange={e => setContinuityQuery(e.target.value)} placeholder="Rechercher une décision, un projet, un document…" aria-label="Recherche dans la mémoire Mio" style={{ ...field, maxWidth: 390, margin: 0 }} />
+          </div>
+          {continuityQuery.trim() ? (() => {
+            const q = continuityQuery.trim().toLocaleLowerCase();
+            const matches = [
+              ...dossiers.filter(x => [x.title, x.description || "", JSON.stringify(x.content || {})].join(" ").toLocaleLowerCase().includes(q)).map(x => ({ type: "Dossier", title: x.title, detail: x.description || x.status, action: () => { setTab("dossiers"); setSelectedDossierId(x.id); setProjectId(x.project_id || ""); } })),
+              ...memories.filter(x => [x.title, x.content, x.category].join(" ").toLocaleLowerCase().includes(q)).map(x => ({ type: "Mémoire", title: x.title, detail: x.content, action: () => setTab("memories") })),
+              ...sources.filter(x => [x.title, x.excerpt || "", x.source_uri || ""].join(" ").toLocaleLowerCase().includes(q)).map(x => ({ type: "Source", title: x.title, detail: x.excerpt || x.source_uri || x.source_type, action: () => setTab("sources") })),
+              ...documents.filter(x => x.filename.toLocaleLowerCase().includes(q)).map(x => ({ type: "Document", title: x.filename, detail: x.mime_type || "Fichier privé", action: () => setTab("documents") })),
+              ...workItems.filter(x => [x.title, x.content || "", x.kind, x.status].join(" ").toLocaleLowerCase().includes(q)).map(x => ({ type: "Travail", title: x.title, detail: x.content || x.status, action: () => { setTab("dossiers"); if (x.dossier_id) setSelectedDossierId(x.dossier_id); } }))
+            ];
+            return <div style={{ marginTop: 15 }}><strong style={{ fontSize: 13 }}>{matches.length} résultat(s)</strong>{matches.length ? matches.slice(0, 20).map((x, i) => <button key={x.type + x.title + i} onClick={x.action} style={{ display: "flex", width: "100%", textAlign: "left", justifyContent: "space-between", gap: 12, padding: "10px 0", border: 0, borderBottom: "1px solid #edf0f5", background: "transparent", cursor: "pointer", color: "#172033" }}><span><strong>{x.title}</strong><small style={{ display: "block", color: "#687895", marginTop: 3 }}>{x.detail}</small></span><small style={{ color: "#52627b", whiteSpace: "nowrap" }}>{x.type} →</small></button>) : <p style={{ color: "#687895", fontSize: 13 }}>Aucun résultat. Essaie un autre mot-clé.</p>}</div>;
+          })() : <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(110px,1fr))", gap: 10, marginTop: 16 }}>
+            <div><strong>{dossiers.length}</strong><div style={{ fontSize: 12, color: "#687895" }}>Dossiers</div></div><div><strong>{memories.length}</strong><div style={{ fontSize: 12, color: "#687895" }}>Mémoires actives</div></div><div><strong>{sources.length}</strong><div style={{ fontSize: 12, color: "#687895" }}>Sources</div></div><div><strong>{documents.length}</strong><div style={{ fontSize: 12, color: "#687895" }}>Documents</div></div><div><strong>{workItems.filter(x => !["completed", "done", "archived"].includes(x.status)).length}</strong><div style={{ fontSize: 12, color: "#687895" }}>Travaux ouverts</div></div>
+          </div>}
+          {!continuityQuery.trim() && <div style={{ marginTop: 16 }}><strong style={{ fontSize: 13 }}>Dernières activités</strong>{activity.slice(0, 6).map(row => <div key={row.id} style={{ display: "flex", justifyContent: "space-between", gap: 12, padding: "8px 0", borderBottom: "1px solid #edf0f5", fontSize: 12 }}><span>{String(row.details?.title || row.details?.filename || row.entity_type)} · {row.action}</span><span style={{ color: "#7b879a", whiteSpace: "nowrap" }}>{new Date(row.created_at).toLocaleString("fr-FR")}</span></div>)}{!activity.length && <p style={{ color: "#7b879a", fontSize: 12 }}>Aucune activité enregistrée pour le moment.</p>}</div>}
+        </section>
         {error && <div role="alert" style={{ ...panel, borderColor: "#f1b7b7", color: "#9b2525", marginBottom: 14 }}>{error}</div>}
         {message && <p role="status" style={{ color: "#496b55", fontSize: 13 }}>{message}</p>}
         <section style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,320px),1fr))", gap: 16, alignItems: "start" }}>
