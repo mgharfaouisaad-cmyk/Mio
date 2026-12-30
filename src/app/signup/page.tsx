@@ -41,10 +41,10 @@ export default function SignupPage() {
       });
       if (signUpError) throw signUpError;
       if (data.session) {
-        window.location.assign("/dashboard/company");
+        window.location.assign("/mio");
         return;
       }
-      setMessage("Votre demande d’inscription a été enregistrée. Consultez votre boîte e-mail pour confirmer votre adresse, puis connectez-vous.");
+      setMessage("Ton compte Mio est prêt à être activé. Consulte ta boîte e-mail pour confirmer ton adresse, puis connecte-toi à Mio.");
     } catch (e) {
       setError(e instanceof Error ? e.message : "La création du compte a échoué. Réessayez.");
     } finally {
@@ -54,20 +54,20 @@ export default function SignupPage() {
 
   return <main className="shell">
     <header className="topbar">
-      <Link className="brand" href="/"><span className="brandmark">G</span><span>GENESIS</span></Link>
-      <span className="topnote">Créer un espace membre</span>
+      <Link className="brand" href="/"><span className="brandmark">G</span><span>MIO</span></Link>
+      <span className="topnote">Créer un compte Mio</span>
       <Link className="status" href="/">Retour à l’accueil</Link>
     </header>
-    <div className="eyebrow">GENESIS / Inscription</div>
+    <div className="eyebrow">MIO / Inscription</div>
     <section className="hero" style={{paddingBottom:20}}>
       <div>
-        <h1>Créez votre <span>espace GENESIS.</span></h1>
-        <p className="lead">Rejoignez la plateforme pour préparer vos études, structurer vos indicateurs et participer à des comparaisons professionnelles protégées.</p>
+        <h1>Créez votre <span>espace Mio.</span></h1>
+        <p className="lead">Créez votre espace personnel pour retrouver vos projets, vos dossiers et votre mémoire de travail.</p>
       </div>
     </section>
     <form className="authcard" onSubmit={register}>
-      <h2>Créer mon compte</h2>
-      <p>Créez votre compte professionnel, puis complétez immédiatement le profil de votre entreprise pour accéder aux comparaisons pertinentes.</p>
+      <h2>Créer mon compte Mio</h2>
+      <p>Ton compte donne accès à ton espace de travail Mio et à ta mémoire personnelle.</p>
       <label className="field" htmlFor="fullName">Nom complet</label>
       <input id="fullName" type="text" autoComplete="name" required maxLength={120} value={fullName} onChange={e=>setFullName(e.target.value)} placeholder="Votre nom et prénom"/>
       <label className="field" htmlFor="organization">Organisation</label>
@@ -81,8 +81,8 @@ export default function SignupPage() {
       <button className="btn" disabled={busy}>{busy ? "Création du compte…" : "Créer mon compte"}</button>
       {error && <p className="message" role="alert">{error}</p>}
       {message && <p className="message" role="status">{message}</p>}
-      <p style={{marginTop:18}}>Vous avez déjà un compte ? <Link href="/" style={{color:"var(--accent)",fontWeight:700}}>Se connecter</Link></p>
+      <p style={{marginTop:18}}>Tu as déjà un compte ? <Link href="/" style={{color:"var(--accent)",fontWeight:700}}>Se connecter à Mio</Link></p>
     </form>
-    <footer className="footer"><span>© 2026 GENESIS Benchmark</span><span>Inscription sécurisée · Supabase Auth</span></footer>
+    <footer className="footer"><span>MIO · COMPAGNON DE TRAVAIL</span><span>Inscription sécurisée · Mémoire personnelle</span></footer>
   </main>;
 }
