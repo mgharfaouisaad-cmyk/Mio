@@ -175,7 +175,7 @@ export async function POST(request: Request) {
 
   const memoryContext = {
     projects: (projects.data ?? []).map(row => ({ id: row.id, name: clip(row.name, 180), description: clip(row.description, 500), status: row.status })),
-    work_items: (workItems.data ?? []).map(row => ({ id: row.id, project_id: row.project_id, dossier_id: row.dossier_id, kind: row.kind, title: clip(row.title, 180), content: clip(row.content, 1200), status: row.status, priority: row.priority, due_at: row.due_at, metadata: row.metadata, updated_at: row.updated_at })),
+    work_items: (workItems.data ?? []).map(row => ({ id: row.id, project_id: row.project_id, dossier_id: row.dossier_id, kind: row.kind, title: clip(row.title, 180), content: clip(row.content, 1200), status: row.status, priority: row.priority, due_at: row.due_at, metadata: clip(JSON.stringify(row.metadata ?? {}), 700), updated_at: row.updated_at })),
     dossiers: (dossiers.data ?? []).map(row => ({ id: row.id, project_id: row.project_id, title: clip(row.title, 180), description: clip(row.description, 500), status: row.status, content: clip(row.content, 1200), updated_at: row.updated_at })),
     memories: (memories.data ?? []).map(row => ({ id: row.id, project_id: row.project_id, source_id: row.source_id, title: clip(row.title, 180), content: clip(row.content, 1000), category: row.category, confidence: row.confidence, status: row.status, verified_at: row.verified_at })),
     sources: (sources.data ?? []).map(row => ({ id: row.id, project_id: row.project_id, dossier_id: row.dossier_id, source_type: row.source_type, title: clip(row.title, 180), excerpt: clip(row.excerpt, 500), captured_at: row.captured_at })),
@@ -191,9 +191,32 @@ export async function POST(request: Request) {
         ? metadata.extraction as Record<string, unknown> : {};
       return { id: row.id, project_id: row.project_id, dossier_id: row.dossier_id, source_id: row.source_id, filename: clip(row.filename, 180), mime_type: row.mime_type, size_bytes: row.size_bytes, extraction_status: extraction.status ?? "pending", created_at: row.created_at };
     }),
-    recent_activity: (activity.data ?? []).map(row => ({ entity_type: row.entity_type, action: row.action, details: row.details, created_at: row.created_at, project_id: row.project_id })),
+    recent_activity: (activity.data ?? []).map(row => ({ entity_type: row.entity_type, action: row.action, details: clip(JSON.stringify(row.details ?? {}), 500), created_at: row.created_at, project_id: row.project_id })),
   };
-  const context = JSON.stringify(memoryContext).slice(0, 26000);
+  // Keep valid JSON while enforcing a bounded prompt context. Trim low-priority
+  // recent lists first; retrieved passages and the active project remain prioritized.
+  let context = JSON.stringify(memoryContext);
+  const trimCollections = [
+    memoryContext.recent_activity,
+    memoryContext.documents,
+    memoryContext.sources,
+    memoryContext.memories,
+    memoryContext.dossiers,
+    memoryContext.work_items,
+  ];
+  for (const collection of trimCollections) {
+    while (context.length > 26000 && collection.length > 0) {
+      collection.pop();
+      context = JSON.stringify(memoryContext);
+    }
+    if (context.length <= 26000) break;
+  }
+  if (context.length > 26000) {
+    for (const passage of memoryContext.relevant_document_content) {
+      passage.extracted_text = passage.extracted_text.slice(0, 700);
+    }
+    context = JSON.stringify(memoryContext);
+  }
 
   // Persist the user's turn before contacting the paid model so an interruption never loses the request.
   const { error: userMessageSaveError } = await db.from("conversation_messages").insert({
