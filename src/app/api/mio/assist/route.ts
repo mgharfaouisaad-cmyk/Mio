@@ -67,7 +67,7 @@ export async function POST(request: Request) {
     if (error) return NextResponse.json({ error: "Historique Mio indisponible. La migration de conversations doit être appliquée." }, { status: 503 });
     conversation = data;
     if (!conversation) {
-      const title = body.message.trim().replace(/\\s+/g, " ").slice(0, 100) || "Nouvelle conversation";
+      const title = body.message.trim().replace(/\s+/g, " ").slice(0, 100) || "Nouvelle conversation";
       const projectId = typeof body.projectId === "string" && body.projectId ? body.projectId : null;
       if (projectId) {
         const { data: ownedProject, error: projectError } = await db.from("projects")
@@ -91,7 +91,7 @@ export async function POST(request: Request) {
   const history = (priorMessages ?? []).reverse().map(item => ({ role: item.role as "user" | "assistant", content: item.content }));
 
   if (history.length === 0 && conversation.title === "Nouvelle conversation") {
-    const title = body.message.trim().replace(/\\s+/g, " ").slice(0, 100) || "Nouvelle conversation";
+    const title = body.message.trim().replace(/\s+/g, " ").slice(0, 100) || "Nouvelle conversation";
     const { error: titleError } = await db.from("conversations")
       .update({ title }).eq("id", conversation.id);
     if (!titleError) conversation.title = title;
