@@ -54,18 +54,27 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Cet identifiant de requête est déjà associé à un autre message." }, { status: 409 });
     }
     const metadata = existing.metadata && typeof existing.metadata === "object" ? existing.metadata as Record<string, unknown> : {};
-    if (metadata.delivery_status !== "completed") {
-      return NextResponse.json({ error: metadata.delivery_status === "failed"
-        ? "Cette tentative a déjà échoué et a été conservée. Envoie un nouveau message si tu souhaites relancer le traitement."
-        : "Cette demande est déjà en cours de traitement. Attends son résultat avant de réessayer." }, { status: 409 });
-    }
     const { data: savedAnswer, error: answerError } = await db.from("conversation_messages")
       .select("content,metadata").eq("owner_id", user.id).eq("role", "assistant")
       .contains("metadata", { in_reply_to_message_id: existing.id }).maybeSingle();
     if (answerError) return NextResponse.json({ error: "Récupération de la réponse précédente impossible." }, { status: 503 });
-    if (!savedAnswer) return NextResponse.json({ error: "La demande est marquée comme terminée, mais sa réponse n'est pas disponible dans l'historique." }, { status: 409 });
-    const answerMetadata = savedAnswer.metadata && typeof savedAnswer.metadata === "object" ? savedAnswer.metadata as Record<string, unknown> : {};
-    return NextResponse.json({ answer: savedAnswer.content, actions: Array.isArray(answerMetadata.actions) ? answerMetadata.actions : [], conversationId: existing.conversation_id, replayed: true });
+    if (savedAnswer) {
+      if (metadata.delivery_status !== "completed") {
+        const { error: statusError } = await db.from("conversation_messages").update({
+          metadata: { request_id: requestId, delivery_status: "completed" },
+        }).eq("id", existing.id).eq("owner_id", user.id);
+        if (statusError) return NextResponse.json({ error: "La réponse existe, mais son état n'a pas pu être restauré." }, { status: 503 });
+      }
+      const answerMetadata = savedAnswer.metadata && typeof savedAnswer.metadata === "object" ? savedAnswer.metadata as Record<string, unknown> : {};
+      return NextResponse.json({ answer: savedAnswer.content, actions: Array.isArray(answerMetadata.actions) ? answerMetadata.actions : [], conversationId: existing.conversation_id, replayed: true });
+    }
+    if (metadata.delivery_status === "failed") {
+      return NextResponse.json({ error: "Cette tentative a déjà échoué et a été conservée. Envoie un nouveau message si tu souhaites relancer le traitement." }, { status: 409 });
+    }
+    if (metadata.delivery_status === "completed") {
+      return NextResponse.json({ error: "La demande est marquée comme terminée, mais sa réponse n'est pas disponible dans l'historique." }, { status: 409 });
+    }
+    return NextResponse.json({ error: "Cette demande est déjà en cours de traitement. Attends son résultat avant de réessayer." }, { status: 409 });
   };
 
   const priorRequest = await replayExistingRequest();
