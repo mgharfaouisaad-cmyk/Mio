@@ -182,7 +182,7 @@ export async function POST(request: Request) {
     relevant_document_content: rankedDocumentContent.map(item => ({
       document_id: item.documentId, filename: clip(item.filename, 180),
       passage_index: item.chunkIndex, relevance_score: item.score, extraction_status: item.status,
-      extracted_text: clip(item.text, 1400),
+      extracted_text: item.text.slice(0, 1400),
     })),
     documents: (documents.data ?? []).slice(0, 40).map(row => {
       const metadata = row.metadata && typeof row.metadata === "object" && !Array.isArray(row.metadata)
