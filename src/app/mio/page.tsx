@@ -533,6 +533,7 @@ export default function MioWorkspace() {
     const action = message?.actions?.[actionIndex];
     if (!message || message.role !== "assistant" || !action || action.saved || !active) return;
     const alreadySaved = entries.some(entry => entry.kind === "task"
+      && entry.projectId === active
       && entry.source === "Action proposée par Mio — approuvée explicitement"
       && entry.title === action.title && entry.body === action.description);
     if (alreadySaved) {
@@ -578,6 +579,7 @@ export default function MioWorkspace() {
           ? message.metadata.actions.map(action => ({
               ...action,
               saved: entries.some(entry => entry.kind === "task"
+                && entry.projectId === active
                 && entry.source === "Action proposée par Mio — approuvée explicitement"
                 && entry.title === action.title && entry.body === action.description),
             })) : undefined
