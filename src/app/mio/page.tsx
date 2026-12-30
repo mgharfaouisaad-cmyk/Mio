@@ -60,6 +60,7 @@ export default function MioWorkspace() {
   const [assistantBusy, setAssistantBusy] = useState(false);
   const [assistantMessages, setAssistantMessages] = useState<AssistantMessage[]>([]);
   const assistantRequestRef = useRef<AbortController | null>(null);
+  const assistantSendingRef = useRef(false);
   const [assistantError, setAssistantError] = useState("");
 
   useEffect(() => {
@@ -617,7 +618,9 @@ export default function MioWorkspace() {
   async function sendAssistantMessage(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const message = assistantDraft.trim();
-    if (!message || !authUser || assistantBusy || conversationBusy) return;
+    if (!message || !authUser || assistantBusy || conversationBusy || assistantSendingRef.current) return;
+    assistantSendingRef.current = true;
+    const requestId = crypto.randomUUID();
     setAssistantDraft("");
     setAssistantError("");
     setAssistantMessages(items => [...items, { role: "user", content: message, deliveryStatus: "awaiting_assistant" }]);
@@ -630,6 +633,7 @@ export default function MioWorkspace() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           message,
+          requestId,
           conversationId: activeConversationId || undefined,
           projectId: cloudConnected ? active : undefined,
         }),
@@ -659,6 +663,7 @@ export default function MioWorkspace() {
       }
     } finally {
       if (assistantRequestRef.current === controller) assistantRequestRef.current = null;
+      assistantSendingRef.current = false;
       setAssistantBusy(false);
     }
   }
