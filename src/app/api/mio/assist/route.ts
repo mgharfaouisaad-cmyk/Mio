@@ -138,17 +138,32 @@ export async function POST(request: Request) {
     if (!titleError) conversation.title = title;
   }
 
-  // Strict project boundary: only the project attached to this conversation may enter the model context.
-  // A conversation without a project receives no project workspace records.
-  const contextProjectId = conversation.project_id ?? "00000000-0000-0000-0000-000000000000";
+  // Strict project boundary: a project conversation sees only its own project records.
+  // An unscoped conversation sees only account-level records with project_id IS NULL,
+  // never records belonging to another project.
+  const contextProjectId = conversation.project_id;
   const [projects, workItems, dossiers, memories, sources, documents, activity] = await Promise.all([
-    db.from("projects").select("id,name,description,status,updated_at").eq("id", contextProjectId).eq("owner_id", user.id).limit(1),
-    db.from("work_items").select("id,project_id,dossier_id,kind,title,content,status,priority,due_at,metadata,updated_at").eq("project_id", contextProjectId).eq("owner_id", user.id).order("updated_at", { ascending: false }).limit(40),
-    db.from("dossiers").select("id,project_id,title,description,status,content,updated_at").eq("project_id", contextProjectId).eq("owner_id", user.id).order("updated_at", { ascending: false }).limit(20),
-    db.from("memories").select("id,project_id,source_id,title,content,category,confidence,status,verified_at,updated_at").eq("project_id", contextProjectId).eq("owner_id", user.id).order("updated_at", { ascending: false }).limit(30),
-    db.from("sources").select("id,project_id,dossier_id,source_type,title,excerpt,captured_at").eq("project_id", contextProjectId).eq("owner_id", user.id).order("captured_at", { ascending: false }).limit(20),
-    db.from("documents").select("id,project_id,dossier_id,source_id,filename,mime_type,size_bytes,metadata,created_at").eq("project_id", contextProjectId).eq("owner_id", user.id).order("created_at", { ascending: false }).limit(100),
-    db.from("activity").select("entity_type,action,details,created_at,project_id").eq("project_id", contextProjectId).eq("owner_id", user.id).order("created_at", { ascending: false }).limit(20),
+    contextProjectId
+      ? db.from("projects").select("id,name,description,status,updated_at").eq("id", contextProjectId).eq("owner_id", user.id).limit(1)
+      : db.from("projects").select("id,name,description,status,updated_at").eq("id", "00000000-0000-0000-0000-000000000000").eq("owner_id", user.id).limit(1),
+    contextProjectId
+      ? db.from("work_items").select("id,project_id,dossier_id,kind,title,content,status,priority,due_at,metadata,updated_at").eq("project_id", contextProjectId).eq("owner_id", user.id).order("updated_at", { ascending: false }).limit(40)
+      : db.from("work_items").select("id,project_id,dossier_id,kind,title,content,status,priority,due_at,metadata,updated_at").is("project_id", null).eq("owner_id", user.id).order("updated_at", { ascending: false }).limit(40),
+    contextProjectId
+      ? db.from("dossiers").select("id,project_id,title,description,status,content,updated_at").eq("project_id", contextProjectId).eq("owner_id", user.id).order("updated_at", { ascending: false }).limit(20)
+      : db.from("dossiers").select("id,project_id,title,description,status,content,updated_at").is("project_id", null).eq("owner_id", user.id).order("updated_at", { ascending: false }).limit(20),
+    contextProjectId
+      ? db.from("memories").select("id,project_id,source_id,title,content,category,confidence,status,verified_at,updated_at").eq("project_id", contextProjectId).eq("owner_id", user.id).order("updated_at", { ascending: false }).limit(30)
+      : db.from("memories").select("id,project_id,source_id,title,content,category,confidence,status,verified_at,updated_at").is("project_id", null).eq("owner_id", user.id).order("updated_at", { ascending: false }).limit(30),
+    contextProjectId
+      ? db.from("sources").select("id,project_id,dossier_id,source_type,title,excerpt,captured_at").eq("project_id", contextProjectId).eq("owner_id", user.id).order("captured_at", { ascending: false }).limit(20)
+      : db.from("sources").select("id,project_id,dossier_id,source_type,title,excerpt,captured_at").is("project_id", null).eq("owner_id", user.id).order("captured_at", { ascending: false }).limit(20),
+    contextProjectId
+      ? db.from("documents").select("id,project_id,dossier_id,source_id,filename,mime_type,size_bytes,metadata,created_at").eq("project_id", contextProjectId).eq("owner_id", user.id).order("created_at", { ascending: false }).limit(100)
+      : db.from("documents").select("id,project_id,dossier_id,source_id,filename,mime_type,size_bytes,metadata,created_at").is("project_id", null).eq("owner_id", user.id).order("created_at", { ascending: false }).limit(100),
+    contextProjectId
+      ? db.from("activity").select("entity_type,action,details,created_at,project_id").eq("project_id", contextProjectId).eq("owner_id", user.id).order("created_at", { ascending: false }).limit(20)
+      : db.from("activity").select("entity_type,action,details,created_at,project_id").is("project_id", null).eq("owner_id", user.id).order("created_at", { ascending: false }).limit(20),
   ]);
 
   const queryErrors = [projects, workItems, dossiers, memories, sources, documents, activity].filter(result => result.error);
