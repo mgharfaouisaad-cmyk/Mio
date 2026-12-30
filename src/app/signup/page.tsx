@@ -6,7 +6,6 @@ import { createClient } from "@/lib/supabase/client";
 
 export default function SignupPage() {
   const [fullName,setFullName] = useState("");
-  const [organization,setOrganization] = useState("");
   const [email,setEmail] = useState("");
   const [password,setPassword] = useState("");
   const [confirmation,setConfirmation] = useState("");
@@ -35,7 +34,6 @@ export default function SignupPage() {
           emailRedirectTo: window.location.origin,
           data: {
             full_name: fullName.trim(),
-            organization_name: organization.trim()
           }
         }
       });
@@ -70,8 +68,6 @@ export default function SignupPage() {
       <p>Ton compte donne accès à ton espace de travail Mio et à ta mémoire personnelle.</p>
       <label className="field" htmlFor="fullName">Nom complet</label>
       <input id="fullName" type="text" autoComplete="name" required maxLength={120} value={fullName} onChange={e=>setFullName(e.target.value)} placeholder="Votre nom et prénom"/>
-      <label className="field" htmlFor="organization">Organisation</label>
-      <input id="organization" type="text" autoComplete="organization" maxLength={160} required value={organization} onChange={e=>setOrganization(e.target.value)} placeholder="Nom de votre entreprise"/>
       <label className="field" htmlFor="email">Adresse e-mail professionnelle</label>
       <input id="email" type="email" autoComplete="email" required value={email} onChange={e=>setEmail(e.target.value)} placeholder="vous@entreprise.com"/>
       <label className="field" htmlFor="password">Mot de passe</label>
