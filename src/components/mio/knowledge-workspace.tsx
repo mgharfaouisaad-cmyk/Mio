@@ -10,7 +10,7 @@ type Dossier = { id: string; title: string; description: string | null; status: 
 type Memory = { id: string; title: string; content: string; category: string; confidence: string; status: "active" | "archived" | "superseded"; project_id: string | null; source_id: string | null };
 type Source = { id: string; title: string; source_type: string; source_uri: string | null; excerpt: string | null; project_id: string | null; dossier_id: string | null };
 type DocumentRow = { id: string; filename: string; mime_type: string | null; size_bytes: number | null; storage_path: string; project_id: string | null; dossier_id: string | null; source_id: string | null };
-type WorkItem = { id: string; title: string; content: string | null; kind: string; status: string; project_id: string | null; dossier_id: string | null; source_id: string | null; created_at: string };
+type WorkItem = { id: string; title: string; content: string | null; kind: string; status: string; project_id: string | null; dossier_id: string | null; source_id: string | null; created_at: string; metadata: Record<string, unknown> };
 type ActivityRow = { id: number; project_id: string | null; entity_type: string; entity_id: string | null; action: string; details: Record<string, unknown>; created_at: string };
 type Tab = "dossiers" | "memories" | "sources" | "documents";
 
@@ -73,7 +73,7 @@ export default function MioKnowledgeWorkspace() {
         db.from("memories").select("id,title,content,category,confidence,status,project_id,source_id").eq("owner_id", userId).order("updated_at", { ascending: false }),
         db.from("sources").select("id,title,source_type,source_uri,excerpt,project_id,dossier_id").eq("owner_id", userId).order("captured_at", { ascending: false }),
         db.from("documents").select("id,filename,mime_type,size_bytes,storage_path,project_id,dossier_id,source_id").eq("owner_id", userId).order("created_at", { ascending: false }),
-        db.from("work_items").select("id,title,content,kind,status,project_id,dossier_id,source_id,created_at").eq("owner_id", userId).order("created_at", { ascending: false }),
+        db.from("work_items").select("id,title,content,kind,status,project_id,dossier_id,source_id,created_at,metadata").eq("owner_id", userId).order("created_at", { ascending: false }),
         db.from("activity").select("id,project_id,entity_type,entity_id,action,details,created_at").eq("owner_id", userId).order("created_at", { ascending: false }).limit(40)
       ]);
       for (const result of [p, d, m, s, f, w, a]) if (result.error) throw result.error;
@@ -309,7 +309,12 @@ export default function MioKnowledgeWorkspace() {
   const selectedProject = projects.find(row => row.id === projectId);
   const selectedDossier = dossiers.find(row => row.id === selectedDossierId);
   const dossierWorkItems = workItems.filter(row => row.dossier_id === selectedDossierId);
-  const dossierMemories = memories.filter(row => row.project_id === selectedDossier?.project_id);
+  const dossierMemories = memories.filter(row => row.project_id === selectedDossier?.project_id && row.source_id !== null && sources.some(source => source.id === row.source_id && source.dossier_id === selectedDossierId));
+  const dossierDecisions = dossierWorkItems.filter(row => row.kind === "decision");
+  const currentDossierDecisions = dossierDecisions.filter(row => row.metadata?.decisionStatus !== "superseded");
+  const replacedDossierDecisions = dossierDecisions.filter(row => row.metadata?.decisionStatus === "superseded");
+  const openDossierTasks = dossierWorkItems.filter(row => row.kind === "task" && !["completed", "done", "archived"].includes(row.status));
+  const dossierActivity = activity.filter(row => row.project_id === selectedDossier?.project_id).slice(0, 8);
   const dossierSources = sources.filter(row => row.dossier_id === selectedDossierId);
   const dossierDocuments = documents.filter(row => row.dossier_id === selectedDossierId);
   const visibleDossiers = dossiers.filter(row => !projectId || row.project_id === projectId);
@@ -340,12 +345,17 @@ export default function MioKnowledgeWorkspace() {
             <div style={{ display: "flex", gap: 8 }}><button onClick={() => void editRecord("dossiers", selectedDossier)} style={btn}><Pencil size={14}/> Modifier</button><button onClick={() => setSelectedDossierId("")} style={btn}>Fermer</button></div>
           </div>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(130px,1fr))", gap: 10, marginTop: 16 }}>
-            <div><strong>{dossierWorkItems.length}</strong><div style={{ fontSize: 12, color: "#687895" }}>Éléments de travail</div></div>
-            <div><strong>{dossierMemories.length}</strong><div style={{ fontSize: 12, color: "#687895" }}>Mémoires du projet</div></div>
+            <div><strong>{openDossierTasks.length}</strong><div style={{ fontSize: 12, color: "#687895" }}>Tâches ouvertes</div></div>
+            <div><strong>{currentDossierDecisions.length}</strong><div style={{ fontSize: 12, color: "#687895" }}>Décisions en vigueur</div></div>
+            <div><strong>{replacedDossierDecisions.length}</strong><div style={{ fontSize: 12, color: "#687895" }}>Décisions remplacées</div></div>
+            <div><strong>{dossierMemories.length}</strong><div style={{ fontSize: 12, color: "#687895" }}>Mémoires liées au dossier</div></div>
             <div><strong>{dossierSources.length}</strong><div style={{ fontSize: 12, color: "#687895" }}>Sources liées</div></div>
             <div><strong>{dossierDocuments.length}</strong><div style={{ fontSize: 12, color: "#687895" }}>Documents liés</div></div>
           </div>
-          {dossierWorkItems.length > 0 && <div style={{ marginTop: 14 }}><strong>Travail en cours</strong>{dossierWorkItems.map(row => <div key={row.id} style={{ padding: "9px 0", borderBottom: "1px solid #edf0f5" }}><strong>{row.title}</strong><p style={{ margin: "4px 0", fontSize: 13, color: "#687895" }}>{row.content || "Sans détail"} · {row.status}</p></div>)}</div>}
+          {openDossierTasks.length > 0 && <div style={{ marginTop: 14 }}><strong>Prochaines tâches à reprendre</strong>{openDossierTasks.slice(0, 8).map(row => <div key={row.id} style={{ padding: "9px 0", borderBottom: "1px solid #edf0f5" }}><strong>{row.title}</strong><p style={{ margin: "4px 0", fontSize: 13, color: "#687895" }}>{row.content || "Sans détail"} · {row.status}</p></div>)}</div>}
+          {dossierDecisions.length > 0 && <div style={{ marginTop: 14 }}><strong>Décisions du dossier</strong>{dossierDecisions.slice(0, 12).map(row => <div key={row.id} style={{ padding: "9px 0", borderBottom: "1px solid #edf0f5" }}><strong>{row.title}</strong><p style={{ margin: "4px 0", fontSize: 13, color: "#687895" }}>{row.content || "Sans détail"} · {row.metadata?.decisionStatus === "superseded" ? "Remplacée" : "En vigueur"}</p></div>)}</div>}
+          {dossierMemories.length > 0 && <div style={{ marginTop: 14 }}><strong>Mémoires explicitement liées</strong>{dossierMemories.slice(0, 8).map(row => <div key={row.id} style={{ padding: "8px 0", borderBottom: "1px solid #edf0f5" }}><strong>{row.title}</strong><p style={{ margin: "4px 0", fontSize: 13, color: "#687895" }}>{row.content} · {row.confidence}</p></div>)}</div>}
+          {dossierActivity.length > 0 && <div style={{ marginTop: 14 }}><strong>Historique récent du projet</strong>{dossierActivity.map(row => <div key={row.id} style={{ padding: "7px 0", fontSize: 12, borderBottom: "1px solid #edf0f5" }}>{String(row.details?.title || row.details?.filename || row.entity_type)} · {row.action} · {new Date(row.created_at).toLocaleString("fr-FR")}</div>)}</div>}
           {dossierSources.length > 0 && <div style={{ marginTop: 14 }}><strong>Sources</strong>{dossierSources.map(row => <div key={row.id} style={{ display: "flex", justifyContent: "space-between", gap: 8, padding: "7px 0" }}><span>{row.title} · {row.source_type}</span><button onClick={() => void openSource(row)} style={btn}><ExternalLink size={13}/> Ouvrir</button></div>)}</div>}
           {dossierDocuments.length > 0 && <div style={{ marginTop: 14 }}><strong>Documents</strong>{dossierDocuments.map(row => <div key={row.id} style={{ display: "flex", justifyContent: "space-between", gap: 8, padding: "7px 0" }}><span>{row.filename}</span><button onClick={() => void openDocument(row)} style={btn}><ExternalLink size={13}/> Ouvrir</button></div>)}</div>}
         </section>}
@@ -361,7 +371,8 @@ export default function MioKnowledgeWorkspace() {
               ...memories.filter(x => [x.title, x.content, x.category].join(" ").toLocaleLowerCase().includes(q)).map(x => ({ type: "Mémoire", title: x.title, detail: x.content, action: () => setTab("memories") })),
               ...sources.filter(x => [x.title, x.excerpt || "", x.source_uri || ""].join(" ").toLocaleLowerCase().includes(q)).map(x => ({ type: "Source", title: x.title, detail: x.excerpt || x.source_uri || x.source_type, action: () => setTab("sources") })),
               ...documents.filter(x => x.filename.toLocaleLowerCase().includes(q)).map(x => ({ type: "Document", title: x.filename, detail: x.mime_type || "Fichier privé", action: () => setTab("documents") })),
-              ...workItems.filter(x => [x.title, x.content || "", x.kind, x.status].join(" ").toLocaleLowerCase().includes(q)).map(x => ({ type: "Travail", title: x.title, detail: x.content || x.status, action: () => { setTab("dossiers"); if (x.dossier_id) setSelectedDossierId(x.dossier_id); } }))
+              ...workItems.filter(x => [x.title, x.content || "", x.kind, x.status, String(x.metadata?.decisionStatus || ""), String(x.metadata?.confidence || "")].join(" ").toLocaleLowerCase().includes(q)).map(x => ({ type: x.kind === "decision" ? "Décision" : x.kind === "task" ? "Tâche" : "Travail", title: x.title, detail: [x.content || x.status, x.metadata?.decisionStatus === "superseded" ? "remplacée" : x.kind === "decision" ? "en vigueur" : "", x.metadata?.confidence ? String(x.metadata.confidence) : ""].filter(Boolean).join(" · "), action: () => { setTab("dossiers"); if (x.dossier_id) setSelectedDossierId(x.dossier_id); } })),
+              ...activity.filter(x => [x.action, x.entity_type, JSON.stringify(x.details || {})].join(" ").toLocaleLowerCase().includes(q)).map(x => ({ type: "Historique", title: String(x.details?.title || x.details?.filename || x.entity_type), detail: x.action + " · " + new Date(x.created_at).toLocaleString("fr-FR"), action: () => { setTab("dossiers"); if (x.project_id) setProjectId(x.project_id); } }))
             ];
             return <div style={{ marginTop: 15 }}><strong style={{ fontSize: 13 }}>{matches.length} résultat(s)</strong>{matches.length ? matches.slice(0, 20).map((x, i) => <button key={x.type + x.title + i} onClick={x.action} style={{ display: "flex", width: "100%", textAlign: "left", justifyContent: "space-between", gap: 12, padding: "10px 0", border: 0, borderBottom: "1px solid #edf0f5", background: "transparent", cursor: "pointer", color: "#172033" }}><span><strong>{x.title}</strong><small style={{ display: "block", color: "#687895", marginTop: 3 }}>{x.detail}</small></span><small style={{ color: "#52627b", whiteSpace: "nowrap" }}>{x.type} →</small></button>) : <p style={{ color: "#687895", fontSize: 13 }}>Aucun résultat. Essaie un autre mot-clé.</p>}</div>;
           })() : <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(110px,1fr))", gap: 10, marginTop: 16 }}>
