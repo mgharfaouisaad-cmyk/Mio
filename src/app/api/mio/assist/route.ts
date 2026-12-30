@@ -155,7 +155,7 @@ export async function POST(request: Request) {
     catch { return NextResponse.json({ error: "Format de réponse Mio invalide." }, { status: 502 }); }
     if (typeof structured.answer !== "string" || !Array.isArray(structured.actions)) return NextResponse.json({ error: "Réponse Mio incomplète." }, { status: 502 });
 
-    const answer = structured.answer.slice(0, 20000);
+    const answer = structured.answer.slice(0, 12000);
     const actions = structured.actions.slice(0, 5).flatMap(item => {
       if (!item || typeof item !== "object") return [];
       const action = item as { title?: unknown; description?: unknown };
