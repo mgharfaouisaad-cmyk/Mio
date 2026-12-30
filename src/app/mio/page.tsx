@@ -165,6 +165,9 @@ export default function MioWorkspace() {
     let cancelled = false;
     setConversationBusy(true);
     setConversationError("");
+    // Clear the previous project's thread immediately while the new scoped history loads.
+    setActiveConversationId("");
+    setAssistantMessages([]);
     const projectQuery = cloudConnected && active ? "&projectId=" + encodeURIComponent(active) : "";
     fetch("/api/mio/conversations?" + projectQuery.slice(1), { cache: "no-store" })
       .then(async response => {
@@ -607,7 +610,7 @@ export default function MioWorkspace() {
   async function sendAssistantMessage(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const message = assistantDraft.trim();
-    if (!message || !authUser || assistantBusy) return;
+    if (!message || !authUser || assistantBusy || conversationBusy) return;
     setAssistantDraft("");
     setAssistantError("");
     setAssistantMessages(items => [...items, { role: "user", content: message }]);
