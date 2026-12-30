@@ -36,6 +36,8 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Le message doit contenir entre 1 et 12 000 caractères." }, { status: 400 });
   }
 
+  const requestMessage = body.message.trim();
+
   if (typeof body.requestId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(body.requestId)) {
     return NextResponse.json({ error: "Identifiant de requête invalide. Recharge Mio puis réessaie." }, { status: 400 });
   }
@@ -48,7 +50,7 @@ export async function POST(request: Request) {
       .contains("metadata", { request_id: requestId }).maybeSingle();
     if (existingError) return NextResponse.json({ error: "Vérification de la tentative précédente impossible." }, { status: 503 });
     if (!existing) return null;
-    if (existing.content !== body.message.trim()) {
+    if (existing.content !== requestMessage) {
       return NextResponse.json({ error: "Cet identifiant de requête est déjà associé à un autre message." }, { status: 409 });
     }
     const metadata = existing.metadata && typeof existing.metadata === "object" ? existing.metadata as Record<string, unknown> : {};
