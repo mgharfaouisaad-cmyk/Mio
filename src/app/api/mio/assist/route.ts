@@ -73,6 +73,13 @@ export async function POST(request: Request) {
   if (historyError) return NextResponse.json({ error: "Lecture de l'historique de conversation impossible." }, { status: 503 });
   const history = (priorMessages ?? []).reverse().map(item => ({ role: item.role as "user" | "assistant", content: item.content }));
 
+  if (history.length === 0 && conversation.title === "Nouvelle conversation") {
+    const title = body.message.trim().replace(/\\s+/g, " ").slice(0, 100) || "Nouvelle conversation";
+    const { error: titleError } = await db.from("conversations")
+      .update({ title }).eq("id", conversation.id);
+    if (!titleError) conversation.title = title;
+  }
+
   const { error: userMessageError } = await db.from("conversation_messages")
     .insert({ owner_id: user.id, conversation_id: conversation.id, role: "user", content: body.message.trim() });
   if (userMessageError) return NextResponse.json({ error: "Enregistrement du message impossible." }, { status: 503 });
