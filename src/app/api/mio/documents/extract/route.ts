@@ -93,20 +93,16 @@ export async function POST(request: Request) {
     if (extension === "txt") {
       extracted = new TextDecoder("utf-8", { fatal: false }).decode(bytes);
     } else {
-      try {
-        const ast = await OfficeParser.parseOffice(bytes, useOcr ? {
-          extractAttachments: true,
-          ocr: true,
-          ocrConfig: { language: "fra+ara+eng", preserveLayout: false, cacheMethod: "none" },
-        } : undefined);
-        const result = await ast.to("text", {
-          includeImages: false,
-          textConfig: { preserveLayout: false, renderNotes: true },
-        });
-        extracted = typeof result.value === "string" ? result.value : "";
-      } finally {
-        if (useOcr) await OfficeParser.terminateOcr();
-      }
+      const ast = await OfficeParser.parseOffice(bytes, useOcr ? {
+        extractAttachments: true,
+        ocr: true,
+        ocrConfig: { language: "fra+ara+eng", preserveLayout: false, cacheMethod: "none" },
+      } : undefined);
+      const result = await ast.to("text", {
+        includeImages: false,
+        textConfig: { preserveLayout: false, renderNotes: true },
+      });
+      extracted = typeof result.value === "string" ? result.value : "";
     }
 
     const text = normalizeExtractedText(extracted);
