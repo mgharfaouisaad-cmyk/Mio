@@ -62,6 +62,10 @@ export async function POST(request: Request) {
     const answerMetadata = savedAnswer.metadata && typeof savedAnswer.metadata === "object" ? savedAnswer.metadata as Record<string, unknown> : {};
     return NextResponse.json({ answer: savedAnswer.content, actions: Array.isArray(answerMetadata.actions) ? answerMetadata.actions : [], conversationId: existing.conversation_id, replayed: true });
   };
+
+  const priorRequest = await replayExistingRequest();
+  if (priorRequest) return priorRequest;
+
   let conversationId = typeof body.conversationId === "string" ? body.conversationId : null;
   let conversation: { id: string; title: string; project_id: string | null } | null = null;
 
@@ -106,9 +110,6 @@ export async function POST(request: Request) {
     }
     conversationId = conversation.id;
   }
-
-  const priorRequest = await replayExistingRequest();
-  if (priorRequest) return priorRequest;
 
   const { data: priorMessages, error: historyError } = await db.from("conversation_messages")
     .select("role,content").eq("conversation_id", conversation.id).eq("owner_id", user.id)
