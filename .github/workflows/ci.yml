@@ -20,5 +20,7 @@ jobs:
         run: npm install
       - name: Type check
         run: npm run typecheck
+      - name: Document extraction smoke test
+        run: npm run test:documents
       - name: Production build
         run: npm run build
