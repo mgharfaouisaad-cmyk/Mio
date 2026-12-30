@@ -265,7 +265,7 @@ export default function MioWorkspace() {
 
   return <main className="mio-app">
     <aside className="mio-sidebar">
-      <a className="mio-brand" href="/"><span className="mio-mark">M</span><span>GENESIS <small>CORE</small></span></a>
+      <a className="mio-brand" href="/"><span className="mio-mark">M</span><span>MIO <small>COMPAGNON</small></span></a>
       <div className="mio-side-label">ESPACE DE TRAVAIL</div>
       <div className="mio-nav active"><BrainCircuit size={17}/> Mio · Compagnon</div>
       <a className="mio-nav" href="/mio/knowledge"><FolderKanban size={17}/> Dossiers & connaissances</a>
@@ -274,7 +274,7 @@ export default function MioWorkspace() {
       <div className="mio-sidebar-bottom"><ShieldCheck size={15}/> Espaces cloisonnés</div>
     </aside>
     <section className="mio-main">
-      <header className="mio-topbar"><div><span className="mio-crumb">GENESIS CORE</span><span className="mio-slash">/</span><strong>Mio Workspace</strong></div><div className="mio-top-actions"><button type="button" onClick={exportBackup} className="mio-backup-btn">Exporter une sauvegarde</button><label className="mio-backup-btn mio-import-btn">Importer<input type="file" accept="application/json,.json" onChange={e => { void importBackup(e.target.files?.[0]); e.currentTarget.value = ""; }}/></label><span className="mio-local"><i/> Données locales</span></div></header>
+      <header className="mio-topbar"><div><span className="mio-crumb">MIO</span><span className="mio-slash">/</span><strong>Mio Workspace</strong></div><div className="mio-top-actions"><button type="button" onClick={exportBackup} className="mio-backup-btn">Exporter une sauvegarde</button><label className="mio-backup-btn mio-import-btn">Importer<input type="file" accept="application/json,.json" onChange={e => { void importBackup(e.target.files?.[0]); e.currentTarget.value = ""; }}/></label><span className="mio-local"><i/> Données locales</span></div></header>
       <div className="mio-content">
         <section className="mio-panel" style={{marginBottom:22,padding:18}}>
           {!authUser ? <div style={{display:"grid",gap:12,maxWidth:520}}>
@@ -287,7 +287,7 @@ export default function MioWorkspace() {
               <button className="mio-primary" disabled={authBusy}>{authBusy ? "Connexion…" : "Se connecter à Mio"}</button>
             </form>
             {authError && <p role="alert" style={{color:"#b42318",margin:0}}>{authError}</p>}
-            <p style={{margin:0,fontSize:13}}>Pas encore de compte ? <a href="/signup">Créer un compte GENESIS</a></p>
+            <p style={{margin:0,fontSize:13}}><a href="/mio/forgot-password">Mot de passe oublié ?</a><br/>Pas encore de compte ? <a href="/signup">Créer un compte Mio</a></p>
           </div> : <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:14,flexWrap:"wrap"}}>
             <div><div className="mio-eyebrow"><Cloud size={14}/> MÉMOIRE CLOUD · SUPABASE / MIO</div><strong>{authUser.email}</strong><p style={{margin:"5px 0 0",fontSize:13,color:"var(--muted)"}}>{cloudMessage || (cloudBusy ? "Connexion à la base Mio…" : cloudConnected ? "Synchronisation active" : "Compte connecté · transfert initial requis si la base est vide")}</p></div>
             <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
