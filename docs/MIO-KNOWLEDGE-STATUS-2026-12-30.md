@@ -60,3 +60,24 @@ La PR #15 reste ouverte et non fusionnée. Le succès de GitHub Actions ne prouv
 - Aucun fournisseur IA payant, aucune dépense et aucun changement de plan sans autorisation.
 - Conserver les sauvegardes locales et le transfert initial explicite.
 - Ne jamais convertir une hypothèse ou une déduction en décision confirmée sans validation explicite.
+
+
+## Mise à jour — continuité des décisions et dossiers
+
+Dernier commit audité : `193e3248131079d5938e42cc4f8708a53d1886d0` sur `mio-core`.
+
+- Les décisions de l'espace de travail principal portent un état explicite : active ou superseded. Une décision remplacée reste conservée dans l'historique ; la vue des décisions courantes exclut les décisions superseded.
+- Le détail d'un dossier expose les tâches ouvertes, les décisions courantes, les décisions remplacées, les mémoires explicitement reliées au dossier et les activités récentes du projet.
+- Le lien d'une mémoire à un dossier n'est plus déduit du seul projet : il doit passer par une source dont le dossier correspond au dossier sélectionné.
+- La recherche transversale inclut les états de décision, les niveaux de confiance et les détails des événements d'activité.
+- Aucun changement SQL ou migration n'a été nécessaire.
+
+### CI et état de la PR
+
+Pour le commit `193e3248131079d5938e42cc4f8708a53d1886d0`, les deux workflows GitHub Actions contrôlés le 30 décembre 2026 sont terminés avec succès : installation, `npm run typecheck` et `npm run build`.
+
+La PR #15 est toujours ouverte, en brouillon et non fusionnée. Une Preview Vercel a été signalée Ready dans un commentaire Vercel du 30 décembre 2026 à 09:22 UTC ; cela ne vaut pas validation fonctionnelle de l'application.
+
+### Validation fonctionnelle encore requise
+
+Les tables Mio étaient vides lors du dernier audit. Il reste donc à tester avec une vraie session authentifiée : création/modification/suppression d'un dossier, liaison mémoire/source, tâches et décisions, changement de compte, upload et ouverture d'un document signé. Ne pas injecter de données de test dans le compte réel sans autorisation.
