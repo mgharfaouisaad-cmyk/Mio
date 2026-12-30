@@ -162,7 +162,26 @@ export default function MioWorkspace() {
   async function signOut() {
     const client = getSupabaseBrowserClient();
     if (!client) return;
-    await client.auth.signOut(); setAuthUser(null); setCloudConnected(false);
+    const { error } = await client.auth.signOut();
+    if (error) { setCloudMessage("Déconnexion impossible : " + error.message); return; }
+    try {
+      const raw = localStorage.getItem(PRESERVED_LOCAL_STORE);
+      if (raw) {
+        const snapshot = JSON.parse(raw) as { projects?: Project[]; entries?: Entry[]; active?: string };
+        if (Array.isArray(snapshot.projects) && Array.isArray(snapshot.entries)) {
+          setProjects(snapshot.projects);
+          setEntries(snapshot.entries);
+          setActive(snapshot.active && snapshot.projects.some(p => p.id === snapshot.active) ? snapshot.active : (snapshot.projects[0]?.id ?? ""));
+        }
+      }
+    } catch {
+      setCloudMessage("Déconnecté. La copie locale préservée existe, mais sa lecture a échoué ; elle n'a pas été supprimée.");
+    }
+    setAuthUser(null);
+    setCloudConnected(false);
+    setCloudEmpty(false);
+    setTransferPreview(null);
+    setCloudMessage("Déconnecté. Les données locales restent disponibles sur cet appareil.");
   }
 
   function getLocalTransferSource() {
@@ -309,19 +328,22 @@ export default function MioWorkspace() {
       );
       if (!importedProjects.length) throw new Error("La sauvegarde ne contient aucun projet valide.");
       const projectMap = new Map(projects.map(p => [p.id, p]));
-      importedProjects.forEach(p => projectMap.set(p.id, p));
+      const existingProjectIds = new Set(projects.map(p => p.id));
+      const projectConflicts = importedProjects.filter(p => existingProjectIds.has(p.id)).length;
+      importedProjects.filter(p => !existingProjectIds.has(p.id)).forEach(p => projectMap.set(p.id, p));
+      const validProjectIds = new Set(projectMap.keys());
       const entryMap = new Map(entries.map(e => [e.id, e]));
-      importedEntries.forEach(e => entryMap.set(e.id, e));
+      const existingEntryIds = new Set(entries.map(e => e.id));
+      const entryConflicts = importedEntries.filter(e => existingEntryIds.has(e.id)).length;
+      importedEntries.filter(e => !existingEntryIds.has(e.id)).forEach(e => entryMap.set(e.id, e));
       const mergedProjects = [...projectMap.values()];
-      const mergedEntries = [...entryMap.values()].filter(e => projectMap.has(e.projectId));
-      const importedDeletedProjects = Array.isArray(parsed.deletedSeedProjects) ? parsed.deletedSeedProjects.filter((id): id is string => typeof id === "string" && seedProjects.some(p => p.id === id)) : [];
-      const importedDeletedEntries = Array.isArray(parsed.deletedSeedEntries) ? parsed.deletedSeedEntries.filter((id): id is string => typeof id === "string" && seedEntries.some(e => e.id === id)) : [];
-      setDeletedSeedProjects(v => [...new Set([...v, ...importedDeletedProjects])]);
-      setDeletedSeedEntries(v => [...new Set([...v, ...importedDeletedEntries])]);
-      setProjects(mergedProjects.filter(p => !importedDeletedProjects.includes(p.id)));
-      setEntries(mergedEntries.filter(e => !importedDeletedEntries.includes(e.id) && !importedDeletedProjects.includes(e.projectId)));
+      const mergedEntries = [...entryMap.values()].filter(e => validProjectIds.has(e.projectId));
+      // Backup tombstones are intentionally ignored: importing a backup may add records,
+      // but it must never delete or hide records already present in this workspace.
+      setProjects(mergedProjects);
+      setEntries(mergedEntries);
       if (!mergedProjects.some(p => p.id === active)) setActive(mergedProjects[0]?.id ?? "");
-      alert(`Import terminé : ${importedProjects.length} projet(s), ${importedEntries.length} élément(s) lus. Les contenus locaux portant le même identifiant ont été actualisés.`);
+      alert(`Import terminé : ${importedProjects.length - projectConflicts} nouveau(x) projet(s), ${importedEntries.length - entryConflicts} nouvel(aux) élément(s). Doublons ignorés sans écrasement : ${projectConflicts + entryConflicts}.`);
     } catch (error) {
       alert(error instanceof Error ? error.message : "Impossible de lire cette sauvegarde.");
     }
