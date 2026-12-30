@@ -35,9 +35,6 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Le message doit contenir entre 1 et 12 000 caractères." }, { status: 400 });
   }
 
-  const apiKey = process.env.OPENAI_API_KEY;
-  if (!apiKey) return NextResponse.json({ error: "Le fournisseur IA de Mio n'est pas encore configuré. Aucun appel payant n'a été effectué." }, { status: 503 });
-
   const db = supabase.schema("mio");
   let conversationId = typeof body.conversationId === "string" ? body.conversationId : null;
   let conversation: { id: string; title: string; project_id: string | null } | null = null;
@@ -129,6 +126,9 @@ export async function POST(request: Request) {
     owner_id: user.id, conversation_id: conversation.id, role: "user", content: body.message.trim(),
   });
   if (userMessageSaveError) return NextResponse.json({ error: "Enregistrement de ton message impossible. Aucun appel IA n'a été lancé." }, { status: 503 });
+
+  const apiKey = process.env.OPENAI_API_KEY;
+  if (!apiKey) return NextResponse.json({ error: "Le fournisseur IA de Mio n'est pas encore configuré. Ton message est conservé, mais aucun appel payant n'a été effectué." }, { status: 503 });
 
   try {
     const upstream = await fetch("https://api.openai.com/v1/chat/completions", {
