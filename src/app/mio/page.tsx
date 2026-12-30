@@ -257,6 +257,19 @@ export default function MioWorkspace() {
     setCloudBusy(true); setCloudMessage("");
     try {
       const local = getLocalTransferSource();
+      const ownerId = authUser?.id;
+      if (ownerId && !localSnapshotAvailable) {
+        localStorage.setItem(preservedLocalStoreKey(ownerId), JSON.stringify({
+          format: "mio-preserved-local-workspace",
+          savedAt: new Date().toISOString(),
+          projects: local.projects,
+          entries: local.entries,
+          active,
+          deletedSeedProjects,
+          deletedSeedEntries,
+        }));
+        setLocalSnapshotAvailable(true);
+      }
       const result = await transferMioWorkspaceWithoutOverwrite(local.projects, local.entries);
       const cloud = await loadMioCloudWorkspace();
       skipNextCloudAutosave.current = true;
