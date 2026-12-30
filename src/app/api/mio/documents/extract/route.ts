@@ -53,7 +53,7 @@ export async function POST(request: Request) {
   if (authError || !user) return NextResponse.json({ error: "Authentification requise." }, { status: 401 });
 
   let body: { documentId?: unknown; ocr?: unknown };
-  try { body = await request.json() as { documentId?: unknown }; }
+  try { body = await request.json() as { documentId?: unknown; ocr?: unknown }; }
   catch { return NextResponse.json({ error: "Corps JSON invalide." }, { status: 400 }); }
   if (typeof body.documentId !== "string" || !/^[0-9a-f-]{36}$/i.test(body.documentId)) {
     return NextResponse.json({ error: "Identifiant de document invalide." }, { status: 400 });
