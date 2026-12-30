@@ -124,11 +124,28 @@ export async function transferMioWorkspaceWithoutOverwrite(projects: MioProjectR
   }
 
   const verification = await loadMioCloudWorkspace();
-  const verifiedProjectIds = new Set(verification.projects.map(row => row.id));
-  const verifiedEntryIds = new Set(verification.entries.map(row => row.id));
-  const missingProjects = projectRows.filter(row => !verifiedProjectIds.has(row.id)).map(row => row.id);
-  const missingEntries = entryRows.filter(row => !verifiedEntryIds.has(row.id)).map(row => row.id);
-  if (missingProjects.length || missingEntries.length) {
+  const verifiedProjects = new Map(verification.projects.map(row => [row.id, row]));
+  const verifiedEntries = new Map(verification.entries.map(row => [row.id, row]));
+  const conflictedProjectIds = new Set(preview.projectConflicts);
+  const conflictedEntryIds = new Set(preview.entryConflicts);
+  const unverifiedProjects = projects.filter(local => !conflictedProjectIds.has(local.id) && (
+    !verifiedProjects.has(local.id) ||
+    !sameProject(local, { name: verifiedProjects.get(local.id)!.name, description: verifiedProjects.get(local.id)!.description })
+  )).map(row => row.id);
+  const unverifiedEntries = entries.filter(local =>
+    !conflictedEntryIds.has(local.id) &&
+    !preview.entriesWithMissingProject.includes(local.id) &&
+    (!verifiedEntries.has(local.id) || (() => {
+      const cloud = verifiedEntries.get(local.id)!;
+      return local.projectId !== cloud.projectId || local.kind !== cloud.kind ||
+        local.title !== cloud.title || local.body !== cloud.body ||
+        local.done !== cloud.done ||
+        (local.confidence ?? "unverified") !== (cloud.confidence ?? "unverified") ||
+        (local.source ?? "") !== (cloud.source ?? "") ||
+        (local.verification ?? "to_check") !== (cloud.verification ?? "to_check");
+    })())
+  ).map(row => row.id);
+  if (unverifiedProjects.length || unverifiedEntries.length) {
     throw new Error("Vérification après transfert incomplète. Les données locales sont conservées ; relancer la comparaison avant toute nouvelle tentative.");
   }
 
