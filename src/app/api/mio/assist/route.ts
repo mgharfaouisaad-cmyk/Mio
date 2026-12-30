@@ -44,7 +44,7 @@ export async function POST(request: Request) {
   const db = supabase.schema("mio");
   const replayExistingRequest = async () => {
     const { data: existing, error: existingError } = await db.from("conversation_messages")
-      .select("id,metadata").eq("owner_id", user.id).eq("role", "user")
+      .select("id,conversation_id,metadata").eq("owner_id", user.id).eq("role", "user")
       .contains("metadata", { request_id: requestId }).maybeSingle();
     if (existingError) return NextResponse.json({ error: "Vérification de la tentative précédente impossible." }, { status: 503 });
     if (!existing) return null;
@@ -60,7 +60,7 @@ export async function POST(request: Request) {
     if (answerError) return NextResponse.json({ error: "Récupération de la réponse précédente impossible." }, { status: 503 });
     if (!savedAnswer) return NextResponse.json({ error: "La demande est marquée comme terminée, mais sa réponse n'est pas disponible dans l'historique." }, { status: 409 });
     const answerMetadata = savedAnswer.metadata && typeof savedAnswer.metadata === "object" ? savedAnswer.metadata as Record<string, unknown> : {};
-    return NextResponse.json({ answer: savedAnswer.content, actions: Array.isArray(answerMetadata.actions) ? answerMetadata.actions : [], conversationId: existing.id, replayed: true });
+    return NextResponse.json({ answer: savedAnswer.content, actions: Array.isArray(answerMetadata.actions) ? answerMetadata.actions : [], conversationId: existing.conversation_id, replayed: true });
   };
   let conversationId = typeof body.conversationId === "string" ? body.conversationId : null;
   let conversation: { id: string; title: string; project_id: string | null } | null = null;
