@@ -219,13 +219,24 @@ export async function POST(request: Request) {
   }
 
   // Persist the user's turn before contacting the paid model so an interruption never loses the request.
-  const { error: userMessageSaveError } = await db.from("conversation_messages").insert({
+  const { data: savedUserMessage, error: userMessageSaveError } = await db.from("conversation_messages").insert({
     owner_id: user.id, conversation_id: conversation.id, role: "user", content: body.message.trim(),
-  });
-  if (userMessageSaveError) return NextResponse.json({ error: "Enregistrement de ton message impossible. Aucun appel IA n'a été lancé." }, { status: 503 });
+    metadata: { delivery_status: "awaiting_assistant" },
+  }).select("id").single();
+  if (userMessageSaveError || !savedUserMessage) return NextResponse.json({ error: "Enregistrement de ton message impossible. Aucun appel IA n'a été lancé." }, { status: 503 });
+
+  const markUserMessage = async (deliveryStatus: "failed" | "completed", reason?: string) => {
+    const metadata: Record<string, string> = { delivery_status: deliveryStatus };
+    if (reason) metadata.failure_reason = reason.slice(0, 300);
+    await db.from("conversation_messages").update({ metadata })
+      .eq("id", savedUserMessage.id).eq("owner_id", user.id);
+  };
 
   const apiKey = process.env.OPENAI_API_KEY;
-  if (!apiKey) return NextResponse.json({ error: "Le fournisseur IA de Mio n'est pas encore configuré. Ton message est conservé, mais aucun appel payant n'a été effectué." }, { status: 503 });
+  if (!apiKey) {
+    await markUserMessage("failed", "Fournisseur IA non configuré.");
+    return NextResponse.json({ error: "Le fournisseur IA de Mio n'est pas encore configuré. Ton message est conservé, mais aucun appel payant n'a été effectué." }, { status: 503 });
+  }
 
   try {
     const upstream = await fetch("https://api.openai.com/v1/chat/completions", {
@@ -266,14 +277,26 @@ export async function POST(request: Request) {
       signal: AbortSignal.timeout(45000),
     });
 
-    if (!upstream.ok) return NextResponse.json({ error: "Le service IA est momentanément indisponible." }, { status: upstream.status === 429 ? 503 : 502 });
+    if (!upstream.ok) {
+      await markUserMessage("failed", `Réponse fournisseur HTTP ${upstream.status}.`);
+      return NextResponse.json({ error: "Le service IA est momentanément indisponible." }, { status: upstream.status === 429 ? 503 : 502 });
+    }
     const result = await upstream.json() as { choices?: Array<{ message?: { content?: string } }> };
     const rawContent = result.choices?.[0]?.message?.content;
-    if (!rawContent) return NextResponse.json({ error: "Réponse IA vide." }, { status: 502 });
+    if (!rawContent) {
+      await markUserMessage("failed", "Réponse IA vide.");
+      return NextResponse.json({ error: "Réponse IA vide." }, { status: 502 });
+    }
     let structured: { answer?: unknown; actions?: unknown };
     try { structured = JSON.parse(rawContent) as { answer?: unknown; actions?: unknown }; }
-    catch { return NextResponse.json({ error: "Format de réponse Mio invalide." }, { status: 502 }); }
-    if (typeof structured.answer !== "string" || !Array.isArray(structured.actions)) return NextResponse.json({ error: "Réponse Mio incomplète." }, { status: 502 });
+    catch {
+      await markUserMessage("failed", "Format de réponse Mio invalide.");
+      return NextResponse.json({ error: "Format de réponse Mio invalide." }, { status: 502 });
+    }
+    if (typeof structured.answer !== "string" || !Array.isArray(structured.actions)) {
+      await markUserMessage("failed", "Réponse Mio incomplète.");
+      return NextResponse.json({ error: "Réponse Mio incomplète." }, { status: 502 });
+    }
 
     const answer = structured.answer.slice(0, 12000);
     const actions = structured.actions.slice(0, 5).flatMap(item => {
@@ -287,7 +310,11 @@ export async function POST(request: Request) {
     const { error: messageSaveError } = await db.from("conversation_messages").insert({
       owner_id: user.id, conversation_id: conversation.id, role: "assistant", content: answer, metadata: { actions },
     });
-    if (messageSaveError) return NextResponse.json({ error: "La réponse a été générée mais l'enregistrement du fil a échoué." }, { status: 503 });
+    if (messageSaveError) {
+      await markUserMessage("failed", "Réponse générée mais non enregistrée dans le fil.");
+      return NextResponse.json({ error: "La réponse a été générée mais l'enregistrement du fil a échoué." }, { status: 503 });
+    }
+    await markUserMessage("completed");
 
     return NextResponse.json({
       answer, actions, conversationId: conversation.id,
@@ -300,6 +327,7 @@ export async function POST(request: Request) {
       },
     });
   } catch {
+    await markUserMessage("failed", "Le service IA n'a pas répondu dans le délai imparti.");
     return NextResponse.json({ error: "Le service IA n'a pas répondu dans le délai imparti." }, { status: 502 });
   }
 }
