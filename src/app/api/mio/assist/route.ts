@@ -111,19 +111,67 @@ export async function POST(request: Request) {
   const queryErrors = [projects, workItems, dossiers, memories, sources, documents, activity].filter(result => result.error);
   if (queryErrors.length) return NextResponse.json({ error: "Lecture de la mémoire persistante Mio impossible. Vérifie le schéma et les droits RLS." }, { status: 503 });
 
-  const queryTerms = Array.from(new Set((body.message.toLocaleLowerCase("fr").match(/[\\p{L}\\p{N}]{3,}/gu) ?? []).filter(term => !["avec", "dans", "pour", "estce", "comment", "faire", "cette", "cela", "document"].includes(term)))).slice(0, 18);
-  const rankedDocumentContent = (documents.data ?? []).map(row => {
+  const normalizeSearchText = (value: string) => value
+    .toLocaleLowerCase("fr")
+    .normalize("NFD")
+    .replace(/[\\u0300-\\u036f]/g, "")
+    .replace(/[^\\p{L}\\p{N}]+/gu, " ")
+    .trim();
+  const stopWords = new Set(["avec", "dans", "pour", "estce", "comment", "faire", "cette", "cela", "document", "quel", "quelle", "quels", "quelles", "mon", "ma", "mes", "les", "des", "une", "qui", "que", "quoi", "sur", "par", "aux", "plus", "moins"]);
+  const queryTerms = Array.from(new Set(
+    (normalizeSearchText(body.message).match(/[\\p{L}\\p{N}]{3,}/gu) ?? [])
+      .filter(term => !stopWords.has(term))
+  )).slice(0, 18);
+  const normalizedQuery = normalizeSearchText(body.message);
+  const passageCandidates = (documents.data ?? []).flatMap(row => {
     const metadata = row.metadata && typeof row.metadata === "object" && !Array.isArray(row.metadata)
       ? row.metadata as Record<string, unknown> : {};
     const extraction = metadata.extraction && typeof metadata.extraction === "object" && !Array.isArray(metadata.extraction)
       ? metadata.extraction as Record<string, unknown> : {};
     const extractedText = typeof extraction.extracted_text === "string" ? extraction.extracted_text : "";
-    const haystack = (String(row.filename ?? "") + " " + extractedText).toLocaleLowerCase("fr");
-    const score = queryTerms.reduce((total, term) => total + (haystack.includes(term) ? 1 : 0), 0);
-    return { row, extractedText, score, status: typeof extraction.status === "string" ? extraction.status : "pending" };
-  }).filter(item => item.extractedText.length > 0)
-    .sort((a, b) => b.score - a.score || new Date(b.row.created_at).getTime() - new Date(a.row.created_at).getTime())
-    .slice(0, 4);
+    if (!extractedText.trim()) return [];
+    const storedChunks = Array.isArray(extraction.chunks)
+      ? extraction.chunks.filter((chunk): chunk is string => typeof chunk === "string" && chunk.trim().length > 0)
+      : [];
+    const chunks = storedChunks.length ? storedChunks : extractedText
+      .split(/\\n{2,}/).map(part => part.trim()).filter(Boolean)
+      .flatMap(part => part.length > 1600
+        ? Array.from({ length: Math.ceil(part.length / 1400) }, (_, index) => part.slice(index * 1400, (index + 1) * 1400))
+        : [part]);
+    const filename = String(row.filename ?? "Document sans nom");
+    const normalizedFilename = normalizeSearchText(filename);
+    const createdAt = new Date(row.created_at).getTime() || 0;
+    return chunks.map((chunk, index) => {
+      const normalizedChunk = normalizeSearchText(chunk);
+      let score = 0;
+      for (const term of queryTerms) {
+        const occurrences = normalizedChunk.split(term).length - 1;
+        if (occurrences > 0) score += 2 + Math.min(occurrences - 1, 2);
+        if (normalizedFilename.includes(term)) score += 4;
+      }
+      if (normalizedQuery.length >= 8 && normalizedChunk.includes(normalizedQuery)) score += 8;
+      return {
+        documentId: row.id,
+        filename,
+        chunkIndex: index,
+        text: chunk,
+        score,
+        createdAt,
+        status: typeof extraction.status === "string" ? extraction.status : "pending",
+      };
+    });
+  }).sort((a, b) => b.score - a.score || b.createdAt - a.createdAt || a.chunkIndex - b.chunkIndex);
+
+  // Keep a small, diverse set of passages: at most two from one file.
+  const rankedDocumentContent: typeof passageCandidates = [];
+  const passagesPerDocument = new Map<string, number>();
+  for (const passage of passageCandidates) {
+    if (rankedDocumentContent.length >= 6) break;
+    const count = passagesPerDocument.get(passage.documentId) ?? 0;
+    if (count >= 2) continue;
+    rankedDocumentContent.push(passage);
+    passagesPerDocument.set(passage.documentId, count + 1);
+  }
 
   const memoryContext = {
     projects: (projects.data ?? []).map(row => ({ id: row.id, name: clip(row.name, 180), description: clip(row.description, 500), status: row.status })),
@@ -131,7 +179,7 @@ export async function POST(request: Request) {
     dossiers: (dossiers.data ?? []).map(row => ({ id: row.id, project_id: row.project_id, title: clip(row.title, 180), description: clip(row.description, 500), status: row.status, content: clip(row.content, 1200), updated_at: row.updated_at })),
     memories: (memories.data ?? []).map(row => ({ id: row.id, project_id: row.project_id, source_id: row.source_id, title: clip(row.title, 180), content: clip(row.content, 1000), category: row.category, confidence: row.confidence, status: row.status, verified_at: row.verified_at })),
     sources: (sources.data ?? []).map(row => ({ id: row.id, project_id: row.project_id, dossier_id: row.dossier_id, source_type: row.source_type, title: clip(row.title, 180), excerpt: clip(row.excerpt, 500), captured_at: row.captured_at })),
-    documents: (documents.data ?? []).map(row => {
+    documents: (documents.data ?? []).slice(0, 40).map(row => {
       const metadata = row.metadata && typeof row.metadata === "object" && !Array.isArray(row.metadata)
         ? row.metadata as Record<string, unknown> : {};
       const extraction = metadata.extraction && typeof metadata.extraction === "object" && !Array.isArray(metadata.extraction)
@@ -139,8 +187,9 @@ export async function POST(request: Request) {
       return { id: row.id, project_id: row.project_id, dossier_id: row.dossier_id, source_id: row.source_id, filename: clip(row.filename, 180), mime_type: row.mime_type, size_bytes: row.size_bytes, extraction_status: extraction.status ?? "pending", created_at: row.created_at };
     }),
     relevant_document_content: rankedDocumentContent.map(item => ({
-      document_id: item.row.id, filename: clip(item.row.filename, 180), relevance_score: item.score,
-      extracted_text: clip(item.extractedText, 2200),
+      document_id: item.documentId, filename: clip(item.filename, 180),
+      passage_index: item.chunkIndex, relevance_score: item.score, extraction_status: item.status,
+      extracted_text: clip(item.text, 1400),
     })),
     recent_activity: (activity.data ?? []).map(row => ({ entity_type: row.entity_type, action: row.action, details: row.details, created_at: row.created_at, project_id: row.project_id })),
   };
