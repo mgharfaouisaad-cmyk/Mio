@@ -52,12 +52,13 @@ export default function MioWorkspace() {
   const activeUserIdRef = useRef<string | null>(null);
   const [assistantDraft, setAssistantDraft] = useState("");
   type Conversation = { id: string; title: string; project_id: string | null; status: "active" | "archived"; created_at: string; updated_at: string };
+  type AssistantMessage = { role: "user" | "assistant"; content: string; metadata?: { delivery_status?: "awaiting_assistant" | "completed" | "failed"; failure_reason?: string; actions?: Array<{ title: string; description: string }> }; deliveryStatus?: "awaiting_assistant" | "completed" | "failed"; failureReason?: string; actions?: Array<{ title: string; description: string; saved?: boolean }> };
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [activeConversationId, setActiveConversationId] = useState("");
   const [conversationBusy, setConversationBusy] = useState(false);
   const [conversationError, setConversationError] = useState("");
   const [assistantBusy, setAssistantBusy] = useState(false);
-  const [assistantMessages, setAssistantMessages] = useState<Array<{ role: "user" | "assistant"; content: string; actions?: Array<{ title: string; description: string; saved?: boolean }> }>>([]);
+  const [assistantMessages, setAssistantMessages] = useState<AssistantMessage[]>([]);
   const assistantRequestRef = useRef<AbortController | null>(null);
   const [assistantError, setAssistantError] = useState("");
 
@@ -181,10 +182,12 @@ export default function MioWorkspace() {
           setActiveConversationId(selected.id);
           const threadScope = cloudConnected && active ? "&projectId=" + encodeURIComponent(active) : "";
           const threadResponse = await fetch("/api/mio/conversations?id=" + encodeURIComponent(selected.id) + threadScope, { cache: "no-store" });
-          const thread = await threadResponse.json() as { messages?: Array<{ role: "user" | "assistant"; content: string; metadata?: { actions?: Array<{ title: string; description: string }> } }>; error?: string };
+          const thread = await threadResponse.json() as { messages?: Array<{ role: "user" | "assistant"; content: string; metadata?: AssistantMessage["metadata"] }>; error?: string };
           if (!threadResponse.ok) throw new Error(thread.error || "Chargement du fil impossible.");
           if (!cancelled) setAssistantMessages((thread.messages ?? []).map(message => ({
             role: message.role, content: message.content,
+            deliveryStatus: message.role === "user" ? message.metadata?.delivery_status : undefined,
+            failureReason: message.role === "user" ? message.metadata?.failure_reason : undefined,
             actions: message.role === "assistant" && Array.isArray(message.metadata?.actions)
               ? message.metadata.actions.map(action => ({ ...action, saved: false })) : undefined
           })));
@@ -570,11 +573,13 @@ export default function MioWorkspace() {
     try {
       const projectScope = cloudConnected && active ? "&projectId=" + encodeURIComponent(active) : "";
       const response = await fetch("/api/mio/conversations?id=" + encodeURIComponent(id) + projectScope, { cache: "no-store" });
-      const result = await response.json() as { messages?: Array<{ role: "user" | "assistant"; content: string; metadata?: { actions?: Array<{ title: string; description: string }> } }>; error?: string };
+      const result = await response.json() as { messages?: Array<{ role: "user" | "assistant"; content: string; metadata?: AssistantMessage["metadata"] }>; error?: string };
       if (!response.ok) throw new Error(result.error || "Chargement du fil impossible.");
       setActiveConversationId(id);
       setAssistantMessages((result.messages ?? []).map(message => ({
         role: message.role, content: message.content,
+        deliveryStatus: message.role === "user" ? message.metadata?.delivery_status : undefined,
+        failureReason: message.role === "user" ? message.metadata?.failure_reason : undefined,
         actions: message.role === "assistant" && Array.isArray(message.metadata?.actions)
           ? message.metadata.actions.map(action => ({
               ...action,
@@ -615,7 +620,7 @@ export default function MioWorkspace() {
     if (!message || !authUser || assistantBusy || conversationBusy) return;
     setAssistantDraft("");
     setAssistantError("");
-    setAssistantMessages(items => [...items, { role: "user", content: message }]);
+    setAssistantMessages(items => [...items, { role: "user", content: message, deliveryStatus: "awaiting_assistant" }]);
     setAssistantBusy(true);
     const controller = new AbortController();
     assistantRequestRef.current = controller;
@@ -643,9 +648,15 @@ export default function MioWorkspace() {
           return [updated, ...rows.filter(row => row.id !== result.conversationId)].sort((a,b) => b.updated_at.localeCompare(a.updated_at));
         });
       }
-      setAssistantMessages(items => [...items, { role: "assistant", content: result.answer!, actions: (result.actions ?? []).slice(0, 5) }]);
+      setAssistantMessages(items => [...items.map((item, index) => index === items.length - 1 && item.role === "user" ? { ...item, deliveryStatus: "completed" as const, failureReason: undefined } : item), { role: "assistant", content: result.answer!, actions: (result.actions ?? []).slice(0, 5) }]);
     } catch (error) {
-      if (!controller.signal.aborted) setAssistantError(error instanceof Error ? error.message : "Connexion à Mio impossible.");
+      if (!controller.signal.aborted) {
+        const reason = error instanceof Error ? error.message : "Connexion à Mio impossible.";
+        setAssistantError(reason);
+        setAssistantMessages(items => items.map((item, index) => index === items.length - 1 && item.role === "user"
+          ? { ...item, deliveryStatus: "failed" as const, failureReason: reason }
+          : item));
+      }
     } finally {
       if (assistantRequestRef.current === controller) assistantRequestRef.current = null;
       setAssistantBusy(false);
@@ -708,7 +719,7 @@ export default function MioWorkspace() {
             {conversationError && <p role="alert" style={{fontSize:12,color:"#b42318",margin:"6px 0"}}>{conversationError}</p>}
             <div aria-live="polite" style={{display:"grid",gap:10,maxHeight:320,overflowY:"auto",margin:"14px 0"}}>
               {assistantMessages.length === 0 && <p style={{fontSize:13,color:"var(--muted)",margin:0}}>Tu peux me demander de reprendre un dossier, retrouver une décision, résumer les tâches ouvertes ou préparer la prochaine action.</p>}
-              {assistantMessages.map((item,index) => <div key={index} style={{justifySelf:item.role === "user" ? "end" : "stretch",maxWidth:item.role === "user" ? "85%" : "100%",padding:12,borderRadius:12,background:item.role === "user" ? "var(--soft, #eef3fb)" : "#f8fafc",whiteSpace:"pre-wrap",fontSize:14}}><strong style={{display:"block",fontSize:11,marginBottom:5,color:"var(--muted)"}}>{item.role === "user" ? "TOI" : "MIO"}</strong>{item.content}{item.role === "assistant" && item.actions && item.actions.length > 0 && <div style={{marginTop:12,display:"grid",gap:8}}><strong style={{fontSize:12}}>ACTIONS PROPOSÉES — validation requise</strong>{item.actions.map((action,actionIndex) => <div key={actionIndex} style={{padding:10,border:"1px solid var(--border, #dbe2ea)",borderRadius:10,background:"#fff"}}><strong style={{display:"block",fontSize:13}}>{action.title}</strong><p style={{fontSize:12,color:"var(--muted)",margin:"5px 0 9px",whiteSpace:"pre-wrap"}}>{action.description}</p><button type="button" className="mio-secondary" onClick={() => approveAssistantAction(index,actionIndex)} disabled={!current || action.saved}><Check size={14}/> {action.saved ? "Ajoutée aux tâches" : "Approuver et créer la tâche"}</button></div>)}</div>}{item.role === "assistant" && <div style={{marginTop:10}}><button type="button" className="mio-secondary" onClick={() => saveAssistantResponseAsTask(item.content)} disabled={!current}><Plus size={14}/> Enregistrer toute la réponse</button></div>}</div>)}
+              {assistantMessages.map((item,index) => <div key={index} style={{justifySelf:item.role === "user" ? "end" : "stretch",maxWidth:item.role === "user" ? "85%" : "100%",padding:12,borderRadius:12,background:item.role === "user" ? "var(--soft, #eef3fb)" : "#f8fafc",whiteSpace:"pre-wrap",fontSize:14}}><strong style={{display:"block",fontSize:11,marginBottom:5,color:"var(--muted)"}}>{item.role === "user" ? "TOI" : "MIO"}</strong>{item.content}{item.role === "user" && item.deliveryStatus && <div style={{marginTop:7,fontSize:11,color:item.deliveryStatus === "failed" ? "#b42318" : "var(--muted)"}} role={item.deliveryStatus === "failed" ? "alert" : "status"}>{item.deliveryStatus === "awaiting_assistant" ? "En attente de la réponse de Mio…" : item.deliveryStatus === "completed" ? "Réponse enregistrée" : `Échec de traitement${item.failureReason ? " : " + item.failureReason : "."}`}</div>}{item.role === "assistant" && item.actions && item.actions.length > 0 && <div style={{marginTop:12,display:"grid",gap:8}}><strong style={{fontSize:12}}>ACTIONS PROPOSÉES — validation requise</strong>{item.actions.map((action,actionIndex) => <div key={actionIndex} style={{padding:10,border:"1px solid var(--border, #dbe2ea)",borderRadius:10,background:"#fff"}}><strong style={{display:"block",fontSize:13}}>{action.title}</strong><p style={{fontSize:12,color:"var(--muted)",margin:"5px 0 9px",whiteSpace:"pre-wrap"}}>{action.description}</p><button type="button" className="mio-secondary" onClick={() => approveAssistantAction(index,actionIndex)} disabled={!current || action.saved}><Check size={14}/> {action.saved ? "Ajoutée aux tâches" : "Approuver et créer la tâche"}</button></div>)}</div>}{item.role === "assistant" && <div style={{marginTop:10}}><button type="button" className="mio-secondary" onClick={() => saveAssistantResponseAsTask(item.content)} disabled={!current}><Plus size={14}/> Enregistrer toute la réponse</button></div>}</div>)}
               {assistantBusy && <p style={{fontSize:13,color:"var(--muted)"}}>Mio consulte la mémoire et prépare sa réponse…</p>}
             </div>
             <form onSubmit={sendAssistantMessage} style={{display:"grid",gridTemplateColumns:"1fr auto",gap:8}}>
