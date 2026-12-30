@@ -131,9 +131,9 @@ export default function MioWorkspace() {
     if (!ready || !authUser) return;
     let cancelled = false;
     setCloudBusy(true);
-    loadMioCloudWorkspace().then(({ projects: cloudProjects, entries: cloudEntries }) => {
+    loadMioCloudWorkspace().then(({ projects: cloudProjects, entries: cloudEntries, hasCloudData }) => {
       if (cancelled) return;
-      if (cloudProjects.length || cloudEntries.length) {
+      if (hasCloudData) {
         // Preserve the pre-login local workspace before cloud data replaces the active view.
         const alreadyPreserved = localStorage.getItem(PRESERVED_LOCAL_STORE);
         if (!alreadyPreserved) {
@@ -172,10 +172,23 @@ export default function MioWorkspace() {
     const client = getSupabaseBrowserClient();
     if (!client) { setAuthError("La connexion Supabase n'est pas configurée pour cet environnement."); return; }
     setAuthBusy(true);
-    const { error } = await client.auth.signInWithPassword({ email: authEmail.trim(), password: authPassword });
-    if (error) setAuthError(error.message);
-    setAuthBusy(false);
-    if (!error) setAuthPassword("");
+    try {
+      const { error } = await client.auth.signInWithPassword({ email: authEmail.trim().toLowerCase(), password: authPassword });
+      if (error) {
+        const message = error.message.toLowerCase();
+        setAuthError(message.includes("invalid login credentials")
+          ? "Identifiants incorrects. Si tu as oublié ton mot de passe, utilise le lien de réinitialisation."
+          : message.includes("email not confirmed")
+            ? "L’adresse e-mail n’est pas encore confirmée. Vérifie le message de confirmation reçu."
+            : error.message);
+      } else {
+        setAuthPassword("");
+      }
+    } catch (error) {
+      setAuthError(error instanceof Error ? error.message : "Connexion impossible pour le moment.");
+    } finally {
+      setAuthBusy(false);
+    }
   }
 
   async function signOut() {
