@@ -81,3 +81,15 @@ La PR #15 est toujours ouverte, en brouillon et non fusionnée. Une Preview Verc
 ### Validation fonctionnelle encore requise
 
 Les tables Mio étaient vides lors du dernier audit. Il reste donc à tester avec une vraie session authentifiée : création/modification/suppression d'un dossier, liaison mémoire/source, tâches et décisions, changement de compte, upload et ouverture d'un document signé. Ne pas injecter de données de test dans le compte réel sans autorisation.
+
+## Mise à jour — frontière de périmètre GENESIS / Mio
+
+Commit : `374d3e8f75f700384148940cb31d7f3766bb59be` sur `mio-core`.
+
+- Le jeu de données initial de Mio ne préremplit désormais que le projet GENESIS CORE — Mio et ses éléments propres.
+- Les neuf anciens projets de démonstration liés à d'autres produits (dont EduConnect, Riad El Malaika, WA Business AI, Léo et PlanningPZAS) ainsi que leurs neuf notes initiales sont exclus du comparateur et du transfert cloud.
+- Les anciennes copies locales ne sont pas supprimées : elles restent dans le stockage local / la sauvegarde préservée de l'appareil. La règle empêche uniquement leur transfert automatique vers la mémoire cloud GENESIS.
+- Les projets et éléments créés explicitement dans l'espace GENESIS restent transférables selon le mécanisme insert-only existant, sans écrasement des lignes cloud déjà présentes.
+- Aucun accès à leurs dépôts, bases, clés, fichiers ou comptes externes n'a été ajouté. Aucun SQL, migration, déploiement ou changement de main n'a été effectué.
+
+La compilation et le typage doivent être revalidés sur ce commit avant toute autre conclusion. La validation avec une session utilisateur réelle reste nécessaire ; aucun jeu de données de test n'est injecté dans la base réelle.
