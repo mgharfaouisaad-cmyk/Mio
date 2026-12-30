@@ -80,10 +80,6 @@ export async function POST(request: Request) {
     if (!titleError) conversation.title = title;
   }
 
-  const { error: userMessageError } = await db.from("conversation_messages")
-    .insert({ owner_id: user.id, conversation_id: conversation.id, role: "user", content: body.message.trim() });
-  if (userMessageError) return NextResponse.json({ error: "Enregistrement du message impossible." }, { status: 503 });
-
   // All private workspace context is fetched server-side under the authenticated RLS session.
   const [projects, workItems, dossiers, memories, sources, documents, activity] = await Promise.all([
     db.from("projects").select("id,name,description,status,updated_at").order("updated_at", { ascending: false }).limit(20),
@@ -164,9 +160,11 @@ export async function POST(request: Request) {
       const description = action.description.trim().slice(0, 2400);
       return title && description ? [{ title, description }] : [];
     });
-    const { error: assistantMessageError } = await db.from("conversation_messages")
-      .insert({ owner_id: user.id, conversation_id: conversation.id, role: "assistant", content: answer, metadata: { actions } });
-    if (assistantMessageError) return NextResponse.json({ error: "La réponse a été générée mais son enregistrement a échoué." }, { status: 503 });
+    const { error: messageSaveError } = await db.from("conversation_messages").insert([
+      { owner_id: user.id, conversation_id: conversation.id, role: "user", content: body.message.trim() },
+      { owner_id: user.id, conversation_id: conversation.id, role: "assistant", content: answer, metadata: { actions } },
+    ]);
+    if (messageSaveError) return NextResponse.json({ error: "La réponse a été générée mais l'enregistrement du fil a échoué." }, { status: 503 });
 
     return NextResponse.json({
       answer, actions, conversationId: conversation.id,
