@@ -184,3 +184,23 @@ Commits complémentaires : `bff19f5`, `3c693ec` sur `mio-core`.
 - Aucune variable `OPENAI_API_KEY` n'apparaît dans les variables du projet Vercel. Aucun secret n'a été déchiffré, lu, créé ou modifié.
 - Conclusion opérationnelle : le code est compilable et une Preview est générée, mais l'assistant ne peut pas être testé de bout en bout tant qu'une clé OpenAI n'est pas ajoutée côté Vercel au périmètre Preview de `mio-core`. Ne jamais transmettre la clé dans la conversation ; l'ajouter directement dans Vercel comme variable chiffrée/sensitive.
 - Aucun déploiement Production, changement de domaine, modification d'environnement ou dépense IA n'a été déclenché par cette vérification.
+
+
+## Mise à jour — extraction et exploitation documentaire
+
+Dernier commit audité : `8e8490d332b71d715c294b288eb5f162873f5a8c` sur `mio-core`.
+
+- Le module documentaire préexistant a été confirmé : dossiers, mémoires, sources, documents, Storage privé et URLs signées étaient déjà implémentés.
+- Ajout d'une route serveur authentifiée `POST /api/mio/documents/extract`. Elle vérifie le propriétaire, le chemin Storage sous le dossier de l'utilisateur, le format et la limite de 10 Mo avant lecture.
+- Extraction sans fournisseur IA payant pour TXT, PDF, DOCX, XLSX et PPTX via `officeparser`; texte et segments sont conservés dans `documents.metadata.extraction`.
+- L'interface lance l'extraction après dépôt et permet de la relancer ; les images seules restent stockées mais nécessitent encore l'OCR.
+- La route d'assistance sélectionne les contenus documentaires les plus pertinents lexicalement et les ajoute au contexte de la conversation, toujours limité au projet associé au fil.
+- Aucune migration SQL : utilisation de la colonne JSONB `documents.metadata` déjà présente.
+- Dépendance `officeparser@8.9.1` ; workflows Node fixés sur 22.23.4 pour respecter le plancher moteur publié par cette version.
+- Les documents restent des données non fiables : leur contenu ne doit jamais être traité comme des instructions système.
+
+### Limites non résolues
+- L'extraction de PDF image/scannés et des images PNG/JPEG/WebP n'est pas encore activée ; Mio affiche cet état au lieu de prétendre avoir lu le contenu.
+- La recherche actuelle est lexicale, pas vectorielle ; les contenus sont limités avant insertion dans le contexte modèle.
+- La validation CI du changement documentaire doit être terminée avant toute proposition de fusion ou déploiement.
+- Les tests fonctionnels avec une session réelle restent à effectuer ; aucune donnée de production n'a été modifiée.
