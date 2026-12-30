@@ -50,6 +50,10 @@ export default function MioWorkspace() {
   const [localSnapshotAvailable, setLocalSnapshotAvailable] = useState(false);
   const skipNextCloudAutosave = useRef(false);
   const activeUserIdRef = useRef<string | null>(null);
+  const [assistantDraft, setAssistantDraft] = useState("");
+  const [assistantBusy, setAssistantBusy] = useState(false);
+  const [assistantMessages, setAssistantMessages] = useState<Array<{ role: "user" | "assistant"; content: string }>>([]);
+  const [assistantError, setAssistantError] = useState("");
 
   useEffect(() => {
     let savedProjects: Project[] = [];
@@ -444,6 +448,30 @@ export default function MioWorkspace() {
     }
   };
 
+  async function sendAssistantMessage(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const message = assistantDraft.trim();
+    if (!message || !authUser || assistantBusy) return;
+    setAssistantDraft("");
+    setAssistantError("");
+    setAssistantMessages(items => [...items, { role: "user", content: message }]);
+    setAssistantBusy(true);
+    try {
+      const response = await fetch("/api/mio/assist", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message }),
+      });
+      const result = await response.json() as { answer?: string; error?: string; context?: Record<string, number> };
+      if (!response.ok || !result.answer) throw new Error(result.error || "Mio n'a pas pu répondre.");
+      setAssistantMessages(items => [...items, { role: "assistant", content: result.answer! }]);
+    } catch (error) {
+      setAssistantError(error instanceof Error ? error.message : "Connexion à Mio impossible.");
+    } finally {
+      setAssistantBusy(false);
+    }
+  }
+
   return <main className="mio-app">
     <aside className="mio-sidebar">
       <a className="mio-brand" href="/"><span className="mio-mark">M</span><span>MIO <small>COMPAGNON</small></span></a>
@@ -487,6 +515,21 @@ export default function MioWorkspace() {
           </div>}
         </section>
         <div className="mio-welcome"><div><div className="mio-eyebrow"><Sparkles size={14}/> INTELLIGENCE DE TRAVAIL</div><h1>Bonjour. Je suis <em>Mio.</em></h1><p>Un centre de continuité pour organiser les projets, conserver les décisions et transformer les idées en travail vérifiable.</p></div><div className="mio-orb"><BrainCircuit size={43}/></div></div>
+        <section className="mio-panel" style={{marginTop:18,marginBottom:22,padding:18}}>
+          <div className="mio-panel-heading"><div><h2>Parler avec Mio</h2><p>Mio consulte les projets, dossiers, tâches, décisions, mémoires et sources privés du compte connecté.</p></div><Sparkles size={19}/></div>
+          {!authUser ? <p style={{fontSize:13,color:"var(--muted)"}}>Connecte-toi pour utiliser l’assistant avec ta mémoire privée.</p> : <>
+            <div aria-live="polite" style={{display:"grid",gap:10,maxHeight:320,overflowY:"auto",margin:"14px 0"}}>
+              {assistantMessages.length === 0 && <p style={{fontSize:13,color:"var(--muted)",margin:0}}>Tu peux me demander de reprendre un dossier, retrouver une décision, résumer les tâches ouvertes ou préparer la prochaine action.</p>}
+              {assistantMessages.map((item,index) => <div key={index} style={{justifySelf:item.role === "user" ? "end" : "stretch",maxWidth:item.role === "user" ? "85%" : "100%",padding:12,borderRadius:12,background:item.role === "user" ? "var(--soft, #eef3fb)" : "#f8fafc",whiteSpace:"pre-wrap",fontSize:14}}><strong style={{display:"block",fontSize:11,marginBottom:5,color:"var(--muted)"}}>{item.role === "user" ? "TOI" : "MIO"}</strong>{item.content}</div>)}
+              {assistantBusy && <p style={{fontSize:13,color:"var(--muted)"}}>Mio consulte la mémoire et prépare sa réponse…</p>}
+            </div>
+            <form onSubmit={sendAssistantMessage} style={{display:"grid",gridTemplateColumns:"1fr auto",gap:8}}>
+              <textarea value={assistantDraft} onChange={event => setAssistantDraft(event.target.value)} rows={2} maxLength={12000} placeholder="Que souhaites-tu reprendre ou faire avancer ?" disabled={assistantBusy} style={{width:"100%",resize:"vertical"}} />
+              <button className="mio-primary" type="submit" disabled={!assistantDraft.trim() || assistantBusy}><Sparkles size={15}/> {assistantBusy ? "Réponse…" : "Envoyer"}</button>
+            </form>
+            {assistantError && <p role="alert" style={{color:"#b42318",fontSize:13,marginBottom:0}}>{assistantError}</p>}
+          </>}
+        </section>
         <div className="mio-stats"><article><span>Projets</span><strong>{projects.length}</strong><small>Espaces indépendants</small></article><article><span>Éléments suivis</span><strong>{entries.length}</strong><small>Tâches, notes, décisions</small></article><article><span>À accomplir</span><strong>{entries.filter(e => e.kind === "task" && !e.done).length}</strong><small>Tâches ouvertes</small></article></div>
         <section className="mio-panel mio-create-project"><div className="mio-panel-heading"><div><h2>Créer un espace projet</h2><p>Chaque projet possède ses propres éléments.</p></div><FolderKanban size={19}/></div><div className="mio-inline-form"><input id="new-project" value={draftProject} onChange={e => setDraftProject(e.target.value)} onKeyDown={e => e.key === "Enter" && addProject()} placeholder="Nom du nouveau projet"/><button onClick={addProject} disabled={!draftProject.trim()}><Plus size={16}/> Créer l’espace</button></div></section>
         {current ? <section className="mio-work-area">
