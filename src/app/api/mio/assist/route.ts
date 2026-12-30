@@ -4,7 +4,7 @@ import { getSupabaseServerClient } from "@/lib/supabase/server";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-type RequestBody = { message?: unknown; conversationId?: unknown; projectId?: unknown };
+type RequestBody = { message?: unknown; conversationId?: unknown; projectId?: unknown; requestId?: unknown };
 
 const SYSTEM_PROMPT = `Tu es Mio, compagnon de continuité de GENESIS CORE.
 Tu travailles à partir de la demande et du contexte privé GENESIS fourni par le serveur pour le compte authentifié.
@@ -36,7 +36,32 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Le message doit contenir entre 1 et 12 000 caractères." }, { status: 400 });
   }
 
+  if (typeof body.requestId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(body.requestId)) {
+    return NextResponse.json({ error: "Identifiant de requête invalide. Recharge Mio puis réessaie." }, { status: 400 });
+  }
+
+  const requestId = body.requestId.toLowerCase();
   const db = supabase.schema("mio");
+  const replayExistingRequest = async () => {
+    const { data: existing, error: existingError } = await db.from("conversation_messages")
+      .select("id,metadata").eq("owner_id", user.id).eq("role", "user")
+      .contains("metadata", { request_id: requestId }).maybeSingle();
+    if (existingError) return NextResponse.json({ error: "Vérification de la tentative précédente impossible." }, { status: 503 });
+    if (!existing) return null;
+    const metadata = existing.metadata && typeof existing.metadata === "object" ? existing.metadata as Record<string, unknown> : {};
+    if (metadata.delivery_status !== "completed") {
+      return NextResponse.json({ error: metadata.delivery_status === "failed"
+        ? "Cette tentative a déjà échoué et a été conservée. Envoie un nouveau message si tu souhaites relancer le traitement."
+        : "Cette demande est déjà en cours de traitement. Attends son résultat avant de réessayer." }, { status: 409 });
+    }
+    const { data: savedAnswer, error: answerError } = await db.from("conversation_messages")
+      .select("content,metadata").eq("owner_id", user.id).eq("role", "assistant")
+      .contains("metadata", { in_reply_to_message_id: existing.id }).maybeSingle();
+    if (answerError) return NextResponse.json({ error: "Récupération de la réponse précédente impossible." }, { status: 503 });
+    if (!savedAnswer) return NextResponse.json({ error: "La demande est marquée comme terminée, mais sa réponse n'est pas disponible dans l'historique." }, { status: 409 });
+    const answerMetadata = savedAnswer.metadata && typeof savedAnswer.metadata === "object" ? savedAnswer.metadata as Record<string, unknown> : {};
+    return NextResponse.json({ answer: savedAnswer.content, actions: Array.isArray(answerMetadata.actions) ? answerMetadata.actions : [], conversationId: existing.id, replayed: true });
+  };
   let conversationId = typeof body.conversationId === "string" ? body.conversationId : null;
   let conversation: { id: string; title: string; project_id: string | null } | null = null;
 
@@ -81,6 +106,9 @@ export async function POST(request: Request) {
     }
     conversationId = conversation.id;
   }
+
+  const priorRequest = await replayExistingRequest();
+  if (priorRequest) return priorRequest;
 
   const { data: priorMessages, error: historyError } = await db.from("conversation_messages")
     .select("role,content").eq("conversation_id", conversation.id).eq("owner_id", user.id)
@@ -221,12 +249,18 @@ export async function POST(request: Request) {
   // Persist the user's turn before contacting the paid model so an interruption never loses the request.
   const { data: savedUserMessage, error: userMessageSaveError } = await db.from("conversation_messages").insert({
     owner_id: user.id, conversation_id: conversation.id, role: "user", content: body.message.trim(),
-    metadata: { delivery_status: "awaiting_assistant" },
+    metadata: { request_id: requestId, delivery_status: "awaiting_assistant" },
   }).select("id").single();
-  if (userMessageSaveError || !savedUserMessage) return NextResponse.json({ error: "Enregistrement de ton message impossible. Aucun appel IA n'a été lancé." }, { status: 503 });
+  if (userMessageSaveError || !savedUserMessage) {
+    if (userMessageSaveError?.code === "23505") {
+      const duplicateRequest = await replayExistingRequest();
+      if (duplicateRequest) return duplicateRequest;
+    }
+    return NextResponse.json({ error: "Enregistrement de ton message impossible. Aucun appel IA n'a été lancé." }, { status: 503 });
+  }
 
   const markUserMessage = async (deliveryStatus: "failed" | "completed", reason?: string) => {
-    const metadata: Record<string, string> = { delivery_status: deliveryStatus };
+    const metadata: Record<string, string> = { request_id: requestId, delivery_status: deliveryStatus };
     if (reason) metadata.failure_reason = reason.slice(0, 300);
     await db.from("conversation_messages").update({ metadata })
       .eq("id", savedUserMessage.id).eq("owner_id", user.id);
@@ -308,7 +342,7 @@ export async function POST(request: Request) {
       return title && description ? [{ title, description }] : [];
     });
     const { error: messageSaveError } = await db.from("conversation_messages").insert({
-      owner_id: user.id, conversation_id: conversation.id, role: "assistant", content: answer, metadata: { actions },
+      owner_id: user.id, conversation_id: conversation.id, role: "assistant", content: answer, metadata: { actions, in_reply_to_message_id: savedUserMessage.id },
     });
     if (messageSaveError) {
       await markUserMessage("failed", "Réponse générée mais non enregistrée dans le fil.");
