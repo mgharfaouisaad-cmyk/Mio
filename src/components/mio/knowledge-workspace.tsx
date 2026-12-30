@@ -194,10 +194,11 @@ export default function MioKnowledgeWorkspace() {
   async function uploadDocument(file?: File) {
     if (!file || !client || !db || !userId) return;
     const extension = file.name.split(".").pop()?.toLowerCase() ?? "";
-    const mime = file.type || MIME_BY_EXT[extension] || "";
+    const expectedMime = MIME_BY_EXT[extension] || "";
+    const mime = file.type || expectedMime;
     if (file.size > MAX_FILE_SIZE) { setError("Fichier trop volumineux : limite Mio fixée à 10 Mo."); return; }
-    if (!mime || !Object.values(MIME_BY_EXT).includes(mime)) {
-      setError("Format non autorisé. Utilise PDF, PNG, JPEG, WebP, TXT, DOCX, XLSX ou PPTX."); return;
+    if (!expectedMime || !mime || mime !== expectedMime) {
+      setError("Le format du fichier ne correspond pas à son extension. Utilise PDF, PNG, JPEG, WebP, TXT, DOCX, XLSX ou PPTX."); return;
     }
     setBusy(true); setError("");
     const safeName = file.name.normalize("NFKD").replace(/[^a-zA-Z0-9._-]+/g, "-").slice(-140) || "document";
