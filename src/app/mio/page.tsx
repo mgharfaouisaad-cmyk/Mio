@@ -165,7 +165,8 @@ export default function MioWorkspace() {
     let cancelled = false;
     setConversationBusy(true);
     setConversationError("");
-    fetch("/api/mio/conversations", { cache: "no-store" })
+    const projectQuery = cloudConnected && active ? "&projectId=" + encodeURIComponent(active) : "";
+    fetch("/api/mio/conversations?" + projectQuery.slice(1), { cache: "no-store" })
       .then(async response => {
         const result = await response.json() as { conversations?: Conversation[]; error?: string };
         if (!response.ok) throw new Error(result.error || "Historique indisponible.");
@@ -175,7 +176,8 @@ export default function MioWorkspace() {
         if (rows.length) {
           const selected = rows[0];
           setActiveConversationId(selected.id);
-          const threadResponse = await fetch("/api/mio/conversations?id=" + encodeURIComponent(selected.id), { cache: "no-store" });
+          const threadScope = cloudConnected && active ? "&projectId=" + encodeURIComponent(active) : "";
+          const threadResponse = await fetch("/api/mio/conversations?id=" + encodeURIComponent(selected.id) + threadScope, { cache: "no-store" });
           const thread = await threadResponse.json() as { messages?: Array<{ role: "user" | "assistant"; content: string; metadata?: { actions?: Array<{ title: string; description: string }> } }>; error?: string };
           if (!threadResponse.ok) throw new Error(thread.error || "Chargement du fil impossible.");
           if (!cancelled) setAssistantMessages((thread.messages ?? []).map(message => ({
@@ -191,7 +193,7 @@ export default function MioWorkspace() {
       .catch(error => { if (!cancelled) setConversationError(error instanceof Error ? error.message : "Historique indisponible."); })
       .finally(() => { if (!cancelled) setConversationBusy(false); });
     return () => { cancelled = true; };
-  }, [authUser?.id]);
+  }, [authUser?.id, active, cloudConnected]);
 
   useEffect(() => {
     if (!ready || !authUser) return;
@@ -562,7 +564,8 @@ export default function MioWorkspace() {
     setConversationBusy(true);
     setConversationError("");
     try {
-      const response = await fetch("/api/mio/conversations?id=" + encodeURIComponent(id), { cache: "no-store" });
+      const projectScope = cloudConnected && active ? "&projectId=" + encodeURIComponent(active) : "";
+      const response = await fetch("/api/mio/conversations?id=" + encodeURIComponent(id) + projectScope, { cache: "no-store" });
       const result = await response.json() as { messages?: Array<{ role: "user" | "assistant"; content: string; metadata?: { actions?: Array<{ title: string; description: string }> } }>; error?: string };
       if (!response.ok) throw new Error(result.error || "Chargement du fil impossible.");
       setActiveConversationId(id);
