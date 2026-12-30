@@ -52,7 +52,7 @@ export async function POST(request: Request) {
   const { data: { user }, error: authError } = await supabase.auth.getUser();
   if (authError || !user) return NextResponse.json({ error: "Authentification requise." }, { status: 401 });
 
-  let body: { documentId?: unknown };
+  let body: { documentId?: unknown; ocr?: unknown };
   try { body = await request.json() as { documentId?: unknown }; }
   catch { return NextResponse.json({ error: "Corps JSON invalide." }, { status: 400 }); }
   if (typeof body.documentId !== "string" || !/^[0-9a-f-]{36}$/i.test(body.documentId)) {
@@ -75,8 +75,12 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Taille du document invalide ou supérieure à 10 Mo." }, { status: 413 });
   }
   const extension = String(document.filename ?? "").split(".").pop()?.toLowerCase() ?? "";
+  const useOcr = body.ocr === true;
   if (!ALLOWED_EXTENSIONS.has(extension)) {
     return NextResponse.json({ error: "Format non pris en charge pour l'extraction." }, { status: 415 });
+  }
+  if (useOcr && extension !== "pdf") {
+    return NextResponse.json({ error: "L'OCR à la demande est actuellement réservé aux PDF scannés." }, { status: 415 });
   }
 
   const { data: blob, error: downloadError } = await supabase.storage.from(BUCKET).download(path);
@@ -89,12 +93,20 @@ export async function POST(request: Request) {
     if (extension === "txt") {
       extracted = new TextDecoder("utf-8", { fatal: false }).decode(bytes);
     } else {
-      const ast = await OfficeParser.parseOffice(bytes);
-      const result = await ast.to("text", {
-        includeImages: false,
-        textConfig: { preserveLayout: false, renderNotes: true },
-      });
-      extracted = typeof result.value === "string" ? result.value : "";
+      try {
+        const ast = await OfficeParser.parseOffice(bytes, useOcr ? {
+          extractAttachments: true,
+          ocr: true,
+          ocrConfig: { language: "fra+ara+eng", preserveLayout: false, cacheMethod: "none" },
+        } : undefined);
+        const result = await ast.to("text", {
+          includeImages: false,
+          textConfig: { preserveLayout: false, renderNotes: true },
+        });
+        extracted = typeof result.value === "string" ? result.value : "";
+      } finally {
+        if (useOcr) await OfficeParser.terminateOcr();
+      }
     }
 
     const text = normalizeExtractedText(extracted);
@@ -103,7 +115,7 @@ export async function POST(request: Request) {
       ? document.metadata as Record<string, unknown> : {};
     const extraction = {
       status: text ? "completed" : "empty",
-      parser: extension === "txt" ? "utf-8" : "officeparser@8.9.1",
+      parser: extension === "txt" ? "utf-8" : useOcr ? "officeparser@8.9.1+ocr(fra+ara+eng)" : "officeparser@8.9.1",
       extracted_at: new Date().toISOString(),
       character_count: text.length,
       chunk_count: chunks.length,
@@ -130,7 +142,7 @@ export async function POST(request: Request) {
       entity_type: "document",
       entity_id: document.id,
       action: "extract_text",
-      details: { filename: document.filename, status: extraction.status, character_count: text.length, chunk_count: chunks.length },
+      details: { filename: document.filename, status: extraction.status, character_count: text.length, chunk_count: chunks.length, ocr: useOcr },
     });
 
     return NextResponse.json({
