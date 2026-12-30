@@ -353,13 +353,16 @@ export default function MioWorkspace() {
       if (!importedProjects.length) throw new Error("La sauvegarde ne contient aucun projet valide.");
       const projectMap = new Map(projects.map(p => [p.id, p]));
       const existingProjectIds = new Set(projects.map(p => p.id));
-      const projectConflicts = importedProjects.filter(p => existingProjectIds.has(p.id)).length;
+      const conflictingProjectIds = new Set(importedProjects.filter(p => existingProjectIds.has(p.id)).map(p => p.id));
+      const projectConflicts = conflictingProjectIds.size;
       importedProjects.filter(p => !existingProjectIds.has(p.id)).forEach(p => projectMap.set(p.id, p));
       const validProjectIds = new Set(projectMap.keys());
       const entryMap = new Map(entries.map(e => [e.id, e]));
       const existingEntryIds = new Set(entries.map(e => e.id));
-      const entryConflicts = importedEntries.filter(e => existingEntryIds.has(e.id)).length;
-      importedEntries.filter(e => !existingEntryIds.has(e.id)).forEach(e => entryMap.set(e.id, e));
+      const importableEntries = importedEntries.filter(e => !conflictingProjectIds.has(e.projectId));
+      const entriesSkippedForProjectConflict = importedEntries.length - importableEntries.length;
+      const entryConflicts = importableEntries.filter(e => existingEntryIds.has(e.id)).length;
+      importableEntries.filter(e => !existingEntryIds.has(e.id)).forEach(e => entryMap.set(e.id, e));
       const mergedProjects = [...projectMap.values()];
       const mergedEntries = [...entryMap.values()].filter(e => validProjectIds.has(e.projectId));
       // Backup tombstones are intentionally ignored: importing a backup may add records,
@@ -367,7 +370,7 @@ export default function MioWorkspace() {
       setProjects(mergedProjects);
       setEntries(mergedEntries);
       if (!mergedProjects.some(p => p.id === active)) setActive(mergedProjects[0]?.id ?? "");
-      alert(`Import terminé : ${importedProjects.length - projectConflicts} nouveau(x) projet(s), ${importedEntries.length - entryConflicts} nouvel(aux) élément(s). Doublons ignorés sans écrasement : ${projectConflicts + entryConflicts}.`);
+      alert(`Import terminé : ${importedProjects.length - projectConflicts} nouveau(x) projet(s), ${importableEntries.length - entryConflicts} nouvel(aux) élément(s). Doublons ignorés sans écrasement : ${projectConflicts + entryConflicts}. Éléments laissés dans la sauvegarde car leur projet est en conflit : ${entriesSkippedForProjectConflict}.`);
     } catch (error) {
       alert(error instanceof Error ? error.message : "Impossible de lire cette sauvegarde.");
     }
