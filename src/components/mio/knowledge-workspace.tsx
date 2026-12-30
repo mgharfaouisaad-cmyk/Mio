@@ -7,7 +7,7 @@ import { ArrowLeft, FileText, FolderOpen, Link2, Plus, Trash2, Upload, Brain, Ex
 
 type Project = { id: string; name: string };
 type Dossier = { id: string; title: string; description: string | null; status: string; project_id: string | null; content: Record<string, unknown> };
-type Memory = { id: string; title: string; content: string; category: string; confidence: string; project_id: string | null; source_id: string | null };
+type Memory = { id: string; title: string; content: string; category: string; confidence: string; status: "active" | "archived" | "superseded"; project_id: string | null; source_id: string | null };
 type Source = { id: string; title: string; source_type: string; source_uri: string | null; excerpt: string | null; project_id: string | null; dossier_id: string | null };
 type DocumentRow = { id: string; filename: string; mime_type: string | null; size_bytes: number | null; storage_path: string; project_id: string | null; dossier_id: string | null; source_id: string | null };
 type WorkItem = { id: string; title: string; content: string | null; kind: string; status: string; project_id: string | null; dossier_id: string | null; source_id: string | null; created_at: string };
@@ -70,7 +70,7 @@ export default function MioKnowledgeWorkspace() {
       const [p, d, m, s, f, w, a] = await Promise.all([
         db.from("projects").select("id,name").eq("owner_id", userId).order("created_at"),
         db.from("dossiers").select("id,title,description,status,project_id,content").eq("owner_id", userId).order("updated_at", { ascending: false }),
-        db.from("memories").select("id,title,content,category,confidence,project_id,source_id").eq("owner_id", userId).eq("status", "active").order("updated_at", { ascending: false }),
+        db.from("memories").select("id,title,content,category,confidence,status,project_id,source_id").eq("owner_id", userId).order("updated_at", { ascending: false }),
         db.from("sources").select("id,title,source_type,source_uri,excerpt,project_id,dossier_id").eq("owner_id", userId).order("captured_at", { ascending: false }),
         db.from("documents").select("id,filename,mime_type,size_bytes,storage_path,project_id,dossier_id,source_id").eq("owner_id", userId).order("created_at", { ascending: false }),
         db.from("work_items").select("id,title,content,kind,status,project_id,dossier_id,source_id,created_at").eq("owner_id", userId).order("created_at", { ascending: false }),
@@ -148,6 +148,20 @@ export default function MioKnowledgeWorkspace() {
       await logActivity("memory", data.id, "create", { title: title.trim(), category, source_id: memorySourceId || null });
       resetForm(); await load();
     } catch (e) { setError(e instanceof Error ? e.message : "Enregistrement de la mémoire impossible."); }
+    finally { setBusy(false); }
+  }
+
+  async function supersedeMemory(memory: Memory) {
+    if (!db || !userId || memory.status !== "active") return;
+    if (!window.confirm("Marquer cette mémoire comme remplacée ? Elle restera consultable dans l’historique.")) return;
+    setBusy(true); setError(""); setMessage("");
+    try {
+      const result = await db.from("memories").update({ status: "superseded" }).eq("id", memory.id).eq("owner_id", userId).eq("status", "active");
+      if (result.error) throw result.error;
+      await logActivity("memory", memory.id, "supersede", { title: memory.title, previous_status: "active" });
+      setMessage("Mémoire marquée comme remplacée ; son contenu est conservé dans l’historique.");
+      await load();
+    } catch (e) { setError(e instanceof Error ? e.message : "Impossible de mettre à jour le statut de la mémoire."); }
     finally { setBusy(false); }
   }
 
@@ -266,7 +280,10 @@ export default function MioKnowledgeWorkspace() {
         const nextContent = window.prompt("Contenu de la mémoire", memory.content);
         if (nextContent === null) return;
         if (!nextContent.trim()) throw new Error("Le contenu de la mémoire ne peut pas être vide.");
-        values = { ...values, content: nextContent.trim() };
+        const nextConfidence = window.prompt("Niveau : confirmed, probable, unverified ou assumption", memory.confidence);
+        if (nextConfidence === null) return;
+        if (!["confirmed", "probable", "unverified", "assumption"].includes(nextConfidence)) throw new Error("Niveau de confiance invalide.");
+        values = { ...values, content: nextContent.trim(), confidence: nextConfidence, verified_at: nextConfidence === "confirmed" ? new Date().toISOString() : null };
       } else {
         const source = row as Source;
         const nextUri = window.prompt("URL (facultative)", source.source_uri ?? "");
@@ -348,7 +365,7 @@ export default function MioKnowledgeWorkspace() {
             ];
             return <div style={{ marginTop: 15 }}><strong style={{ fontSize: 13 }}>{matches.length} résultat(s)</strong>{matches.length ? matches.slice(0, 20).map((x, i) => <button key={x.type + x.title + i} onClick={x.action} style={{ display: "flex", width: "100%", textAlign: "left", justifyContent: "space-between", gap: 12, padding: "10px 0", border: 0, borderBottom: "1px solid #edf0f5", background: "transparent", cursor: "pointer", color: "#172033" }}><span><strong>{x.title}</strong><small style={{ display: "block", color: "#687895", marginTop: 3 }}>{x.detail}</small></span><small style={{ color: "#52627b", whiteSpace: "nowrap" }}>{x.type} →</small></button>) : <p style={{ color: "#687895", fontSize: 13 }}>Aucun résultat. Essaie un autre mot-clé.</p>}</div>;
           })() : <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(110px,1fr))", gap: 10, marginTop: 16 }}>
-            <div><strong>{dossiers.length}</strong><div style={{ fontSize: 12, color: "#687895" }}>Dossiers</div></div><div><strong>{memories.length}</strong><div style={{ fontSize: 12, color: "#687895" }}>Mémoires actives</div></div><div><strong>{sources.length}</strong><div style={{ fontSize: 12, color: "#687895" }}>Sources</div></div><div><strong>{documents.length}</strong><div style={{ fontSize: 12, color: "#687895" }}>Documents</div></div><div><strong>{workItems.filter(x => !["completed", "done", "archived"].includes(x.status)).length}</strong><div style={{ fontSize: 12, color: "#687895" }}>Travaux ouverts</div></div>
+            <div><strong>{dossiers.length}</strong><div style={{ fontSize: 12, color: "#687895" }}>Dossiers</div></div><div><strong>{memories.filter(x => x.status === "active").length}</strong><div style={{ fontSize: 12, color: "#687895" }}>Mémoires actives</div></div><div><strong>{sources.length}</strong><div style={{ fontSize: 12, color: "#687895" }}>Sources</div></div><div><strong>{documents.length}</strong><div style={{ fontSize: 12, color: "#687895" }}>Documents</div></div><div><strong>{workItems.filter(x => !["completed", "done", "archived"].includes(x.status)).length}</strong><div style={{ fontSize: 12, color: "#687895" }}>Travaux ouverts</div></div>
           </div>}
           {!continuityQuery.trim() && <div style={{ marginTop: 16 }}><strong style={{ fontSize: 13 }}>Dernières activités</strong>{activity.slice(0, 6).map(row => <div key={row.id} style={{ display: "flex", justifyContent: "space-between", gap: 12, padding: "8px 0", borderBottom: "1px solid #edf0f5", fontSize: 12 }}><span>{String(row.details?.title || row.details?.filename || row.entity_type)} · {row.action}</span><span style={{ color: "#7b879a", whiteSpace: "nowrap" }}>{new Date(row.created_at).toLocaleString("fr-FR")}</span></div>)}{!activity.length && <p style={{ color: "#7b879a", fontSize: 12 }}>Aucune activité enregistrée pour le moment.</p>}</div>}
         </section>
@@ -367,7 +384,7 @@ export default function MioKnowledgeWorkspace() {
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, marginBottom: 14 }}><h2 style={{ fontSize: 17, margin: 0 }}>{tabs.find(item => item.id === tab)?.label} enregistrés</h2><span style={{ fontSize: 12, color: "#687895" }}>{tab === "dossiers" ? visibleDossiers.length : tab === "memories" ? visibleMemories.length : tab === "sources" ? visibleSources.length : visibleDocuments.length} élément(s)</span></div>
             <div style={{ display: "grid", gap: 10 }}>
               {tab === "dossiers" && visibleDossiers.map(row => <article key={row.id} style={item}><div><strong>{row.title}</strong><p>{row.description || "Aucune description"}</p><small>{row.status}</small><div style={{ display: "flex", gap: 7, marginTop: 7 }}><button onClick={() => setSelectedDossierId(row.id)} style={btn}>Ouvrir</button><button onClick={() => void editRecord("dossiers", row)} style={btn}><Pencil size={13}/> Modifier</button></div></div><button aria-label="Supprimer le dossier" onClick={() => void removeRecord(tab, row.id)} style={iconBtn}><Trash2 size={15}/></button></article>)}
-              {tab === "memories" && visibleMemories.map(row => <article key={row.id} style={item}><div><strong>{row.title}</strong><p>{row.content}</p><small>{row.category} · {row.confidence}{row.source_id ? " · Source liée : " + (sources.find(source => source.id === row.source_id)?.title ?? "source") : ""}</small><button onClick={() => void editRecord("memories", row)} style={{ ...btn, marginTop: 7 }}><Pencil size={13}/> Modifier</button></div><button aria-label="Supprimer la mémoire" onClick={() => void removeRecord(tab, row.id)} style={iconBtn}><Trash2 size={15}/></button></article>)}
+              {tab === "memories" && visibleMemories.map(row => <article key={row.id} style={item}><div><strong>{row.title}</strong><p>{row.content}</p><small>{row.category} · {row.confidence} · {row.status === "superseded" ? "remplacée" : row.status === "archived" ? "archivée" : "active"}{row.source_id ? " · Source liée : " + (sources.find(source => source.id === row.source_id)?.title ?? "source") : ""}</small><div style={{ display: "flex", gap: 7, flexWrap: "wrap", marginTop: 7 }}><button onClick={() => void editRecord("memories", row)} style={btn}><Pencil size={13}/> Modifier</button>{row.status === "active" && <button disabled={busy} onClick={() => void supersedeMemory(row)} style={btn}>Marquer remplacée</button>}</div></div><button aria-label="Supprimer la mémoire" onClick={() => void removeRecord(tab, row.id)} style={iconBtn}><Trash2 size={15}/></button></article>)}
               {tab === "sources" && visibleSources.map(row => <article key={row.id} style={item}><div><strong>{row.title}</strong><p>{row.excerpt || row.source_uri || "Source sans extrait"}</p><small>{row.source_type}{row.source_uri ? " · " + row.source_uri : ""}</small><div style={{ display: "flex", gap: 7, marginTop: 7 }}><button onClick={() => void openSource(row)} style={btn}><ExternalLink size={13}/> Ouvrir</button><button onClick={() => void editRecord("sources", row)} style={btn}><Pencil size={13}/> Modifier</button></div></div><button aria-label="Supprimer la source" onClick={() => void removeRecord(tab, row.id)} style={iconBtn}><Trash2 size={15}/></button></article>)}
               {tab === "documents" && visibleDocuments.map(row => <article key={row.id} style={item}><div><strong>{row.filename}</strong><p>{row.mime_type || "Type inconnu"} · {row.size_bytes ? (row.size_bytes / 1024 / 1024).toFixed(2) + " Mo" : "Taille inconnue"}</p><button onClick={() => void openDocument(row)} style={{ ...btn, marginTop: 6 }}><ExternalLink size={14}/> Ouvrir (lien privé 60 s)</button></div><button aria-label="Supprimer le document" onClick={() => void removeRecord(tab, row.id)} style={iconBtn}><Trash2 size={15}/></button></article>)}
               {((tab === "dossiers" && !visibleDossiers.length) || (tab === "memories" && !visibleMemories.length) || (tab === "sources" && !visibleSources.length) || (tab === "documents" && !visibleDocuments.length)) && <p style={{ color: "#7b879a", fontSize: 14 }}>Aucun élément enregistré dans cette vue.</p>}
