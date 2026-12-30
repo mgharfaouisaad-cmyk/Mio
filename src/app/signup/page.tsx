@@ -52,7 +52,7 @@ export default function SignupPage() {
 
   return <main className="shell">
     <header className="topbar">
-      <Link className="brand" href="/"><span className="brandmark">G</span><span>MIO</span></Link>
+      <Link className="brand" href="/"><span className="brandmark">M</span><span>MIO</span></Link>
       <span className="topnote">Créer un compte Mio</span>
       <Link className="status" href="/">Retour à l’accueil</Link>
     </header>
