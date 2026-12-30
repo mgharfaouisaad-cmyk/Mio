@@ -157,7 +157,7 @@ export async function POST(request: Request) {
       ? document.metadata as Record<string, unknown> : {};
     const reason = error instanceof Error ? error.message.slice(0, 300) : "Erreur de lecture du document.";
     await db.from("documents").update({
-      metadata: { ...previousMetadata, extraction: { status: "failed", parser: "officeparser@8.9.1", attempted_at: new Date().toISOString(), error: reason } },
+      metadata: { ...previousMetadata, extraction: { status: "failed", parser: useOcr ? "officeparser@8.9.1+ocr(fra+ara+eng)" : "officeparser@8.9.1", attempted_at: new Date().toISOString(), error: reason } },
     }).eq("id", document.id).eq("owner_id", user.id);
     return NextResponse.json({ error: "Lecture du fichier impossible : " + reason }, { status: 422 });
   }
