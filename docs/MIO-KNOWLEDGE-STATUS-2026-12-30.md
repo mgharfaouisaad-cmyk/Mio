@@ -44,7 +44,7 @@ La PR #15 reste ouverte et non fusionnée. Le succès de GitHub Actions ne prouv
 
 1. La mémoire cloud Mio conserve les dossiers, mémoires, sources, documents et activités ; elle n'importe pas automatiquement l'historique complet des conversations ChatGPT.
 2. La route `/api/mio/assist` existe, mais exige `OPENAI_API_KEY`. Aucun appel IA n'est activé sans cette clé ; aucun fournisseur payant ne doit être configuré sans autorisation explicite.
-3. Cette route d'assistance n'est pas encore reliée à une interface conversationnelle dans l'espace web.
+3. La route d'assistance est reliée à l'interface conversationnelle de `/mio`. Son exécution réelle reste bloquée tant que `OPENAI_API_KEY` n'est pas configurée et qu'aucun fournisseur n'est autorisé.
 4. Le stockage cloud de l'espace de travail principal (projets et work_items) et le stockage des connaissances sont deux flux distincts ; ils doivent continuer à être vérifiés ensemble pour éviter les états divergents.
 5. Il reste à effectuer des tests fonctionnels avec une session réelle : changement de compte, création/modification/suppression, upload, ouverture signée, et restauration multi-appareils.
 6. Le schéma `mio` est isolé au niveau applicatif et RLS, mais se trouve dans le même projet Supabase que les objets historiques Benchmark/EnterOS. Ne pas présenter cela comme une isolation physique entre projets Supabase.
@@ -204,3 +204,12 @@ Dernier commit audité : `8e8490d332b71d715c294b288eb5f162873f5a8c` sur `mio-cor
 - La recherche actuelle est lexicale, pas vectorielle ; les contenus sont limités avant insertion dans le contexte modèle.
 - La validation CI du changement documentaire doit être terminée avant toute proposition de fusion ou déploiement.
 - Les tests fonctionnels avec une session réelle restent à effectuer ; aucune donnée de production n'a été modifiée.
+
+
+### Validation complémentaire — 30 décembre 2026
+
+- Un test automatisé crée un PDF minimal en mémoire, l'analyse avec `officeparser` et vérifie le texte extrait.
+- Le test `npm run test:documents` et le contrôle TypeScript ont réussi sur le commit `4f95b0a40159ac38b96ae6670c9bfb148f3de583`.
+- Le contrôle TypeScript et le test d'extraction ont également réussi sur le commit `28f9d3c8d117d491a421949e70bb2ecee0ffb6b1`.
+- Le build de production est encore en cours de validation sur la branche ; ne pas annoncer sa réussite avant la fin du workflow.
+- Correction supplémentaire : les chargements de la base de connaissances sont invalidés lors d'un changement de compte, afin qu'une réponse réseau tardive de l'ancien compte ne réaffiche pas ses données.
