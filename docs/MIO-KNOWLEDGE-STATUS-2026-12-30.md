@@ -1,87 +1,62 @@
 # Mio — état réel du module Dossiers & connaissances
 
-Date de vérification : 30 décembre 2026  
-Branche : `mio-core`  
-Route : `/mio/knowledge`  
+Date de vérification : 30 décembre 2026
+Branche : `mio-core`
+Route : `/mio/knowledge`
 Projet Supabase : `thrgplygafnwuntqyqoq` — schéma `mio`
 
-## Correction du premier audit
+## Fonctions actuellement présentes
 
-La première version du rapport `MIO-AUDIT-2026-12-30.md` indiquait que les interfaces de dossiers, mémoires, sources et documents n'étaient pas implémentées. Cette conclusion était inexacte : l'inspection complète de `src/app/mio/knowledge/page.tsx` a confirmé qu'une première interface existe déjà. Le présent document corrige ce point et remplace cette conclusion.
-
-## Fonctions déjà présentes dans le code
-
-- Authentification de la session Supabase et lecture des données du schéma `mio`.
-- Sélecteur de projet et quatre vues : dossiers, mémoires, sources et documents.
-- Création et suppression de dossiers.
-- Création et suppression de mémoires, avec catégories et niveaux de confiance.
-- Capture et suppression de sources manuelles, conversations, documents et URLs.
-- Téléversement de documents dans le bucket privé `mio-private-documents`.
+- Authentification Supabase avec abonnement aux changements de session ; purge des données privées lors d'un changement de compte.
+- Sélecteur de projet et vues dossiers, mémoires, sources et documents.
+- Création, modification et suppression des dossiers.
+- Création, modification, classification et suppression des mémoires.
+- Niveaux de confiance : `confirmed`, `probable`, `unverified`, `assumption`.
+- Statuts de mémoire : `active`, `archived`, `superseded`. Une mémoire remplacée reste consultable ; son remplacement est journalisé.
+- Liaison mémoire/source et consultation des sources et documents associés aux dossiers.
+- Capture, modification et suppression de sources manuelles, conversations, documents et URLs.
+- Téléversement dans le bucket privé `mio-private-documents`, validation MIME/extension et limite de 10 MiB côté interface ; création d'une source liée.
 - Ouverture des documents par URL signée de 60 secondes.
-- Association des sources et documents à un dossier.
-- Consultation du contenu de dossier, des éléments de travail, sources et documents associés.
-- Écriture d'événements dans `mio.activity`.
+- Recherche transversale dans dossiers, mémoires, sources, documents et éléments de travail.
+- Compteurs de continuité et affichage des dernières activités.
+- Filtrage par `owner_id` côté requêtes, en complément des politiques RLS.
 
-## Écarts observés dans le code
+## Schéma et sécurité vérifiés
 
-1. Les dossiers, mémoires et sources sont créables et supprimables, mais ne disposent pas d'un parcours d'édition.
-2. Les mémoires ne peuvent pas encore être reliées à une source depuis le formulaire.
-3. Les documents sont liés à un projet et éventuellement à un dossier, mais pas à une source créée automatiquement à partir du document.
-4. Le détail d'un dossier affiche ses sources et documents, mais les lignes correspondantes ne proposent pas d'action d'ouverture directe depuis ce détail.
-5. Le gestionnaire de connaissances lit la session au montage, sans abonnement explicite à `onAuthStateChange` dans cette page ; un changement de session dans un autre onglet peut donc laisser une vue périmée jusqu'au rechargement.
-6. La suppression d'un document supprime d'abord l'objet Storage, puis la ligne de métadonnées. Si la suppression SQL échoue après le retrait Storage, une ligne peut rester sans fichier.
-7. La limite de 10 MiB est vérifiée côté client. Le bucket applique aussi une limite serveur ; conserver cette défense en profondeur.
-8. La page n'a pas encore de tests automatisés dédiés ; le dépôt n'expose que `dev`, `build`, `start` et `typecheck` dans ses scripts npm.
+Les tables `mio.memories`, `mio.dossiers`, `mio.sources`, `mio.documents`, `mio.work_items` et `mio.activity` ont été inspectées. Les contraintes de statut et de confiance correspondent aux valeurs utilisées par l'interface. La colonne `verified_at` existe bien sur `mio.memories`.
 
-## Schéma vérifié
+RLS est activé sur les tables du schéma Mio. Les politiques observées pour le rôle authentifié appliquent `auth.uid() = owner_id`. Les relations projet/source/dossier sont protégées par des clés étrangères composites liées au propriétaire.
 
-- `dossiers` : titre, description, statut, contenu JSONB, projet.
-- `memories` : titre, contenu, catégorie, confiance, statut, source et projet.
-- `sources` : type, titre, URI, référence externe, extrait, dossier et projet.
-- `documents` : chemin Storage, nom, MIME, taille, checksum, dossier, source et projet.
-- `activity` : type d'entité, action, détails JSONB et date.
+Le bucket documentaire est privé. Aucun objet Storage ni aucune donnée métier ne sont partagés publiquement.
 
-Contraintes vérifiées :
-- Statuts de dossier : `open`, `in_progress`, `blocked`, `completed`, `archived`.
-- Confiance mémoire : `confirmed`, `probable`, `unverified`, `assumption`.
-- Types de source : `chatgpt_conversation`, `uploaded_document`, `url`, `manual`, `other`.
-- Le chemin de chaque document doit commencer par l'UUID du propriétaire suivi de `/`.
-- Les relations projet/dossier/source sont protégées par des clés étrangères composites liées au propriétaire.
+## Validation du dernier changement
 
-## Prochaine séquence technique
+Commit : `a76b8ceb51dd52f4fbb28886c2c90477e1822c0c`
 
-1. Ajouter les mises à jour sécurisées (édition) des dossiers, mémoires et sources, avec validation des valeurs contre les contraintes SQL existantes.
-2. Ajouter la relation mémoire-source au formulaire et à l'affichage.
-3. Ajouter une écoute des changements d'authentification pour vider immédiatement les données à la déconnexion et recharger celles du compte actif.
-4. Rendre la suppression Storage/SQL récupérable : ne pas laisser une suppression partielle silencieuse ; afficher clairement le statut et prévoir une compensation si l'une des deux opérations échoue.
-5. Relier l'ouverture des sources et documents depuis le détail d'un dossier.
-6. Ajouter des tests de validation et d'isolation propriétaire avant toute nouvelle migration.
-
-## Garde-fous
-
-- Aucun changement de schéma tant que les fonctions existantes peuvent être implémentées avec les colonnes et contraintes actuelles.
-- Aucun changement sur `main`, Benchmark, EnterOS ou d'autres projets.
-- Pas de clé `service_role` côté client.
-- Pas de service IA payant, de dépense ou de changement de plan sans autorisation.
-- Ne pas déclarer une fonction terminée sans tests et vérification du résultat.
-
-
-## Livraison complémentaire — commit 7d0534d
-
-La page `/mio/knowledge` a été restructurée autour de `src/components/mio/knowledge-workspace.tsx`.
-
-Fonctions ajoutées ou renforcées :
-- Abonnement à `onAuthStateChange` et purge de l'état privé lors d'un changement de compte ou d'une déconnexion.
-- Filtres explicites `owner_id` sur les lectures et suppressions, en complément de RLS.
-- Modification des dossiers (titre, description, statut), mémoires (titre, contenu) et sources (titre, URL, extrait).
-- Liaison d'une mémoire à une source existante.
-- Import documentaire : validation MIME/extension et taille, chemin Storage préfixé par le propriétaire, création d'une source liée et métadonnées documentaires.
-- Ouverture des sources et documents depuis le détail d'un dossier.
-- Suppression des métadonnées avant le nettoyage Storage, afin d'éviter qu'une ligne de document pointe vers un objet déjà supprimé.
-
-Validation GitHub Actions, run 156 :
-- `npm install --no-audit --no-fund` : succès.
+GitHub Actions :
+- Installation npm : succès.
 - `npm run typecheck` : succès.
 - `npm run build` : succès.
 
-La prévisualisation Vercel reste soumise à la limite quotidienne de déploiements du compte. Le succès du build GitHub ne doit pas être présenté comme la confirmation d'un nouveau déploiement Vercel.
+La PR #15 reste ouverte et non fusionnée. Le succès de GitHub Actions ne prouve pas qu'un nouveau déploiement Vercel a été effectué.
+
+## Limites importantes encore présentes
+
+1. La mémoire cloud Mio conserve les dossiers, mémoires, sources, documents et activités ; elle n'importe pas automatiquement l'historique complet des conversations ChatGPT.
+2. La route `/api/mio/assist` existe, mais exige `OPENAI_API_KEY`. Aucun appel IA n'est activé sans cette clé ; aucun fournisseur payant ne doit être configuré sans autorisation explicite.
+3. Cette route d'assistance n'est pas encore reliée à une interface conversationnelle dans l'espace web.
+4. Le stockage cloud de l'espace de travail principal (projets et work_items) et le stockage des connaissances sont deux flux distincts ; ils doivent continuer à être vérifiés ensemble pour éviter les états divergents.
+5. Il reste à effectuer des tests fonctionnels avec une session réelle : changement de compte, création/modification/suppression, upload, ouverture signée, et restauration multi-appareils.
+6. Le schéma `mio` est isolé au niveau applicatif et RLS, mais se trouve dans le même projet Supabase que les objets historiques Benchmark/EnterOS. Ne pas présenter cela comme une isolation physique entre projets Supabase.
+7. L'activité est un journal d'événements applicatif ; elle ne constitue pas une transcription complète ni une mémoire automatique des conversations.
+
+## Garde-fous
+
+- Continuer exclusivement sur `mio-core` ; ne pas modifier `main`.
+- Ne pas fusionner la PR #15 sans revue et validations.
+- Ne pas modifier les tables, fonctions, données ou migrations Benchmark/EnterOS.
+- Ne pas appliquer les anciennes migrations `gc_*`.
+- Ne pas exposer de clé `service_role` côté navigateur.
+- Aucun fournisseur IA payant, aucune dépense et aucun changement de plan sans autorisation.
+- Conserver les sauvegardes locales et le transfert initial explicite.
+- Ne jamais convertir une hypothèse ou une déduction en décision confirmée sans validation explicite.
