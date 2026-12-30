@@ -137,3 +137,16 @@ Commits applicatifs : `dd86d12`, `619ca00` sur `mio-core`.
 - Chaque proposition peut être approuvée indépendamment. Les propositions non approuvées ne sont pas enregistrées. Le statut « Ajoutée aux tâches » est conservé dans la conversation courante.
 - Les actions restent des propositions de tâches internes. Aucune opération externe, modification de compte, envoi de message, dépense, suppression ou changement de configuration n'est déclenché par Mio.
 - Limites : la session conversationnelle reste temporaire dans le navigateur ; l'extraction dépend de la conformité JSON Schema du modèle choisi ; les tests d'authentification/RLS réels nécessitent une session utilisateur et n'ont pas été simulés.
+
+# Mise à jour — conversations durables (30 décembre 2026)
+
+Commits de cette étape : ccdc8c8, e61e1fd, 541383d sur mio-core.
+
+- Audit direct du schéma actif mio sur le projet Supabase GENESIS/Mio : huit tables existantes ; aucune table conversations ou conversation_messages. Le journal activity n'est pas une transcription de chat et n'a pas été détourné pour y stocker des messages.
+- Ajout sur la branche uniquement de supabase/mio/migrations/0003_mio_durable_conversations.sql : tables dédiées aux conversations et messages, clés étrangères propriétaires composites, index de reprise, RLS propriétaire et droits authenticated.
+- Ajout de GET/POST /api/mio/conversations : liste des conversations actives, lecture d'un fil et création authentifiée. La lecture est soumise aux politiques RLS.
+- POST /api/mio/assist enregistre désormais les tours utilisateur et assistant dans les tables dédiées et recharge les dix derniers messages du fil pour construire le contexte conversationnel. Tant que l'interface ne propose pas de sélecteur de fils, l'assistant reprend automatiquement le fil actif le plus récent du compte authentifié.
+- Les messages et fils sont cloisonnés par owner_id. Le contexte métier GENESIS reste construit côté serveur ; le navigateur ne peut pas injecter la mémoire d'un autre compte.
+- La migration n'a PAS été appliquée à Supabase. Aucune modification de schéma distant, aucun ajout de clé IA, aucun appel payant, aucune fusion de PR et aucun déploiement n'ont été effectués.
+- Précondition : appliquer explicitement la migration 0003_mio_durable_conversations.sql au seul projet thrgplygafnwuntqyqoq avant d'utiliser les routes de conversation. Sans cette migration, l'API retourne une erreur explicite et ne prétend pas avoir sauvegardé l'historique.
+- Limites restantes : brancher le sélecteur et le chargement de fils dans l'interface /mio, vérifier la syntaxe et les politiques sur une migration de prévisualisation, puis tester avec une session authentifiée. Aucun test réel de bout en bout n'est revendiqué.
