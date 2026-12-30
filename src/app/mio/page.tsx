@@ -588,7 +588,7 @@ export default function MioWorkspace() {
     try {
       const response = await fetch("/api/mio/conversations", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ title: "Nouvelle conversation" })
+        body: JSON.stringify({ title: "Nouvelle conversation", projectId: cloudConnected ? active : undefined })
       });
       const result = await response.json() as { conversation?: Conversation; error?: string };
       if (!response.ok || !result.conversation) throw new Error(result.error || "Création du fil impossible.");
@@ -618,6 +618,7 @@ export default function MioWorkspace() {
         body: JSON.stringify({
           message,
           conversationId: activeConversationId || undefined,
+          projectId: cloudConnected ? active : undefined,
         }),
         signal: controller.signal,
       });
