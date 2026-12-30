@@ -1,7 +1,7 @@
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 
 export type MioProjectRecord = { id: string; name: string; description: string; createdAt: string };
-export type MioEntryRecord = { id: string; projectId: string; kind: "task" | "note" | "decision"; title: string; body: string; done: boolean; createdAt: string; confidence?: "confirmed" | "probable" | "unverified"; source?: string; verification?: "verified" | "to_check" | "not_applicable" };
+export type MioEntryRecord = { id: string; projectId: string; kind: "task" | "note" | "decision"; title: string; body: string; done: boolean; createdAt: string; confidence?: "confirmed" | "probable" | "unverified"; source?: string; verification?: "verified" | "to_check" | "not_applicable"; decisionStatus?: "active" | "superseded" };
 export type MioTransferPreview = {
   projectsToCreate: string[];
   projectsAlreadyPresent: string[];
@@ -47,7 +47,7 @@ export async function loadMioCloudWorkspace() {
   const projects: MioProjectRecord[] = (projectsResult.data ?? []).map((row: any) => ({ id: row.id, name: row.name, description: row.description ?? "", createdAt: row.created_at }));
   const entries: MioEntryRecord[] = (entriesResult.data ?? []).filter((row: any) => row.kind === "task" || row.kind === "note" || row.kind === "decision").map((row: any) => {
     const metadata = (row.metadata ?? {}) as Record<string, unknown>;
-    return { id: row.id, projectId: row.project_id ?? "", kind: row.kind, title: row.title, body: row.content ?? "", done: row.status === "done" || row.status === "completed", createdAt: row.created_at, confidence: metadata.confidence === "confirmed" || metadata.confidence === "probable" || metadata.confidence === "unverified" ? metadata.confidence : "unverified", source: typeof metadata.source === "string" ? metadata.source : "", verification: metadata.verification === "verified" || metadata.verification === "not_applicable" || metadata.verification === "to_check" ? metadata.verification : "to_check" };
+    return { id: row.id, projectId: row.project_id ?? "", kind: row.kind, title: row.title, body: row.content ?? "", done: row.status === "done" || row.status === "completed", createdAt: row.created_at, confidence: metadata.confidence === "confirmed" || metadata.confidence === "probable" || metadata.confidence === "unverified" ? metadata.confidence : "unverified", source: typeof metadata.source === "string" ? metadata.source : "", verification: metadata.verification === "verified" || metadata.verification === "not_applicable" || metadata.verification === "to_check" ? metadata.verification : "to_check", decisionStatus: metadata.decisionStatus === "superseded" ? "superseded" : "active" };
   });
   const hasCloudData = Boolean(
     projectsResult.data?.length || entriesResult.data?.length || dossiersResult.data?.length ||
@@ -67,7 +67,8 @@ function sameEntry(local: MioEntryRecord, cloud: any) {
     expectedStatus === cloud.status &&
     (local.confidence ?? "unverified") === (metadata.confidence ?? "unverified") &&
     (local.source ?? "") === (metadata.source ?? "") &&
-    (local.verification ?? "to_check") === (metadata.verification ?? "to_check");
+    (local.verification ?? "to_check") === (metadata.verification ?? "to_check") &&
+    (local.kind !== "decision" || (local.decisionStatus ?? "active") === (metadata.decisionStatus ?? "active"));
 }
 
 /** Compares local rows with cloud rows without writing anything. */
@@ -129,7 +130,7 @@ export async function transferMioWorkspaceWithoutOverwrite(projects: MioProjectR
 
   const entryRows = preview.entriesToCreate.map(id => {
     const row = entryById.get(id)!;
-    return { id: row.id, owner_id: user.id, project_id: row.projectId, kind: row.kind, title: row.title, content: row.body, status: row.done ? "completed" : "open", priority: 3, metadata: { confidence: row.confidence ?? "unverified", source: row.source ?? "", verification: row.verification ?? "to_check" }, created_at: row.createdAt };
+    return { id: row.id, owner_id: user.id, project_id: row.projectId, kind: row.kind, title: row.title, content: row.body, status: row.done ? "completed" : "open", priority: 3, metadata: { confidence: row.confidence ?? "unverified", source: row.source ?? "", verification: row.verification ?? "to_check", decisionStatus: row.kind === "decision" ? (row.decisionStatus ?? "active") : null }, created_at: row.createdAt };
   });
   if (entryRows.length) {
     const { error } = await db.from("work_items").insert(entryRows);
@@ -155,7 +156,8 @@ export async function transferMioWorkspaceWithoutOverwrite(projects: MioProjectR
         local.done !== cloud.done ||
         (local.confidence ?? "unverified") !== (cloud.confidence ?? "unverified") ||
         (local.source ?? "") !== (cloud.source ?? "") ||
-        (local.verification ?? "to_check") !== (cloud.verification ?? "to_check");
+        (local.verification ?? "to_check") !== (cloud.verification ?? "to_check") ||
+        (local.kind === "decision" && (local.decisionStatus ?? "active") !== (cloud.decisionStatus ?? "active"));
     })())
   ).map(row => row.id);
   if (unverifiedProjects.length || unverifiedEntries.length) {
@@ -189,7 +191,7 @@ export async function saveMioWorkspaceToCloud(projects: MioProjectRecord[], entr
     const { error } = await db.from("projects").upsert(projectRows, { onConflict: "id" });
     if (error) throw new Error("Enregistrement des projets impossible : " + error.message);
   }
-  const entryRows = entries.map(entry => ({ id: entry.id, owner_id: user.id, project_id: entry.projectId, kind: entry.kind, title: entry.title, content: entry.body, status: entry.done ? "completed" : "open", priority: 3, metadata: { confidence: entry.confidence ?? "unverified", source: entry.source ?? "", verification: entry.verification ?? "to_check" }, created_at: entry.createdAt }));
+  const entryRows = entries.map(entry => ({ id: entry.id, owner_id: user.id, project_id: entry.projectId, kind: entry.kind, title: entry.title, content: entry.body, status: entry.done ? "completed" : "open", priority: 3, metadata: { confidence: entry.confidence ?? "unverified", source: entry.source ?? "", verification: entry.verification ?? "to_check", decisionStatus: entry.kind === "decision" ? (entry.decisionStatus ?? "active") : null }, created_at: entry.createdAt }));
   if (entryRows.length) {
     const { error } = await db.from("work_items").upsert(entryRows, { onConflict: "id" });
     if (error) throw new Error("Enregistrement des éléments Mio impossible : " + error.message);
