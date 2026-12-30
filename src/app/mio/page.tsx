@@ -198,20 +198,33 @@ export default function MioWorkspace() {
     setEntries(v => [{ id: crypto.randomUUID(), projectId: active, kind, title: draftTitle.trim(), body: draftBody.trim(), done: false, createdAt: new Date().toISOString(), confidence: draftConfidence, source: draftSource.trim(), verification: draftVerification }, ...v]);
     setDraftTitle(""); setDraftBody(""); setDraftSource(""); setDraftConfidence("unverified"); setDraftVerification("to_check");
   };
-  const removeEntry = (id: string) => {
-    if (cloudConnected) void deleteMioCloudEntry(id).catch(error => setCloudMessage(error instanceof Error ? error.message : "Suppression cloud impossible."));
-    setEntries(v => v.filter(e => e.id !== id));
-    if (seedEntries.some(entry => entry.id === id)) setDeletedSeedEntries(v => v.includes(id) ? v : [...v, id]);
+  const removeEntry = async (id: string) => {
+    try {
+      // Complete the cloud deletion before changing local state; otherwise the autosave
+      // effect could race the delete and recreate the row.
+      if (cloudConnected) await deleteMioCloudEntry(id);
+      setEntries(v => v.filter(e => e.id !== id));
+      if (seedEntries.some(entry => entry.id === id)) setDeletedSeedEntries(v => v.includes(id) ? v : [...v, id]);
+      setCloudMessage("Élément supprimé.");
+    } catch (error) {
+      setCloudMessage(error instanceof Error ? error.message : "Suppression impossible.");
+    }
   };
   const toggleTask = (id: string) => setEntries(v => v.map(e => e.id === id ? { ...e, done: !e.done } : e));
-  const removeProject = (id: string) => {
-    if (cloudConnected) void deleteMioCloudProject(id).catch(error => setCloudMessage(error instanceof Error ? error.message : "Suppression cloud impossible."));
-    setProjects(v => v.filter(p => p.id !== id));
-    if (seedProjects.some(project => project.id === id)) setDeletedSeedProjects(v => v.includes(id) ? v : [...v, id]);
-    const removedSeedEntryIds = seedEntries.filter(entry => entry.projectId === id).map(entry => entry.id);
-    setDeletedSeedEntries(v => [...new Set([...v, ...removedSeedEntryIds])]);
-    setEntries(v => v.filter(e => e.projectId !== id));
-    if (active === id) setActive(projects.find(p => p.id !== id)?.id ?? "");
+  const removeProject = async (id: string) => {
+    try {
+      // The repository removes cloud work items before deleting the project.
+      if (cloudConnected) await deleteMioCloudProject(id);
+      setProjects(v => v.filter(p => p.id !== id));
+      if (seedProjects.some(project => project.id === id)) setDeletedSeedProjects(v => v.includes(id) ? v : [...v, id]);
+      const removedSeedEntryIds = seedEntries.filter(entry => entry.projectId === id).map(entry => entry.id);
+      setDeletedSeedEntries(v => [...new Set([...v, ...removedSeedEntryIds])]);
+      setEntries(v => v.filter(e => e.projectId !== id));
+      if (active === id) setActive(projects.find(p => p.id !== id)?.id ?? "");
+      setCloudMessage("Projet et éléments associés supprimés.");
+    } catch (error) {
+      setCloudMessage(error instanceof Error ? error.message : "Suppression du projet impossible.");
+    }
   };
   const exportBackup = () => {
     const payload = { format: "genesis-core-mio-backup", version: 1, exportedAt: new Date().toISOString(), projects, entries, active, deletedSeedProjects, deletedSeedEntries };
