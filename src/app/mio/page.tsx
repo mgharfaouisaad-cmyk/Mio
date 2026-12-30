@@ -4,11 +4,12 @@ import { useEffect, useMemo, useState } from "react";
 import { Activity, BrainCircuit, Check, CircleHelp, FolderKanban, Plus, Search, ShieldCheck, Sparkles, Trash2, Cloud, LogOut, LockKeyhole, PlayCircle, Clock3, ArrowRight } from "lucide-react";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import type { AuthChangeEvent, Session } from "@supabase/supabase-js";
-import { loadMioCloudWorkspace, saveMioWorkspaceToCloud, deleteMioCloudEntry, deleteMioCloudProject } from "@/lib/mio/repository";
+import { loadMioCloudWorkspace, saveMioWorkspaceToCloud, previewMioWorkspaceTransfer, transferMioWorkspaceWithoutOverwrite, deleteMioCloudEntry, deleteMioCloudProject, type MioTransferPreview } from "@/lib/mio/repository";
 
 type Project = { id: string; name: string; description: string; createdAt: string };
 type Entry = { id: string; projectId: string; kind: "task" | "note" | "decision"; title: string; body: string; done: boolean; createdAt: string; confidence?: "confirmed" | "probable" | "unverified"; source?: string; verification?: "verified" | "to_check" | "not_applicable" };
 const STORE = "genesis-core-mio-v1";
+const PRESERVED_LOCAL_STORE = "mio-local-preserved-before-cloud-v1";
 
 // Initial project map and continuity notes. Stable IDs make seeding repeatable;
 // existing user projects and entries are always retained.
@@ -62,6 +63,8 @@ export default function MioWorkspace() {
   const [cloudEmpty, setCloudEmpty] = useState(false);
   const [cloudBusy, setCloudBusy] = useState(false);
   const [cloudMessage, setCloudMessage] = useState("");
+  const [transferPreview, setTransferPreview] = useState<MioTransferPreview | null>(null);
+  const [localSnapshotAvailable, setLocalSnapshotAvailable] = useState(false);
 
   useEffect(() => {
     let savedProjects: Project[] = [];
@@ -113,9 +116,23 @@ export default function MioWorkspace() {
     loadMioCloudWorkspace().then(({ projects: cloudProjects, entries: cloudEntries }) => {
       if (cancelled) return;
       if (cloudProjects.length || cloudEntries.length) {
+        // Preserve the pre-login local workspace before cloud data replaces the active view.
+        const localSnapshot = {
+          format: "mio-preserved-local-workspace",
+          savedAt: new Date().toISOString(),
+          projects,
+          entries,
+          active,
+          deletedSeedProjects,
+          deletedSeedEntries,
+        };
+        if (projects.length || entries.length) {
+          localStorage.setItem(PRESERVED_LOCAL_STORE, JSON.stringify(localSnapshot));
+          setLocalSnapshotAvailable(true);
+        }
         setProjects(cloudProjects); setEntries(cloudEntries); setActive(cloudProjects[0]?.id ?? "");
         setCloudConnected(true); setCloudEmpty(false);
-        setCloudMessage("Mémoire cloud chargée depuis la base Mio.");
+        setCloudMessage("Mémoire cloud chargée. La copie locale précédente est conservée séparément.");
       } else {
         setCloudEmpty(true);
         setCloudMessage("La base Mio est prête. Tes données locales attendent ton transfert explicite.");
@@ -142,14 +159,42 @@ export default function MioWorkspace() {
     await client.auth.signOut(); setAuthUser(null); setCloudConnected(false);
   }
 
+  function getLocalTransferSource() {
+    if (localSnapshotAvailable) {
+      const raw = localStorage.getItem(PRESERVED_LOCAL_STORE);
+      if (!raw) throw new Error("La copie locale préservée est introuvable. Aucun transfert n'a été lancé.");
+      const snapshot = JSON.parse(raw) as { projects?: Project[]; entries?: Entry[] };
+      if (!Array.isArray(snapshot.projects) || !Array.isArray(snapshot.entries)) throw new Error("La copie locale préservée est illisible.");
+      return { projects: snapshot.projects, entries: snapshot.entries };
+    }
+    return { projects, entries };
+  }
+
+  async function compareLocalToCloud() {
+    setCloudBusy(true); setCloudMessage(""); setTransferPreview(null);
+    try {
+      const local = getLocalTransferSource();
+      const preview = await previewMioWorkspaceTransfer(local.projects, local.entries);
+      setTransferPreview(preview);
+      setCloudMessage("Comparaison terminée. Aucune donnée n'a été écrite.");
+    } catch (error) {
+      setCloudMessage(error instanceof Error ? error.message : "Comparaison impossible.");
+    } finally { setCloudBusy(false); }
+  }
+
   async function transferToCloud() {
     setCloudBusy(true); setCloudMessage("");
     try {
-      const result = await saveMioWorkspaceToCloud(projects, entries);
+      const local = getLocalTransferSource();
+      const result = await transferMioWorkspaceWithoutOverwrite(local.projects, local.entries);
+      const cloud = await loadMioCloudWorkspace();
+      setProjects(cloud.projects); setEntries(cloud.entries);
+      setActive(cloud.projects[0]?.id ?? "");
       setCloudConnected(true); setCloudEmpty(false);
-      setCloudMessage(`Synchronisation activée : ${result.projectsSaved} projets et ${result.entriesSaved} éléments enregistrés dans Mio.`);
+      setTransferPreview(null);
+      setCloudMessage(`Vérification cloud réussie : ${result.projectsSaved} projets et ${result.entriesSaved} éléments ajoutés ; ${result.projectsAlreadyPresent + result.entriesAlreadyPresent} déjà présents. Conflits non écrasés : ${result.projectConflicts + result.entryConflicts} ; éléments sans projet compatible : ${result.entriesWithMissingProject}.`);
     } catch (error) {
-      setCloudMessage(error instanceof Error ? error.message : "Synchronisation impossible.");
+      setCloudMessage(error instanceof Error ? error.message : "Transfert interrompu. La copie locale est conservée.");
     } finally { setCloudBusy(false); }
   }
 
@@ -304,10 +349,18 @@ export default function MioWorkspace() {
           </div> : <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:14,flexWrap:"wrap"}}>
             <div><div className="mio-eyebrow"><Cloud size={14}/> MÉMOIRE CLOUD · SUPABASE / MIO</div><strong>{authUser.email}</strong><p style={{margin:"5px 0 0",fontSize:13,color:"var(--muted)"}}>{cloudMessage || (cloudBusy ? "Connexion à la base Mio…" : cloudConnected ? "Synchronisation active" : "Compte connecté · transfert initial requis si la base est vide")}</p></div>
             <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
-              {cloudEmpty && !cloudConnected && <button className="mio-backup-btn" type="button" onClick={transferToCloud} disabled={cloudBusy}><Cloud size={14}/> {cloudBusy ? "Transfert…" : "Transférer les données locales"}</button>}
+              {(cloudEmpty || localSnapshotAvailable) && <button className="mio-backup-btn" type="button" onClick={compareLocalToCloud} disabled={cloudBusy}><Cloud size={14}/> {cloudBusy ? "Comparaison…" : "Comparer les données locales"}</button>}
               {cloudConnected && <span className="mio-local"><i/> Cloud synchronisé</span>}
               <button className="mio-backup-btn" type="button" onClick={signOut}><LogOut size={14}/> Déconnexion</button>
             </div>
+          </div>}
+          {transferPreview && <div style={{marginTop:16,padding:14,border:"1px solid #dbe4f0",borderRadius:12,background:"#f8faff"}}>
+            <strong>Résultat de la comparaison — aucune écriture effectuée</strong>
+            <p style={{margin:"8px 0",fontSize:13}}>Projets à ajouter : {transferPreview.projectsToCreate.length} · déjà présents : {transferPreview.projectsAlreadyPresent.length} · conflits : {transferPreview.projectConflicts.length}</p>
+            <p style={{margin:"8px 0",fontSize:13}}>Éléments à ajouter : {transferPreview.entriesToCreate.length} · déjà présents : {transferPreview.entriesAlreadyPresent.length} · conflits : {transferPreview.entryConflicts.length}</p>
+            {transferPreview.entriesWithMissingProject.length > 0 && <p style={{margin:"8px 0",fontSize:13,color:"#9a5b13"}}>Éléments sans projet compatible : {transferPreview.entriesWithMissingProject.length}</p>}
+            {(transferPreview.projectConflicts.length > 0 || transferPreview.entryConflicts.length > 0) && <p style={{margin:"8px 0",fontSize:13,color:"#9a5b13"}}>Les identifiants en conflit seront ignorés. Les contenus cloud ne seront jamais remplacés.</p>}
+            <button className="mio-primary" type="button" onClick={transferToCloud} disabled={cloudBusy || (transferPreview.projectsToCreate.length === 0 && transferPreview.entriesToCreate.length === 0)}><Cloud size={14}/> Confirmer l’ajout sans écrasement</button>
           </div>}
         </section>
         <div className="mio-welcome"><div><div className="mio-eyebrow"><Sparkles size={14}/> INTELLIGENCE DE TRAVAIL</div><h1>Bonjour. Je suis <em>Mio.</em></h1><p>Un centre de continuité pour organiser les projets, conserver les décisions et transformer les idées en travail vérifiable.</p></div><div className="mio-orb"><BrainCircuit size={43}/></div></div>
