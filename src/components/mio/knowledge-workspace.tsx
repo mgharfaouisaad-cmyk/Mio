@@ -10,7 +10,8 @@ type Dossier = { id: string; title: string; description: string | null; status: 
 type Memory = { id: string; title: string; content: string; category: string; confidence: string; project_id: string | null; source_id: string | null };
 type Source = { id: string; title: string; source_type: string; source_uri: string | null; excerpt: string | null; project_id: string | null; dossier_id: string | null };
 type DocumentRow = { id: string; filename: string; mime_type: string | null; size_bytes: number | null; storage_path: string; project_id: string | null; dossier_id: string | null; source_id: string | null };
-type WorkItem = { id: string; title: string; content: string | null; kind: string; status: string; project_id: string | null; dossier_id: string | null; source_id: string | null; created_at: string };\ntype ActivityRow = { id: number; project_id: string | null; entity_type: string; entity_id: string | null; action: string; details: Record<string, unknown>; created_at: string };
+type WorkItem = { id: string; title: string; content: string | null; kind: string; status: string; project_id: string | null; dossier_id: string | null; source_id: string | null; created_at: string };
+type ActivityRow = { id: number; project_id: string | null; entity_type: string; entity_id: string | null; action: string; details: Record<string, unknown>; created_at: string };
 type Tab = "dossiers" | "memories" | "sources" | "documents";
 
 const BUCKET = "mio-private-documents";
@@ -36,7 +37,9 @@ export default function MioKnowledgeWorkspace() {
   const [memories, setMemories] = useState<Memory[]>([]);
   const [sources, setSources] = useState<Source[]>([]);
   const [documents, setDocuments] = useState<DocumentRow[]>([]);
-  const [workItems, setWorkItems] = useState<WorkItem[]>([]);\n  const [activity, setActivity] = useState<ActivityRow[]>([]);\n  const [continuityQuery, setContinuityQuery] = useState("");
+  const [workItems, setWorkItems] = useState<WorkItem[]>([]);
+  const [activity, setActivity] = useState<ActivityRow[]>([]);
+  const [continuityQuery, setContinuityQuery] = useState("");
   const [selectedDossierId, setSelectedDossierId] = useState("");
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
