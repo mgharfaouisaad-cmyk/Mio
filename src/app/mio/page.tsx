@@ -92,8 +92,20 @@ export default function MioWorkspace() {
     });
     const { data: listener } = client.auth.onAuthStateChange((_event: AuthChangeEvent, session: Session | null) => {
       const previousUserId = activeUserIdRef.current;
-      activeUserIdRef.current = session?.user.id ?? null;
+      const nextUserId = session?.user.id ?? null;
+      activeUserIdRef.current = nextUserId;
       setAuthUser(session?.user ? { id: session.user.id, email: session.user.email } : null);
+      // Never expose one account's workspace while another account is loading.
+      if (previousUserId && nextUserId && previousUserId !== nextUserId) {
+        setProjects(seedProjects);
+        setEntries(seedEntries);
+        setActive(seedProjects[0]?.id ?? "");
+        setCloudConnected(false);
+        setCloudEmpty(false);
+        setTransferPreview(null);
+        setLocalSnapshotAvailable(false);
+        setCloudMessage("Changement de compte : espace isolé, chargement de la mémoire du nouveau compte.");
+      }
       if (!session?.user) {
         setCloudConnected(false);
         setCloudEmpty(false);
