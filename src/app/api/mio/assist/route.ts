@@ -124,6 +124,12 @@ export async function POST(request: Request) {
   };
   const context = JSON.stringify(memoryContext).slice(0, 26000);
 
+  // Persist the user's turn before contacting the paid model so an interruption never loses the request.
+  const { error: userMessageSaveError } = await db.from("conversation_messages").insert({
+    owner_id: user.id, conversation_id: conversation.id, role: "user", content: body.message.trim(),
+  });
+  if (userMessageSaveError) return NextResponse.json({ error: "Enregistrement de ton message impossible. Aucun appel IA n'a été lancé." }, { status: 503 });
+
   try {
     const upstream = await fetch("https://api.openai.com/v1/chat/completions", {
       method: "POST",
@@ -179,10 +185,9 @@ export async function POST(request: Request) {
       const description = action.description.trim().slice(0, 2400);
       return title && description ? [{ title, description }] : [];
     });
-    const { error: messageSaveError } = await db.from("conversation_messages").insert([
-      { owner_id: user.id, conversation_id: conversation.id, role: "user", content: body.message.trim() },
-      { owner_id: user.id, conversation_id: conversation.id, role: "assistant", content: answer, metadata: { actions } },
-    ]);
+    const { error: messageSaveError } = await db.from("conversation_messages").insert({
+      owner_id: user.id, conversation_id: conversation.id, role: "assistant", content: answer, metadata: { actions },
+    });
     if (messageSaveError) return NextResponse.json({ error: "La réponse a été générée mais l'enregistrement du fil a échoué." }, { status: 503 });
 
     return NextResponse.json({
