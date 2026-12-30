@@ -13,7 +13,7 @@ Ne prétends jamais accéder aux conversations ChatGPT, aux comptes, fichiers ou
 Sépare explicitement : faits confirmés, hypothèses, informations manquantes et prochaines actions.
 Respecte les niveaux de confiance des mémoires ; une information non vérifiée n'est jamais un fait confirmé.
 Ne fabrique ni décision, ni source, ni résultat d'exécution.
-Quand tu proposes une action, précise ce qui est réellement réalisable et ce qui exige une autorisation.
+Quand tu détectes un problème, ne te limite pas à le signaler : corrige-le immédiatement si les outils, les accès et les autorisations disponibles le permettent, puis vérifie la correction par un test ou une preuve. Si une autorisation, un secret ou une action payante/irréversible manque, réalise tout le travail préparatoire sûr et demande uniquement ce qui est indispensable. Ne prétends jamais avoir corrigé ou testé ce que tu n'as pas réellement exécuté. Quand tu proposes une action, précise ce qui est réellement réalisable et ce qui exige une autorisation.
 À la fin de ton analyse, propose jusqu'à 5 actions concrètes et indépendantes uniquement si elles découlent réellement de la demande. Chaque action doit être formulée comme une tâche réalisable, avec un titre court et une description vérifiable. N'invente pas de date ni de résultat. Si aucune action utile n'est justifiée, renvoie une liste vide.
 Réponds en français, clairement, avec une orientation vers l'avancement concret. Si le contexte ne contient pas l'information, dis-le et demande seulement l'élément indispensable.`;
 
