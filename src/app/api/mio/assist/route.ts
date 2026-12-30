@@ -42,7 +42,7 @@ export async function POST(request: Request) {
 
   if (conversationId) {
     const { data, error } = await db.from("conversations")
-      .select("id,title,project_id").eq("id", conversationId).maybeSingle();
+      .select("id,title,project_id").eq("id", conversationId).eq("owner_id", user.id).maybeSingle();
     if (error) return NextResponse.json({ error: "Historique Mio indisponible. La migration de conversations doit être appliquée." }, { status: 503 });
     if (!data) return NextResponse.json({ error: "Conversation introuvable pour ce compte." }, { status: 404 });
     conversation = data;
@@ -53,7 +53,7 @@ export async function POST(request: Request) {
   } else {
     // Until the workspace exposes a thread picker, continue the most recent active thread.
     let activeQuery = db.from("conversations")
-      .select("id,title,project_id").eq("status", "active");
+      .select("id,title,project_id").eq("owner_id", user.id).eq("status", "active");
     if (typeof body.projectId === "string" && body.projectId) {
       activeQuery = activeQuery.eq("project_id", body.projectId);
     } else {
@@ -83,7 +83,7 @@ export async function POST(request: Request) {
   }
 
   const { data: priorMessages, error: historyError } = await db.from("conversation_messages")
-    .select("role,content").eq("conversation_id", conversation.id)
+    .select("role,content").eq("conversation_id", conversation.id).eq("owner_id", user.id)
     .order("created_at", { ascending: false }).limit(10);
   if (historyError) return NextResponse.json({ error: "Lecture de l'historique de conversation impossible." }, { status: 503 });
   const history = (priorMessages ?? []).reverse().map(item => ({ role: item.role as "user" | "assistant", content: item.content }));
@@ -91,7 +91,7 @@ export async function POST(request: Request) {
   if (history.length === 0 && conversation.title === "Nouvelle conversation") {
     const title = body.message.trim().replace(/\s+/g, " ").slice(0, 100) || "Nouvelle conversation";
     const { error: titleError } = await db.from("conversations")
-      .update({ title }).eq("id", conversation.id);
+      .update({ title }).eq("id", conversation.id).eq("owner_id", user.id);
     if (!titleError) conversation.title = title;
   }
 
@@ -99,13 +99,13 @@ export async function POST(request: Request) {
   // A conversation without a project receives no project workspace records.
   const contextProjectId = conversation.project_id ?? "00000000-0000-0000-0000-000000000000";
   const [projects, workItems, dossiers, memories, sources, documents, activity] = await Promise.all([
-    db.from("projects").select("id,name,description,status,updated_at").eq("id", contextProjectId).limit(1),
-    db.from("work_items").select("id,project_id,dossier_id,kind,title,content,status,priority,due_at,metadata,updated_at").eq("project_id", contextProjectId).order("updated_at", { ascending: false }).limit(40),
-    db.from("dossiers").select("id,project_id,title,description,status,content,updated_at").eq("project_id", contextProjectId).order("updated_at", { ascending: false }).limit(20),
-    db.from("memories").select("id,project_id,source_id,title,content,category,confidence,status,verified_at,updated_at").eq("project_id", contextProjectId).order("updated_at", { ascending: false }).limit(30),
-    db.from("sources").select("id,project_id,dossier_id,source_type,title,excerpt,captured_at").eq("project_id", contextProjectId).order("captured_at", { ascending: false }).limit(20),
-    db.from("documents").select("id,project_id,dossier_id,source_id,filename,mime_type,size_bytes,metadata,created_at").eq("project_id", contextProjectId).order("created_at", { ascending: false }).limit(100),
-    db.from("activity").select("entity_type,action,details,created_at,project_id").eq("project_id", contextProjectId).order("created_at", { ascending: false }).limit(20),
+    db.from("projects").select("id,name,description,status,updated_at").eq("id", contextProjectId).eq("owner_id", user.id).limit(1),
+    db.from("work_items").select("id,project_id,dossier_id,kind,title,content,status,priority,due_at,metadata,updated_at").eq("project_id", contextProjectId).eq("owner_id", user.id).order("updated_at", { ascending: false }).limit(40),
+    db.from("dossiers").select("id,project_id,title,description,status,content,updated_at").eq("project_id", contextProjectId).eq("owner_id", user.id).order("updated_at", { ascending: false }).limit(20),
+    db.from("memories").select("id,project_id,source_id,title,content,category,confidence,status,verified_at,updated_at").eq("project_id", contextProjectId).eq("owner_id", user.id).order("updated_at", { ascending: false }).limit(30),
+    db.from("sources").select("id,project_id,dossier_id,source_type,title,excerpt,captured_at").eq("project_id", contextProjectId).eq("owner_id", user.id).order("captured_at", { ascending: false }).limit(20),
+    db.from("documents").select("id,project_id,dossier_id,source_id,filename,mime_type,size_bytes,metadata,created_at").eq("project_id", contextProjectId).eq("owner_id", user.id).order("created_at", { ascending: false }).limit(100),
+    db.from("activity").select("entity_type,action,details,created_at,project_id").eq("project_id", contextProjectId).eq("owner_id", user.id).order("created_at", { ascending: false }).limit(20),
   ]);
 
   const queryErrors = [projects, workItems, dossiers, memories, sources, documents, activity].filter(result => result.error);
