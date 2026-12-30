@@ -150,3 +150,15 @@ Commits de cette étape : ccdc8c8, e61e1fd, 541383d sur mio-core.
 - La migration n'a PAS été appliquée à Supabase. Aucune modification de schéma distant, aucun ajout de clé IA, aucun appel payant, aucune fusion de PR et aucun déploiement n'ont été effectués.
 - Précondition : appliquer explicitement la migration 0003_mio_durable_conversations.sql au seul projet thrgplygafnwuntqyqoq avant d'utiliser les routes de conversation. Sans cette migration, l'API retourne une erreur explicite et ne prétend pas avoir sauvegardé l'historique.
 - Limites restantes : brancher le sélecteur et le chargement de fils dans l'interface /mio, vérifier la syntaxe et les politiques sur une migration de prévisualisation, puis tester avec une session authentifiée. Aucun test réel de bout en bout n'est revendiqué.
+
+## Mise à jour — interface de reprise des conversations
+
+Commits : 0b2aa50, c0c1aa6, ef94864 sur mio-core.
+
+- L'espace /mio charge la liste des fils actifs du compte authentifié et restaure le contenu et les propositions d'action du fil sélectionné.
+- Un sélecteur permet de reprendre un fil et un bouton crée une nouvelle conversation. Les messages sont lus via l'API serveur authentifiée ; les changements de compte et la déconnexion réinitialisent l'affichage.
+- L'assistant reçoit l'identifiant du fil sélectionné ; les dix derniers messages sont chargés côté serveur. Le titre d'un nouveau fil est remplacé par le premier message utilisateur.
+- La création d'un fil n'envoie plus l'identifiant d'un projet local non nécessaire à la base cloud : cela évite une référence étrangère invalide lorsque le projet n'a pas encore été transféré.
+- Les propositions d'action déjà enregistrées sont restaurées avec leur contenu ; l'état visuel « ajoutée » est local à l'affichage et peut être réinitialisé lors d'une réouverture. La création d'une tâche reste protégée par l'approbation explicite.
+- La migration 0003 reste non appliquée à Supabase. L'interface affichera l'erreur de migration tant que les tables ne seront pas créées sur le seul projet GENESIS/Mio.
+- Validation automatisée de cette dernière série de commits à attendre ; aucun test de bout en bout avec une session réelle n'a été effectué.
