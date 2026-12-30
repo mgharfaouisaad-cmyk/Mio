@@ -48,8 +48,9 @@ export async function POST(request: Request) {
     if (error) return NextResponse.json({ error: "Historique Mio indisponible. La migration de conversations doit être appliquée." }, { status: 503 });
     if (!data) return NextResponse.json({ error: "Conversation introuvable pour ce compte." }, { status: 404 });
     conversation = data;
-    if (conversation && typeof body.projectId === "string" && body.projectId && conversation.project_id !== body.projectId) {
-      return NextResponse.json({ error: "Cette conversation appartient à un autre projet." }, { status: 409 });
+    const requestedProjectId = typeof body.projectId === "string" && body.projectId ? body.projectId : null;
+    if (conversation.project_id !== requestedProjectId) {
+      return NextResponse.json({ error: "Cette conversation n'appartient pas au projet actif. Recharge son historique avant de continuer." }, { status: 409 });
     }
   } else {
     // Until the workspace exposes a thread picker, continue the most recent active thread.
@@ -67,7 +68,13 @@ export async function POST(request: Request) {
     conversation = data;
     if (!conversation) {
       const title = body.message.trim().replace(/\\s+/g, " ").slice(0, 100) || "Nouvelle conversation";
-      const projectId = typeof body.projectId === "string" ? body.projectId : null;
+      const projectId = typeof body.projectId === "string" && body.projectId ? body.projectId : null;
+      if (projectId) {
+        const { data: ownedProject, error: projectError } = await db.from("projects")
+          .select("id").eq("id", projectId).eq("owner_id", user.id).maybeSingle();
+        if (projectError) return NextResponse.json({ error: "Vérification du projet impossible." }, { status: 503 });
+        if (!ownedProject) return NextResponse.json({ error: "Projet introuvable ou accès refusé." }, { status: 404 });
+      }
       const { data: created, error: createError } = await db.from("conversations")
         .insert({ owner_id: user.id, project_id: projectId, title })
         .select("id,title,project_id").single();
