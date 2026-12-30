@@ -93,3 +93,11 @@ Commit : `374d3e8f75f700384148940cb31d7f3766bb59be` sur `mio-core`.
 - Aucun accès à leurs dépôts, bases, clés, fichiers ou comptes externes n'a été ajouté. Aucun SQL, migration, déploiement ou changement de main n'a été effectué.
 
 La compilation et le typage doivent être revalidés sur ce commit avant toute autre conclusion. La validation avec une session utilisateur réelle reste nécessaire ; aucun jeu de données de test n'est injecté dans la base réelle.
+
+## Vérification complémentaire — contrôle de santé et CI
+
+Commit applicatif : `6b0270891b7da09da582fb221e7e803daa9e5169`.
+
+- Correction du contrôle `/api/health` : la configuration Supabase est désormais reconnue avec la clé publishable actuelle ou, en compatibilité, l'ancienne clé anon. L'ancien contrôle ne reconnaissait que la variable anon et pouvait signaler à tort une configuration absente.
+- GitHub Actions sur ce commit : installation, vérification TypeScript et compilation de production terminées avec succès dans les deux workflows contrôlés (runs `52723355856`, `52723363565` et `52723363567`).
+- La PR #15 reste ouverte, en brouillon et non fusionnée. Aucun déploiement manuel, changement de branche principale ou modification SQL n'a été effectué.
