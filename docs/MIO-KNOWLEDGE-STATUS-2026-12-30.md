@@ -115,3 +115,13 @@ Commits applicatifs : `ea9d1c7`, `5524acd`, `49664ea`, `36a0afc`, `803d12d`, `be
 - Validation GitHub Actions sur le dernier commit applicatif `be937b5` : installation, TypeScript et build de production réussis (run `52724527516`).
 
 Limites restant à valider : connexion réelle sur le déploiement, présence/configuration du fournisseur IA, lecture réelle de données sous RLS et comportement conversationnel de bout en bout. Les données documentaires sont référencées par métadonnées uniquement. Aucun déploiement n'est revendiqué.
+
+## Mise à jour — transformer une réponse Mio en action
+
+Commits : `33626f8`, `aed1bc6` sur `mio-core`.
+
+- Chaque réponse de l'assistant propose désormais une action explicite « Enregistrer comme tâche ».
+- Le clic crée une tâche dans le projet actuellement sélectionné, avec le texte complet de la réponse conservé comme description et une confiance `unverified` / vérification `to_check` : la proposition n'est pas présentée comme un fait validé.
+- Si la mémoire cloud est connectée, la synchronisation existante enregistre la tâche ; sinon, elle reste locale et peut être transférée ultérieurement. Aucune écriture n'est déclenchée par la simple génération d'une réponse.
+- Le titre est extrait de la première ligne utile et plafonné ; la tâche reste modifiable et supprimable dans l'espace de travail.
+- Ce premier mécanisme enregistre une proposition entière comme tâche. Il ne découpe pas encore automatiquement une réponse en plusieurs tâches indépendantes, ne lance pas d'actions externes et n'exécute pas de modifications sans validation humaine.
