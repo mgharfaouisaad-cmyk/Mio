@@ -9,7 +9,7 @@ type Project = { id: string; name: string };
 type Dossier = { id: string; title: string; description: string | null; status: string; project_id: string | null; content: Record<string, unknown> };
 type Memory = { id: string; title: string; content: string; category: string; confidence: string; status: "active" | "archived" | "superseded"; project_id: string | null; source_id: string | null };
 type Source = { id: string; title: string; source_type: string; source_uri: string | null; excerpt: string | null; project_id: string | null; dossier_id: string | null };
-type DocumentRow = { id: string; filename: string; mime_type: string | null; size_bytes: number | null; storage_path: string; project_id: string | null; dossier_id: string | null; source_id: string | null };
+type DocumentRow = { id: string; filename: string; mime_type: string | null; size_bytes: number | null; storage_path: string; project_id: string | null; dossier_id: string | null; source_id: string | null; metadata?: { extraction?: { status?: string; character_count?: number; chunk_count?: number; extracted_text?: string } } };
 type WorkItem = { id: string; title: string; content: string | null; kind: string; status: string; project_id: string | null; dossier_id: string | null; source_id: string | null; created_at: string; metadata: Record<string, unknown> };
 type ActivityRow = { id: number; project_id: string | null; entity_type: string; entity_id: string | null; action: string; details: Record<string, unknown>; created_at: string };
 type Tab = "dossiers" | "memories" | "sources" | "documents";
@@ -72,7 +72,7 @@ export default function MioKnowledgeWorkspace() {
         db.from("dossiers").select("id,title,description,status,project_id,content").eq("owner_id", userId).order("updated_at", { ascending: false }),
         db.from("memories").select("id,title,content,category,confidence,status,project_id,source_id").eq("owner_id", userId).order("updated_at", { ascending: false }),
         db.from("sources").select("id,title,source_type,source_uri,excerpt,project_id,dossier_id").eq("owner_id", userId).order("captured_at", { ascending: false }),
-        db.from("documents").select("id,filename,mime_type,size_bytes,storage_path,project_id,dossier_id,source_id").eq("owner_id", userId).order("created_at", { ascending: false }),
+        db.from("documents").select("id,filename,mime_type,size_bytes,storage_path,project_id,dossier_id,source_id,metadata").eq("owner_id", userId).order("created_at", { ascending: false }),
         db.from("work_items").select("id,title,content,kind,status,project_id,dossier_id,source_id,created_at,metadata").eq("owner_id", userId).order("created_at", { ascending: false }),
         db.from("activity").select("id,project_id,entity_type,entity_id,action,details,created_at").eq("owner_id", userId).order("created_at", { ascending: false }).limit(40)
       ]);
@@ -211,8 +211,25 @@ export default function MioKnowledgeWorkspace() {
       }).select("id").single();
       if (record.error) throw record.error;
       await logActivity("document", record.data.id, "upload", { filename: file.name, size_bytes: file.size, source_id: sourceId });
-      setMessage("Document ajouté à l’espace privé Mio et enregistré comme source.");
-      resetForm(); await load();
+      resetForm();
+      const extractable = ["pdf", "txt", "docx", "xlsx", "pptx"].includes(extension);
+      if (extractable) {
+        try {
+          const extractionResponse = await fetch("/api/mio/documents/extract", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ documentId: record.data.id }),
+          });
+          const extractionResult = await extractionResponse.json() as { message?: string; error?: string };
+          if (!extractionResponse.ok) throw new Error(extractionResult.error || "Extraction indisponible.");
+          setMessage(extractionResult.message || "Document ajouté et analysé par Mio.");
+        } catch (extractionError) {
+          setMessage("Document privé enregistré. Extraction à relancer : " + (extractionError instanceof Error ? extractionError.message : "erreur inconnue."));
+        }
+      } else {
+        setMessage("Image privée enregistrée. L’OCR des images seules sera ajouté dans une étape dédiée.");
+      }
+      await load();
     } catch (e) {
       if (sourceId) await db.from("sources").delete().eq("id", sourceId).eq("owner_id", userId);
       if (uploadedPath) {
@@ -220,6 +237,23 @@ export default function MioKnowledgeWorkspace() {
         if (cleanup.error) setMessage("Échec partiel : l’import a été annulé, mais le nettoyage Storage doit être vérifié.");
       }
       setError(e instanceof Error ? e.message : "Téléversement impossible.");
+    } finally { setBusy(false); }
+  }
+
+  async function extractDocument(file: DocumentRow) {
+    setBusy(true); setError(""); setMessage("");
+    try {
+      const response = await fetch("/api/mio/documents/extract", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ documentId: file.id }),
+      });
+      const result = await response.json() as { message?: string; error?: string; characterCount?: number };
+      if (!response.ok) throw new Error(result.error || "Extraction du document impossible.");
+      setMessage(result.message || "Contenu du document traité.");
+      await load();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Extraction du document impossible.");
     } finally { setBusy(false); }
   }
 
@@ -397,7 +431,12 @@ export default function MioKnowledgeWorkspace() {
               {tab === "dossiers" && visibleDossiers.map(row => <article key={row.id} style={item}><div><strong>{row.title}</strong><p>{row.description || "Aucune description"}</p><small>{row.status}</small><div style={{ display: "flex", gap: 7, marginTop: 7 }}><button onClick={() => setSelectedDossierId(row.id)} style={btn}>Ouvrir</button><button onClick={() => void editRecord("dossiers", row)} style={btn}><Pencil size={13}/> Modifier</button></div></div><button aria-label="Supprimer le dossier" onClick={() => void removeRecord(tab, row.id)} style={iconBtn}><Trash2 size={15}/></button></article>)}
               {tab === "memories" && visibleMemories.map(row => <article key={row.id} style={item}><div><strong>{row.title}</strong><p>{row.content}</p><small>{row.category} · {row.confidence} · {row.status === "superseded" ? "remplacée" : row.status === "archived" ? "archivée" : "active"}{row.source_id ? " · Source liée : " + (sources.find(source => source.id === row.source_id)?.title ?? "source") : ""}</small><div style={{ display: "flex", gap: 7, flexWrap: "wrap", marginTop: 7 }}><button onClick={() => void editRecord("memories", row)} style={btn}><Pencil size={13}/> Modifier</button>{row.status === "active" && <button disabled={busy} onClick={() => void supersedeMemory(row)} style={btn}>Marquer remplacée</button>}</div></div><button aria-label="Supprimer la mémoire" onClick={() => void removeRecord(tab, row.id)} style={iconBtn}><Trash2 size={15}/></button></article>)}
               {tab === "sources" && visibleSources.map(row => <article key={row.id} style={item}><div><strong>{row.title}</strong><p>{row.excerpt || row.source_uri || "Source sans extrait"}</p><small>{row.source_type}{row.source_uri ? " · " + row.source_uri : ""}</small><div style={{ display: "flex", gap: 7, marginTop: 7 }}><button onClick={() => void openSource(row)} style={btn}><ExternalLink size={13}/> Ouvrir</button><button onClick={() => void editRecord("sources", row)} style={btn}><Pencil size={13}/> Modifier</button></div></div><button aria-label="Supprimer la source" onClick={() => void removeRecord(tab, row.id)} style={iconBtn}><Trash2 size={15}/></button></article>)}
-              {tab === "documents" && visibleDocuments.map(row => <article key={row.id} style={item}><div><strong>{row.filename}</strong><p>{row.mime_type || "Type inconnu"} · {row.size_bytes ? (row.size_bytes / 1024 / 1024).toFixed(2) + " Mo" : "Taille inconnue"}</p><button onClick={() => void openDocument(row)} style={{ ...btn, marginTop: 6 }}><ExternalLink size={14}/> Ouvrir (lien privé 60 s)</button></div><button aria-label="Supprimer le document" onClick={() => void removeRecord(tab, row.id)} style={iconBtn}><Trash2 size={15}/></button></article>)}
+              {tab === "documents" && visibleDocuments.map(row => {
+                const extraction = row.metadata?.extraction;
+                const extension = row.filename.split(".").pop()?.toLowerCase() ?? "";
+                const extractable = ["pdf", "txt", "docx", "xlsx", "pptx"].includes(extension);
+                return <article key={row.id} style={item}><div><strong>{row.filename}</strong><p>{row.mime_type || "Type inconnu"} · {row.size_bytes ? (row.size_bytes / 1024 / 1024).toFixed(2) + " Mo" : "Taille inconnue"}</p><small>{extraction?.status === "completed" ? "Texte extrait · " + (extraction.character_count ?? 0).toLocaleString("fr-FR") + " caractères" : extraction?.status === "empty" ? "Aucun texte détecté" : extraction?.status === "failed" ? "Extraction en échec" : extractable ? "Contenu à extraire" : "Image — OCR non disponible"}</small><div style={{ display: "flex", gap: 7, flexWrap: "wrap", marginTop: 7 }}><button onClick={() => void openDocument(row)} style={btn}><ExternalLink size={14}/> Ouvrir (lien privé 60 s)</button>{extractable && <button disabled={busy} onClick={() => void extractDocument(row)} style={btn}><RefreshCw size={13}/> {extraction?.status === "completed" ? "Réextraire" : "Extraire le texte"}</button>}</div></div><button aria-label="Supprimer le document" onClick={() => void removeRecord(tab, row.id)} style={iconBtn}><Trash2 size={15}/></button></article>;
+              })}
               {((tab === "dossiers" && !visibleDossiers.length) || (tab === "memories" && !visibleMemories.length) || (tab === "sources" && !visibleSources.length) || (tab === "documents" && !visibleDocuments.length)) && <p style={{ color: "#7b879a", fontSize: 14 }}>Aucun élément enregistré dans cette vue.</p>}
             </div>
           </div>
