@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "GENESIS CORE — Mio",
+  title: "Mio — Compagnon de travail",
   description: "Mio, compagnon de continuité et d'intelligence de travail.",
 };
 
