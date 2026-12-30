@@ -175,3 +175,12 @@ Commits complémentaires : `bff19f5`, `3c693ec` sur `mio-core`.
 - Le contrôle d'intégration réelle reste impossible à certifier : aucune clé `OPENAI_API_KEY` n'est configurée dans ce périmètre de travail et aucun test authentifié de bout en bout sur un déploiement n'a été exécuté. Ne pas demander à l'utilisateur de transmettre une clé dans le chat.
 - La PR #15 reste ouverte, en brouillon, non fusionnée. Aucun déploiement n'a été effectué. Aucun autre projet Supabase, dépôt, compte ou ressource externe n'a été touché.
 - Les propositions approuvées sont rapprochées des tâches présentes dans l'espace de travail chargé. Cette protection réduit les doublons dans l'état connu, mais ne constitue pas encore un registre d'approbation atomique multi-appareils : une évolution future devra persister l'identifiant de tâche approuvée dans les métadonnées du message ou via une relation dédiée.
+
+## Vérification de l'environnement Vercel — 30 décembre 2026
+
+- Le projet Vercel `genesis-benchmark` est bien lié au dépôt `mgharfaouisaad-cmyk/genesis-benchmark`. Les pushes sur `mio-core` ont généré automatiquement des déploiements Preview Vercel ; ce sont des previews, pas une mise en production.
+- Une Preview `READY` a été observée pour le commit `3c693ec6a6d3d4a6781b496767b27a2b6f75702f`. La protection SSO du projet est activée pour les déploiements non personnalisés ; le test navigateur authentifié n'a donc pas été réalisé depuis cet audit.
+- Les variables `NEXT_PUBLIC_SUPABASE_URL` et `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` existent pour la cible Preview de la branche `mio-core` et pointent vers le projet GENESIS/Mio `thrgplygafnwuntqyqoq`.
+- Aucune variable `OPENAI_API_KEY` n'apparaît dans les variables du projet Vercel. Aucun secret n'a été déchiffré, lu, créé ou modifié.
+- Conclusion opérationnelle : le code est compilable et une Preview est générée, mais l'assistant ne peut pas être testé de bout en bout tant qu'une clé OpenAI n'est pas ajoutée côté Vercel au périmètre Preview de `mio-core`. Ne jamais transmettre la clé dans la conversation ; l'ajouter directement dans Vercel comme variable chiffrée/sensitive.
+- Aucun déploiement Production, changement de domaine, modification d'environnement ou dépense IA n'a été déclenché par cette vérification.
