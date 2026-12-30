@@ -64,3 +64,24 @@ Contraintes vérifiées :
 - Pas de clé `service_role` côté client.
 - Pas de service IA payant, de dépense ou de changement de plan sans autorisation.
 - Ne pas déclarer une fonction terminée sans tests et vérification du résultat.
+
+
+## Livraison complémentaire — commit 7d0534d
+
+La page `/mio/knowledge` a été restructurée autour de `src/components/mio/knowledge-workspace.tsx`.
+
+Fonctions ajoutées ou renforcées :
+- Abonnement à `onAuthStateChange` et purge de l'état privé lors d'un changement de compte ou d'une déconnexion.
+- Filtres explicites `owner_id` sur les lectures et suppressions, en complément de RLS.
+- Modification des dossiers (titre, description, statut), mémoires (titre, contenu) et sources (titre, URL, extrait).
+- Liaison d'une mémoire à une source existante.
+- Import documentaire : validation MIME/extension et taille, chemin Storage préfixé par le propriétaire, création d'une source liée et métadonnées documentaires.
+- Ouverture des sources et documents depuis le détail d'un dossier.
+- Suppression des métadonnées avant le nettoyage Storage, afin d'éviter qu'une ligne de document pointe vers un objet déjà supprimé.
+
+Validation GitHub Actions, run 156 :
+- `npm install --no-audit --no-fund` : succès.
+- `npm run typecheck` : succès.
+- `npm run build` : succès.
+
+La prévisualisation Vercel reste soumise à la limite quotidienne de déploiements du compte. Le succès du build GitHub ne doit pas être présenté comme la confirmation d'un nouveau déploiement Vercel.
