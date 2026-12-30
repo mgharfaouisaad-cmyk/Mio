@@ -104,7 +104,7 @@ export async function POST(request: Request) {
     db.from("dossiers").select("id,project_id,title,description,status,content,updated_at").eq("project_id", contextProjectId).order("updated_at", { ascending: false }).limit(20),
     db.from("memories").select("id,project_id,source_id,title,content,category,confidence,status,verified_at,updated_at").eq("project_id", contextProjectId).order("updated_at", { ascending: false }).limit(30),
     db.from("sources").select("id,project_id,dossier_id,source_type,title,excerpt,captured_at").eq("project_id", contextProjectId).order("captured_at", { ascending: false }).limit(20),
-    db.from("documents").select("id,project_id,dossier_id,source_id,filename,mime_type,size_bytes,metadata,created_at").eq("project_id", contextProjectId).order("created_at", { ascending: false }).limit(20),
+    db.from("documents").select("id,project_id,dossier_id,source_id,filename,mime_type,size_bytes,metadata,created_at").eq("project_id", contextProjectId).order("created_at", { ascending: false }).limit(100),
     db.from("activity").select("entity_type,action,details,created_at,project_id").eq("project_id", contextProjectId).order("created_at", { ascending: false }).limit(20),
   ]);
 
