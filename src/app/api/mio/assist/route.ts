@@ -179,6 +179,11 @@ export async function POST(request: Request) {
     dossiers: (dossiers.data ?? []).map(row => ({ id: row.id, project_id: row.project_id, title: clip(row.title, 180), description: clip(row.description, 500), status: row.status, content: clip(row.content, 1200), updated_at: row.updated_at })),
     memories: (memories.data ?? []).map(row => ({ id: row.id, project_id: row.project_id, source_id: row.source_id, title: clip(row.title, 180), content: clip(row.content, 1000), category: row.category, confidence: row.confidence, status: row.status, verified_at: row.verified_at })),
     sources: (sources.data ?? []).map(row => ({ id: row.id, project_id: row.project_id, dossier_id: row.dossier_id, source_type: row.source_type, title: clip(row.title, 180), excerpt: clip(row.excerpt, 500), captured_at: row.captured_at })),
+    relevant_document_content: rankedDocumentContent.map(item => ({
+      document_id: item.documentId, filename: clip(item.filename, 180),
+      passage_index: item.chunkIndex, relevance_score: item.score, extraction_status: item.status,
+      extracted_text: clip(item.text, 1400),
+    })),
     documents: (documents.data ?? []).slice(0, 40).map(row => {
       const metadata = row.metadata && typeof row.metadata === "object" && !Array.isArray(row.metadata)
         ? row.metadata as Record<string, unknown> : {};
@@ -186,11 +191,6 @@ export async function POST(request: Request) {
         ? metadata.extraction as Record<string, unknown> : {};
       return { id: row.id, project_id: row.project_id, dossier_id: row.dossier_id, source_id: row.source_id, filename: clip(row.filename, 180), mime_type: row.mime_type, size_bytes: row.size_bytes, extraction_status: extraction.status ?? "pending", created_at: row.created_at };
     }),
-    relevant_document_content: rankedDocumentContent.map(item => ({
-      document_id: item.documentId, filename: clip(item.filename, 180),
-      passage_index: item.chunkIndex, relevance_score: item.score, extraction_status: item.status,
-      extracted_text: clip(item.text, 1400),
-    })),
     recent_activity: (activity.data ?? []).map(row => ({ entity_type: row.entity_type, action: row.action, details: row.details, created_at: row.created_at, project_id: row.project_id })),
   };
   const context = JSON.stringify(memoryContext).slice(0, 26000);
