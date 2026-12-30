@@ -61,7 +61,7 @@ export async function POST(request: Request) {
 
   const db = supabase.schema("mio");
   const { data: document, error: documentError } = await db.from("documents")
-    .select("id,owner_id,storage_path,filename,mime_type,size_bytes,source_id,metadata")
+    .select("id,owner_id,project_id,storage_path,filename,mime_type,size_bytes,source_id,metadata")
     .eq("id", body.documentId).eq("owner_id", user.id).maybeSingle();
   if (documentError) return NextResponse.json({ error: "Lecture du document impossible." }, { status: 503 });
   if (!document) return NextResponse.json({ error: "Document introuvable pour ce compte." }, { status: 404 });
@@ -134,7 +134,7 @@ export async function POST(request: Request) {
 
     await db.from("activity").insert({
       owner_id: user.id,
-      project_id: null,
+      project_id: document.project_id ?? null,
       entity_type: "document",
       entity_id: document.id,
       action: "extract_text",
