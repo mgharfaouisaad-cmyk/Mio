@@ -1,0 +1,62 @@
+import { NextResponse } from "next/server";
+import { getSupabaseServerClient } from "@/lib/supabase/server";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+export async function GET(request: Request) {
+  const supabase = await getSupabaseServerClient();
+  if (!supabase) return NextResponse.json({ error: "Backend GENESIS CORE non configuré." }, { status: 503 });
+  const { data: { user }, error: authError } = await supabase.auth.getUser();
+  if (authError || !user) return NextResponse.json({ error: "Authentification requise." }, { status: 401 });
+
+  const db = supabase.schema("mio");
+  const conversationId = new URL(request.url).searchParams.get("id");
+  if (conversationId) {
+    const { data: conversation, error: conversationError } = await db
+      .from("conversations")
+      .select("id,title,project_id,status,created_at,updated_at")
+      .eq("id", conversationId)
+      .maybeSingle();
+    if (conversationError) return NextResponse.json({ error: "Lecture de la conversation impossible." }, { status: 503 });
+    if (!conversation) return NextResponse.json({ error: "Conversation introuvable." }, { status: 404 });
+    const { data: messages, error: messagesError } = await db
+      .from("conversation_messages")
+      .select("id,role,content,metadata,created_at")
+      .eq("conversation_id", conversationId)
+      .order("created_at", { ascending: true })
+      .limit(200);
+    if (messagesError) return NextResponse.json({ error: "Lecture des messages impossible." }, { status: 503 });
+    return NextResponse.json({ conversation, messages: messages ?? [] });
+  }
+
+  const { data, error } = await db
+    .from("conversations")
+    .select("id,title,project_id,status,created_at,updated_at")
+    .eq("status", "active")
+    .order("updated_at", { ascending: false })
+    .limit(50);
+  if (error) return NextResponse.json({ error: "Liste des conversations indisponible. La migration Mio doit être appliquée." }, { status: 503 });
+  return NextResponse.json({ conversations: data ?? [] });
+}
+
+export async function POST(request: Request) {
+  const supabase = await getSupabaseServerClient();
+  if (!supabase) return NextResponse.json({ error: "Backend GENESIS CORE non configuré." }, { status: 503 });
+  const { data: { user }, error: authError } = await supabase.auth.getUser();
+  if (authError || !user) return NextResponse.json({ error: "Authentification requise." }, { status: 401 });
+
+  let body: { title?: unknown; projectId?: unknown };
+  try { body = await request.json() as typeof body; }
+  catch { return NextResponse.json({ error: "Corps JSON invalide." }, { status: 400 }); }
+  const title = typeof body.title === "string" ? body.title.trim().slice(0, 240) : "";
+  const projectId = typeof body.projectId === "string" && body.projectId ? body.projectId : null;
+  if (!title) return NextResponse.json({ error: "Un titre est requis." }, { status: 400 });
+
+  const { data, error } = await supabase.schema("mio").from("conversations")
+    .insert({ owner_id: user.id, project_id: projectId, title })
+    .select("id,title,project_id,status,created_at,updated_at")
+    .single();
+  if (error) return NextResponse.json({ error: "Création impossible. Vérifie la migration et les droits du projet." }, { status: 503 });
+  return NextResponse.json({ conversation: data }, { status: 201 });
+}
