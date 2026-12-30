@@ -464,7 +464,7 @@ export default function MioWorkspace() {
       setCloudMessage("Sélectionne d'abord un projet GENESIS pour enregistrer cette action.");
       return;
     }
-    const firstLine = content.split("\\n").map(line => line.replace(/^#+\\s*|^[-*]\\s*/, "").trim()).find(Boolean) ?? "Plan de travail proposé par Mio";
+    const firstLine = content.split("\n").map(line => line.replace(/^#+\s*|^[-*]\s*/, "").trim()).find(Boolean) ?? "Plan de travail proposé par Mio";
     const title = (firstLine.length > 92 ? firstLine.slice(0, 89) + "…" : firstLine) || "Plan de travail proposé par Mio";
     const entry: Entry = {
       id: crypto.randomUUID(), projectId: active, kind: "task", title: title.startsWith("Plan Mio") ? title : "Plan Mio — " + title,
