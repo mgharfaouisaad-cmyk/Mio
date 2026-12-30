@@ -44,10 +44,13 @@ export async function POST(request: Request) {
   const db = supabase.schema("mio");
   const replayExistingRequest = async () => {
     const { data: existing, error: existingError } = await db.from("conversation_messages")
-      .select("id,conversation_id,metadata").eq("owner_id", user.id).eq("role", "user")
+      .select("id,conversation_id,content,metadata").eq("owner_id", user.id).eq("role", "user")
       .contains("metadata", { request_id: requestId }).maybeSingle();
     if (existingError) return NextResponse.json({ error: "Vérification de la tentative précédente impossible." }, { status: 503 });
     if (!existing) return null;
+    if (existing.content !== body.message.trim()) {
+      return NextResponse.json({ error: "Cet identifiant de requête est déjà associé à un autre message." }, { status: 409 });
+    }
     const metadata = existing.metadata && typeof existing.metadata === "object" ? existing.metadata as Record<string, unknown> : {};
     if (metadata.delivery_status !== "completed") {
       return NextResponse.json({ error: metadata.delivery_status === "failed"
