@@ -5,7 +5,7 @@ export type MioEntryRecord = { id: string; projectId: string; kind: "task" | "no
 
 function requireClient() {
   const client = getSupabaseBrowserClient();
-  if (!client) throw new Error("Backend GENESIS CORE non configuré.");
+  if (!client) throw new Error("Backend Mio non configuré.");
   return client;
 }
 
