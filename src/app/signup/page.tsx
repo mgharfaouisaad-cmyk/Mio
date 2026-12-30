@@ -31,7 +31,7 @@ export default function SignupPage() {
         email: email.trim().toLowerCase(),
         password,
         options: {
-          emailRedirectTo: window.location.origin,
+          emailRedirectTo: `${window.location.origin}/auth/callback?next=%2Fmio`,
           data: {
             full_name: fullName.trim(),
           }
@@ -54,7 +54,7 @@ export default function SignupPage() {
     <header className="topbar">
       <Link className="brand" href="/"><span className="brandmark">M</span><span>MIO</span></Link>
       <span className="topnote">Créer un compte Mio</span>
-      <Link className="status" href="/">Retour à l’accueil</Link>
+      <Link className="status" href="/mio">Retour à Mio</Link>
     </header>
     <div className="eyebrow">MIO / Inscription</div>
     <section className="hero" style={{paddingBottom:20}}>
