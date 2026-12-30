@@ -29,6 +29,7 @@ export default function MioKnowledgeWorkspace() {
   const client = getSupabaseBrowserClient();
   const [userId, setUserId] = useState("");
   const activeUserIdRef = useRef("");
+  const loadGenerationRef = useRef(0);
   const [email, setEmail] = useState("");
   const [projects, setProjects] = useState<Project[]>([]);
   const [projectId, setProjectId] = useState("");
@@ -58,6 +59,8 @@ export default function MioKnowledgeWorkspace() {
   const db = client?.schema("mio");
 
   const clearPrivateData = useCallback(() => {
+    // Invalidate any in-flight request before clearing the previous account's private data.
+    loadGenerationRef.current += 1;
     setProjects([]); setProjectId(""); setDossiers([]); setMemories([]);
     setSources([]); setDocuments([]); setWorkItems([]); setActivity([]); setSelectedDossierId("");
   }, []);
@@ -65,6 +68,7 @@ export default function MioKnowledgeWorkspace() {
   const load = useCallback(async () => {
     if (!client || !userId) return;
     const db = client.schema("mio");
+    const generation = ++loadGenerationRef.current;
     setBusy(true); setError("");
     try {
       const [p, d, m, s, f, w, a] = await Promise.all([
@@ -76,6 +80,7 @@ export default function MioKnowledgeWorkspace() {
         db.from("work_items").select("id,title,content,kind,status,project_id,dossier_id,source_id,created_at,metadata").eq("owner_id", userId).order("created_at", { ascending: false }),
         db.from("activity").select("id,project_id,entity_type,entity_id,action,details,created_at").eq("owner_id", userId).order("created_at", { ascending: false }).limit(40)
       ]);
+      if (generation !== loadGenerationRef.current) return;
       for (const result of [p, d, m, s, f, w, a]) if (result.error) throw result.error;
       const nextDossiers = (d.data ?? []) as Dossier[];
       setProjects((p.data ?? []) as Project[]); setDossiers(nextDossiers);
@@ -84,8 +89,11 @@ export default function MioKnowledgeWorkspace() {
       if (!projectId && p.data?.length) setProjectId(p.data[0].id);
       if (selectedDossierId && !nextDossiers.some(row => row.id === selectedDossierId)) setSelectedDossierId("");
       setMessage("Mémoire Mio actualisée.");
-    } catch (e) { setError(e instanceof Error ? e.message : "Lecture de la mémoire impossible."); }
-    finally { setBusy(false); }
+    } catch (e) {
+      if (generation === loadGenerationRef.current) setError(e instanceof Error ? e.message : "Lecture de la mémoire impossible.");
+    } finally {
+      if (generation === loadGenerationRef.current) setBusy(false);
+    }
   }, [client, userId, projectId, selectedDossierId]);
 
   useEffect(() => {
