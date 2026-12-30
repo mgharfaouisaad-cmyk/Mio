@@ -5,10 +5,11 @@ import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { ArrowLeft, FileText, FolderOpen, Link2, Plus, Trash2, Upload, Brain, ExternalLink, RefreshCw } from "lucide-react";
 
 type Project = { id: string; name: string };
-type Dossier = { id: string; title: string; description: string | null; status: string; project_id: string | null };
+type Dossier = { id: string; title: string; description: string | null; status: string; project_id: string | null; content: Record<string, unknown> };
 type Memory = { id: string; title: string; content: string; category: string; confidence: string; project_id: string | null };
 type Source = { id: string; title: string; source_type: string; source_uri: string | null; excerpt: string | null; project_id: string | null; dossier_id: string | null };
 type DocumentRow = { id: string; filename: string; mime_type: string | null; size_bytes: number | null; storage_path: string; project_id: string | null; dossier_id: string | null };
+type WorkItem = { id: string; title: string; content: string | null; kind: string; status: string; project_id: string | null; dossier_id: string | null; source_id: string | null; created_at: string };
 type Tab = "dossiers" | "memories" | "sources" | "documents";
 const BUCKET = "mio-private-documents";
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
@@ -21,6 +22,8 @@ export default function MioKnowledgePage() {
   const [projectId, setProjectId] = useState("");
   const [tab, setTab] = useState<Tab>("dossiers");
   const [dossiers, setDossiers] = useState<Dossier[]>([]);
+  const [workItems, setWorkItems] = useState<WorkItem[]>([]);
+  const [selectedDossierId, setSelectedDossierId] = useState("");
   const [memories, setMemories] = useState<Memory[]>([]);
   const [sources, setSources] = useState<Source[]>([]);
   const [documents, setDocuments] = useState<DocumentRow[]>([]);
@@ -45,24 +48,27 @@ export default function MioKnowledgePage() {
     if (!client || !db || !userId) return;
     setBusy(true); setError("");
     try {
-      const [p, d, m, s, f] = await Promise.all([
+      const [p, d, m, s, f, w] = await Promise.all([
         db.from("projects").select("id,name").order("created_at", { ascending: true }),
-        db.from("dossiers").select("id,title,description,status,project_id").order("updated_at", { ascending: false }),
+        db.from("dossiers").select("id,title,description,status,project_id,content").order("updated_at", { ascending: false }),
         db.from("memories").select("id,title,content,category,confidence,project_id").eq("status", "active").order("updated_at", { ascending: false }),
         db.from("sources").select("id,title,source_type,source_uri,excerpt,project_id,dossier_id").order("captured_at", { ascending: false }),
-        db.from("documents").select("id,filename,mime_type,size_bytes,storage_path,project_id,dossier_id").order("created_at", { ascending: false })
+        db.from("documents").select("id,filename,mime_type,size_bytes,storage_path,project_id,dossier_id").order("created_at", { ascending: false }),
+        db.from("work_items").select("id,title,content,kind,status,project_id,dossier_id,source_id,created_at").order("created_at", { ascending: false })
       ]);
-      for (const result of [p,d,m,s,f]) if (result.error) throw result.error;
+      for (const result of [p,d,m,s,f,w]) if (result.error) throw result.error;
       setProjects((p.data ?? []) as Project[]);
       setDossiers((d.data ?? []) as Dossier[]);
       setMemories((m.data ?? []) as Memory[]);
       setSources((s.data ?? []) as Source[]);
       setDocuments((f.data ?? []) as DocumentRow[]);
+      setWorkItems((w.data ?? []) as WorkItem[]);
+      if (!selectedDossierId && d.data?.length) setSelectedDossierId(d.data[0].id);
       if (!projectId && p.data?.length) setProjectId(p.data[0].id);
       setMessage("Mémoire Mio actualisée.");
     } catch (e) { setError(e instanceof Error ? e.message : "Lecture de la mémoire impossible."); }
     finally { setBusy(false); }
-  }, [client, userId, projectId]);
+  }, [client, userId, projectId, selectedDossierId]);
 
   useEffect(() => {
     if (!client) { setError("Configuration Supabase absente."); return; }
@@ -87,7 +93,7 @@ export default function MioKnowledgePage() {
     if (!db || !userId || !projectId || !title.trim()) return;
     setBusy(true); setError("");
     const { data, error } = await db.from("dossiers").insert({ owner_id: userId, project_id: projectId, title: title.trim(), description: description.trim() || null }).select("id").single();
-    if (error) setError(error.message); else { await logActivity("dossier", data.id, "create", { title: title.trim() }); resetForm(); await load(); }
+    if (error) setError(error.message); else { setSelectedDossierId(data.id); await logActivity("dossier", data.id, "create", { title: title.trim() }); resetForm(); await load(); }
     setBusy(false);
   }
 
@@ -143,6 +149,7 @@ export default function MioKnowledgePage() {
         const result = await db.from("documents").delete().eq("id", id); if (result.error) throw result.error;
       } else if (type === "dossiers") {
         const result = await db.from("dossiers").delete().eq("id", id); if (result.error) throw result.error;
+        if (selectedDossierId === id) setSelectedDossierId("");
       } else if (type === "memories") {
         const result = await db.from("memories").delete().eq("id", id); if (result.error) throw result.error;
       } else {
@@ -155,6 +162,11 @@ export default function MioKnowledgePage() {
   }
 
   const selectedProject = projects.find(p => p.id === projectId);
+  const selectedDossier = dossiers.find(d => d.id === selectedDossierId);
+  const dossierWorkItems = workItems.filter(item => item.dossier_id === selectedDossierId);
+  const dossierMemories = memories.filter(item => item.project_id === selectedDossier?.project_id);
+  const dossierSources = sources.filter(item => item.dossier_id === selectedDossierId);
+  const dossierDocuments = documents.filter(item => item.dossier_id === selectedDossierId);
   const visibleDossiers = dossiers.filter(x => !projectId || x.project_id === projectId);
   const visibleMemories = memories.filter(x => !projectId || x.project_id === projectId || x.project_id === null);
   const visibleSources = sources.filter(x => !projectId || x.project_id === projectId || x.project_id === null);
@@ -177,6 +189,22 @@ export default function MioKnowledgePage() {
           <span style={{fontSize:13,color:"#687895"}}>{selectedProject?.name || "Vue transversale"}</span>
         </section>
         <nav style={{display:"flex",gap:8,flexWrap:"wrap",marginBottom:18}}>{tabs.map(t=><button key={t.id} onClick={()=>{setTab(t.id);resetForm();}} style={{...btn,background:tab===t.id?"#172f55":"white",color:tab===t.id?"white":"#33415b",borderColor:tab===t.id?"#172f55":"#dce3ed"}}><t.icon size={15}/>{t.label}</button>)}</nav>
+        {tab === "dossiers" && selectedDossier && <section style={{...panel,marginBottom:18}}>
+          <div style={{display:"flex",justifyContent:"space-between",gap:12,alignItems:"flex-start",flexWrap:"wrap"}}>
+            <div><div style={{fontSize:11,fontWeight:800,letterSpacing:".1em",color:"#687895"}}>DOSSIER CLOUD · DONNÉES REÇUES DE SUPABASE</div><h2 style={{fontSize:20,margin:"7px 0"}}>{selectedDossier.title}</h2><p style={{margin:0,color:"#687895"}}>{selectedDossier.description || "Aucune description enregistrée"} · {selectedDossier.status}</p></div>
+            <button onClick={()=>setSelectedDossierId("")} style={btn}>Fermer</button>
+          </div>
+          <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(130px,1fr))",gap:10,marginTop:16}}>
+            <div><strong>{dossierWorkItems.length}</strong><div style={{fontSize:12,color:"#687895"}}>Éléments de travail</div></div>
+            <div><strong>{dossierMemories.length}</strong><div style={{fontSize:12,color:"#687895"}}>Mémoires du projet</div></div>
+            <div><strong>{dossierSources.length}</strong><div style={{fontSize:12,color:"#687895"}}>Sources liées</div></div>
+            <div><strong>{dossierDocuments.length}</strong><div style={{fontSize:12,color:"#687895"}}>Documents liés</div></div>
+          </div>
+          {selectedDossier.content && Object.keys(selectedDossier.content).length > 0 ? <pre style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere",background:"#f7f9fc",padding:12,borderRadius:10,fontSize:12,marginTop:14}}>{JSON.stringify(selectedDossier.content,null,2)}</pre> : <p style={{fontSize:13,color:"#687895",marginTop:14}}>Aucun contenu structuré n’est encore enregistré dans ce dossier.</p>}
+          {dossierWorkItems.length > 0 && <div style={{marginTop:14}}><strong>Travail en cours</strong>{dossierWorkItems.map(item=><div key={item.id} style={{padding:"9px 0",borderBottom:"1px solid #edf0f5"}}><strong>{item.title}</strong><p style={{margin:"4px 0",fontSize:13,color:"#687895"}}>{item.content || "Sans détail"} · {item.status}</p></div>)}</div>}
+          {dossierSources.length > 0 && <div style={{marginTop:14}}><strong>Sources</strong>{dossierSources.map(source=><p key={source.id} style={{fontSize:13,margin:"7px 0"}}>{source.title} · {source.source_type}</p>)}</div>}
+          {dossierDocuments.length > 0 && <div style={{marginTop:14}}><strong>Documents</strong>{dossierDocuments.map(file=><p key={file.id} style={{fontSize:13,margin:"7px 0"}}>{file.filename}</p>)}</div>}
+        </section>}
         {error && <div role="alert" style={{...panel,borderColor:"#f1b7b7",color:"#9b2525",marginBottom:14}}>{error}</div>}
         {message && <p role="status" style={{color:"#496b55",fontSize:13}}>{message}</p>}
         <section style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(min(100%,320px),1fr))",gap:16,alignItems:"start"}}>
@@ -191,7 +219,7 @@ export default function MioKnowledgePage() {
           <div style={panel}>
             <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,marginBottom:14}}><h2 style={{fontSize:17,margin:0}}>{tabs.find(t=>t.id===tab)?.label} enregistrés</h2><span style={{fontSize:12,color:"#687895"}}>{tab==="dossiers"?visibleDossiers.length:tab==="memories"?visibleMemories.length:tab==="sources"?visibleSources.length:visibleDocuments.length} élément(s)</span></div>
             <div style={{display:"grid",gap:10}}>
-              {tab==="dossiers" && visibleDossiers.map(x=><article key={x.id} style={item}><div><strong>{x.title}</strong><p>{x.description || "Aucune description"}</p><small>{x.status}</small></div><button aria-label="Supprimer le dossier" onClick={()=>void removeRecord(tab,x.id)} style={iconBtn}><Trash2 size={15}/></button></article>)}
+              {tab==="dossiers" && visibleDossiers.map(x=><article key={x.id} style={item}><div><strong>{x.title}</strong><p>{x.description || "Aucune description"}</p><small>{x.status}</small><div><button onClick={()=>setSelectedDossierId(x.id)} style={{...btn,marginTop:7}}>Ouvrir le dossier</button></div></div><button aria-label="Supprimer le dossier" onClick={()=>void removeRecord(tab,x.id)} style={iconBtn}><Trash2 size={15}/></button></article>)}
               {tab==="memories" && visibleMemories.map(x=><article key={x.id} style={item}><div><strong>{x.title}</strong><p>{x.content}</p><small>{x.category} · {x.confidence}</small></div><button aria-label="Supprimer la mémoire" onClick={()=>void removeRecord(tab,x.id)} style={iconBtn}><Trash2 size={15}/></button></article>)}
               {tab==="sources" && visibleSources.map(x=><article key={x.id} style={item}><div><strong>{x.title}</strong><p>{x.excerpt || x.source_uri || "Source sans extrait"}</p><small>{x.source_type}{x.source_uri ? " · " + x.source_uri : ""}</small></div><button aria-label="Supprimer la source" onClick={()=>void removeRecord(tab,x.id)} style={iconBtn}><Trash2 size={15}/></button></article>)}
               {tab==="documents" && visibleDocuments.map(x=><article key={x.id} style={item}><div><strong>{x.filename}</strong><p>{x.mime_type || "Type inconnu"} · {x.size_bytes ? (x.size_bytes/1024/1024).toFixed(2)+" Mo" : "Taille inconnue"}</p><button onClick={()=>void openDocument(x)} style={{...btn,marginTop:6}}><ExternalLink size={14}/> Ouvrir (lien privé 60 s)</button></div><button aria-label="Supprimer le document" onClick={()=>void removeRecord(tab,x.id)} style={iconBtn}><Trash2 size={15}/></button></article>)}
