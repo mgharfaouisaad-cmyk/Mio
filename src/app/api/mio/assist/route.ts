@@ -57,6 +57,9 @@ export async function POST(request: Request) {
       .select("id,title,project_id").eq("status", "active");
     if (typeof body.projectId === "string" && body.projectId) {
       activeQuery = activeQuery.eq("project_id", body.projectId);
+    } else {
+      // Never silently resume the latest conversation from an arbitrary project.
+      activeQuery = activeQuery.is("project_id", null);
     }
     const { data, error } = await activeQuery
       .order("updated_at", { ascending: false }).limit(1).maybeSingle();
