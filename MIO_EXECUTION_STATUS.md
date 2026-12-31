@@ -3,7 +3,7 @@
 Dernière mise à jour : 31 décembre 2026  
 Dépôt : `mgharfaouisaad-cmyk/genesis-benchmark`  
 Branche : `mio-core`  
-HEAD actuel : `70ca12688bb57dec29577de302106a59c36358d5`  
+HEAD actuel : `609123b31d99bd917c553d86e3e2b79e20d677c0`  
 PR : #15, ouverte en brouillon, non fusionnée.
 
 ## Garde-fous actifs
@@ -95,5 +95,13 @@ Après validation CI du moteur de rappel, reconstituer les migrations exactes du
 - Le test d'isolation inclut désormais un contrôle statique des dossiers Mio pour interdire les clients et variables Supabase génériques de compatibilité Benchmark.
 - Aucun test d'intégration Supabase, RLS multi-comptes, Storage réel ou restauration après redémarrage n'a été exécuté : le backend dédié est toujours absent.
 
-## Prochaine action exacte
+
+## Lot 4 — précision du rappel lexical
+- Le score lexical compare désormais les tokens normalisés complets au lieu de rechercher une sous-chaîne ; cela évite par exemple qu'une recherche `art` corresponde au mot `partage`.
+- Un test unitaire couvre explicitement ce faux positif.
+- Les workflows push et pull request sur le commit `609123b31d99bd917c553d86e3e2b79e20d677c0` ont tous réussi : runs `53020819369`, `53020819470` et `53020813436`.
+- Installation, TypeScript, test d'isolation, smoke test documentaire, tests de rappel et build de production : succès.
+- Limite : rappel lexical sur un ensemble candidat borné ; aucune recherche sémantique ni exhaustivité du corpus n'est démontrée.
+
+## Prochaine action exacte## Prochaine action exacte
 Reconstituer les migrations exactes du schéma `mio.*` réellement attendu à partir de sources fiables, puis concevoir une synchronisation atomique avec détection de conflits multi-appareils. Ensuite, implémenter les tests de persistance mémoire, sauvegarde/restauration et reprise après redémarrage. Ne pas utiliser le projet Supabase partagé, ne pas engager de dépense, ne pas fusionner et ne pas publier en Production.
