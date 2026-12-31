@@ -3,7 +3,7 @@
 Dernière mise à jour : 31 décembre 2026  
 Dépôt : `mgharfaouisaad-cmyk/genesis-benchmark`  
 Branche : `mio-core`  
-HEAD actuel : `609123b31d99bd917c553d86e3e2b79e20d677c0`  
+HEAD actuel : `1831e7857421a4c7d4bdd9bc570debc821ab5427`  
 PR : #15, ouverte en brouillon, non fusionnée.
 
 ## Garde-fous actifs
@@ -103,5 +103,11 @@ Après validation CI du moteur de rappel, reconstituer les migrations exactes du
 - Installation, TypeScript, test d'isolation, smoke test documentaire, tests de rappel et build de production : succès.
 - Limite : rappel lexical sur un ensemble candidat borné ; aucune recherche sémantique ni exhaustivité du corpus n'est démontrée.
 
-## Prochaine action exacte## Prochaine action exacte
-Reconstituer les migrations exactes du schéma `mio.*` réellement attendu à partir de sources fiables, puis concevoir une synchronisation atomique avec détection de conflits multi-appareils. Ensuite, implémenter les tests de persistance mémoire, sauvegarde/restauration et reprise après redémarrage. Ne pas utiliser le projet Supabase partagé, ne pas engager de dépense, ne pas fusionner et ne pas publier en Production.
+## Lot 5 — inventaire du contrat de schéma applicatif
+- Ajout de `docs/MIO-SCHEMA-CONTRACT-DRAFT.md`, document explicitement non exécutable qui inventorie les tables/colonnes demandées par le code et les contraintes de sécurité/relations à vérifier.
+- Vérification des quatre migrations versionnées : `0001`/`0002` décrivent l'ancienne structure `public.gc_*`; `0003` suppose que `mio.projects(id, owner_id)` existe déjà; `0004` ajoute uniquement l'index d'idempotence des messages.
+- Le dépôt ne contient donc toujours pas les migrations de fondation exactes de `mio.projects`, `work_items`, `dossiers`, `memories`, `sources`, `documents` et `activity`. Le contrat dérivé du code ne remplace pas une source SQL validée.
+- Aucune migration n'a été générée ou appliquée ; aucune base distante n'a été consultée ni modifiée pour ce lot.
+
+## Prochaine action exacte
+Récupérer les migrations SQL exactes validées ou une exportation de schéma depuis une infrastructure exclusivement Mio, puis comparer chaque objet au contrat `docs/MIO-SCHEMA-CONTRACT-DRAFT.md`. Tant que cette preuve n'existe pas, ne pas appliquer SQL et ne pas coder de verrouillage optimiste multi-appareils sur des colonnes/triggers supposés. Continuer ensuite avec une écriture atomique anti-écrasement et des tests de persistance, sauvegarde/restauration et reprise après redémarrage. Ne pas utiliser le projet Supabase partagé, ne pas engager de dépense, ne pas fusionner et ne pas publier en Production.
