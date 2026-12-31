@@ -21,3 +21,14 @@ test("project records may cite their own or account-level sources, never another
   assert.equal(isMioSourceLinkAllowed(null, "project-a"), true);
   assert.equal(isMioSourceLinkAllowed("project-b", "project-a"), false);
 });
+
+import { isMioConversationReplayAllowed } from "../src/lib/mio/scope-guards.mjs";
+
+test("idempotent conversation replay stays within the requested project and thread", () => {
+  assert.equal(isMioConversationReplayAllowed("thread-a", "project-a", "thread-a", "project-a"), true);
+  assert.equal(isMioConversationReplayAllowed("thread-a", "project-a", null, "project-a"), true);
+  assert.equal(isMioConversationReplayAllowed("thread-a", null, null, null), true);
+  assert.equal(isMioConversationReplayAllowed("thread-a", "project-b", null, "project-a"), false);
+  assert.equal(isMioConversationReplayAllowed("thread-a", "project-a", "thread-b", "project-a"), false);
+  assert.equal(isMioConversationReplayAllowed("thread-a", "project-a", null, null), false);
+});
