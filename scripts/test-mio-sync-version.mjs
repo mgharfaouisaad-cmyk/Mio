@@ -48,7 +48,7 @@ test("conversation history restores chronological order and reconciles durable r
   ];
   const result = reconcileMioConversationHistory(newestFirst);
   assert.deepEqual(result.map(message => message.id), [
-    "assistant-1", "user-1", "user-2", "assistant-2", "user-3",
+    "user-1", "assistant-1", "user-2", "assistant-2", "user-3",
   ]);
   assert.equal(result.find(message => message.id === "user-2").metadata.delivery_status, "completed");
   assert.equal(result.find(message => message.id === "user-2").metadata.custom, "keep");
