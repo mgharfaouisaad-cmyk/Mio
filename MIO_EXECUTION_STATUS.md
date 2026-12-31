@@ -3,7 +3,7 @@
 Dernière mise à jour : 31 décembre 2026  
 Dépôt : `mgharfaouisaad-cmyk/genesis-benchmark`  
 Branche : `mio-core`  
-HEAD actuel : `ce642a068896c6d45d3f8ceac607c7fde714afbf`  
+Dernier commit applicatif validé : `ce642a068896c6d45d3f8ceac607c7fde714afbf`  
 PR : #15, ouverte en brouillon, non fusionnée.
 
 ## Garde-fous actifs
