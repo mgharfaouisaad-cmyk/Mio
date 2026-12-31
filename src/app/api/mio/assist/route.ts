@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
+import { getMioQueryTerms, normalizeMioSearchText, rankMioRecords } from "@/lib/mio/retrieval.mjs";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -169,18 +170,8 @@ export async function POST(request: Request) {
   const queryErrors = [projects, workItems, dossiers, memories, sources, documents, activity].filter(result => result.error);
   if (queryErrors.length) return NextResponse.json({ error: "Lecture de la mémoire persistante Mio impossible. Vérifie le schéma et les droits RLS." }, { status: 503 });
 
-  const normalizeSearchText = (value: string) => value
-    .toLocaleLowerCase("fr")
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^\p{L}\p{N}]+/gu, " ")
-    .trim();
-  const stopWords = new Set(["avec", "dans", "pour", "estce", "comment", "faire", "cette", "cela", "document", "quel", "quelle", "quels", "quelles", "mon", "ma", "mes", "les", "des", "une", "qui", "que", "quoi", "sur", "par", "aux", "plus", "moins"]);
-  const queryTerms = Array.from(new Set(
-    (normalizeSearchText(body.message).match(/[\p{L}\p{N}]{3,}/gu) ?? [])
-      .filter(term => !stopWords.has(term))
-  )).slice(0, 18);
-  const normalizedQuery = normalizeSearchText(body.message);
+  const queryTerms = getMioQueryTerms(body.message);
+  const normalizedQuery = normalizeMioSearchText(body.message);
   const passageCandidates = (documents.data ?? []).flatMap(row => {
     const metadata = row.metadata && typeof row.metadata === "object" && !Array.isArray(row.metadata)
       ? row.metadata as Record<string, unknown> : {};
@@ -197,10 +188,10 @@ export async function POST(request: Request) {
         ? Array.from({ length: Math.ceil(part.length / 1400) }, (_, index) => part.slice(index * 1400, (index + 1) * 1400))
         : [part]);
     const filename = String(row.filename ?? "Document sans nom");
-    const normalizedFilename = normalizeSearchText(filename);
+    const normalizedFilename = normalizeMioSearchText(filename);
     const createdAt = new Date(row.created_at).getTime() || 0;
     return chunks.map((chunk, index) => {
-      const normalizedChunk = normalizeSearchText(chunk);
+      const normalizedChunk = normalizeMioSearchText(chunk);
       let score = 0;
       for (const term of queryTerms) {
         const occurrences = normalizedChunk.split(term).length - 1;
@@ -233,10 +224,11 @@ export async function POST(request: Request) {
 
   const memoryContext = {
     projects: (projects.data ?? []).map(row => ({ id: row.id, name: clip(row.name, 180), description: clip(row.description, 500), status: row.status })),
-    work_items: (workItems.data ?? []).map(row => ({ id: row.id, project_id: row.project_id, dossier_id: row.dossier_id, kind: row.kind, title: clip(row.title, 180), content: clip(row.content, 1200), status: row.status, priority: row.priority, due_at: row.due_at, metadata: clip(JSON.stringify(row.metadata ?? {}), 700), updated_at: row.updated_at })),
-    dossiers: (dossiers.data ?? []).map(row => ({ id: row.id, project_id: row.project_id, title: clip(row.title, 180), description: clip(row.description, 500), status: row.status, content: clip(row.content, 1200), updated_at: row.updated_at })),
-    memories: (memories.data ?? []).map(row => ({ id: row.id, project_id: row.project_id, source_id: row.source_id, title: clip(row.title, 180), content: clip(row.content, 1000), category: row.category, confidence: row.confidence, status: row.status, verified_at: row.verified_at })),
-    sources: (sources.data ?? []).map(row => ({ id: row.id, project_id: row.project_id, dossier_id: row.dossier_id, source_type: row.source_type, title: clip(row.title, 180), excerpt: clip(row.excerpt, 500), captured_at: row.captured_at })),
+    // Retrieve by relevance first, retaining a small recent fallback for continuity.
+    work_items: rankMioRecords(workItems.data ?? [], body.message, { title: 5, content: 2, kind: 1 }, 24, 4).map(row => ({ id: row.id, project_id: row.project_id, dossier_id: row.dossier_id, kind: row.kind, title: clip(row.title, 180), content: clip(row.content, 1200), status: row.status, priority: row.priority, due_at: row.due_at, metadata: clip(JSON.stringify(row.metadata ?? {}), 700), updated_at: row.updated_at })),
+    dossiers: rankMioRecords(dossiers.data ?? [], body.message, { title: 5, description: 2, content: 2 }, 16, 3).map(row => ({ id: row.id, project_id: row.project_id, title: clip(row.title, 180), description: clip(row.description, 500), status: row.status, content: clip(row.content, 1200), updated_at: row.updated_at })),
+    memories: rankMioRecords(memories.data ?? [], body.message, { title: 5, content: 3, category: 1 }, 24, 4).map(row => ({ id: row.id, project_id: row.project_id, source_id: row.source_id, title: clip(row.title, 180), content: clip(row.content, 1000), category: row.category, confidence: row.confidence, status: row.status, verified_at: row.verified_at })),
+    sources: rankMioRecords(sources.data ?? [], body.message, { title: 4, excerpt: 2, source_type: 1 }, 16, 3).map(row => ({ id: row.id, project_id: row.project_id, dossier_id: row.dossier_id, source_type: row.source_type, title: clip(row.title, 180), excerpt: clip(row.excerpt, 500), captured_at: row.captured_at })),
     relevant_document_content: rankedDocumentContent.map(item => ({
       document_id: item.documentId, filename: clip(item.filename, 180),
       passage_index: item.chunkIndex, relevance_score: item.score, extraction_status: item.status,

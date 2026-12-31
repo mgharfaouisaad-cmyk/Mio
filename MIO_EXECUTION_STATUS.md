@@ -76,3 +76,14 @@ Cette étape est remplacée par les addenda de vérification ci-dessous ; conser
 
 ## Prochaine action exacte
 Reconstituer le schéma de fondation Mio à partir de sources fiables et auditer le cycle de synchronisation pour concevoir une écriture atomique anti-écrasement multi-appareils. Ensuite, ajouter les tests de mémoire persistante, sauvegarde/restauration et reprise après redémarrage. Le provisionnement reste bloqué jusqu'à preuve d'une base dédiée et validation du coût ; aucun merge ni déploiement Production.
+
+
+## Lot 3 — rappel contextuel des mémoires
+- Ajout d'un moteur lexical déterministe et testable pour classer mémoires, tâches, dossiers et sources selon la demande, avec normalisation des accents français.
+- Les éléments pertinents passent avant les éléments récents sans correspondance ; un petit fallback récent préserve la continuité lorsque la requête ne correspond à rien.
+- Les niveaux de confiance, les sources et les frontières de projet restent inchangés ; les filtres d'appartenance sont appliqués avant le classement.
+- Tests unitaires Node intégrés à la CI. Vérification en attente sur le commit courant.
+- Cette recherche reste lexicale : elle ne constitue pas encore une recherche sémantique vectorielle ni une preuve de rappel en production.
+
+## Prochaine action exacte
+Après validation CI du moteur de rappel, reconstituer les migrations exactes du schéma Mio et concevoir l'écriture atomique anti-écrasement multi-appareils. L'inventaire Supabase accessible ne contient qu'un projet partagé interdit à Mio. Aucune migration, dépense, fusion ni publication Production.

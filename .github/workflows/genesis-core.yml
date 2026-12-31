@@ -18,4 +18,5 @@ jobs:
       - run: npm run typecheck
       - run: npm run test:mio-isolation
       - run: npm run test:documents
+      - run: npm run test:mio-retrieval
       - run: npm run build

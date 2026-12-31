@@ -24,5 +24,7 @@ jobs:
         run: npm run test:mio-isolation
       - name: Document extraction smoke test
         run: npm run test:documents
+      - name: Mio contextual retrieval tests
+        run: npm run test:mio-retrieval
       - name: Production build
         run: npm run build
