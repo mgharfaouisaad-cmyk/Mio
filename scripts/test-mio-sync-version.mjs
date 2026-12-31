@@ -40,11 +40,11 @@ test("entry fingerprints detect meaningful changes and normalize defaults", () =
 
 test("conversation history restores chronological order and reconciles durable replies", () => {
   const newestFirst = [
+    { id: "user-3", role: "user", content: "sans réponse", metadata: { delivery_status: "pending" } },
     { id: "assistant-2", role: "assistant", content: "réponse 2", metadata: { in_reply_to_message_id: "user-2" } },
     { id: "user-2", role: "user", content: "question 2", metadata: { request_id: "r2", delivery_status: "pending", custom: "keep" } },
-    { id: "user-1", role: "user", content: "question 1", metadata: { request_id: "r1", delivery_status: "completed" } },
     { id: "assistant-1", role: "assistant", content: "réponse 1", metadata: { in_reply_to_message_id: "user-1" } },
-    { id: "user-3", role: "user", content: "sans réponse", metadata: { delivery_status: "pending" } },
+    { id: "user-1", role: "user", content: "question 1", metadata: { request_id: "r1", delivery_status: "completed" } },
   ];
   const result = reconcileMioConversationHistory(newestFirst);
   assert.deepEqual(result.map(message => message.id), [
