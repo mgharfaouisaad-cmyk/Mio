@@ -26,7 +26,7 @@ PR : #15, ouverte en brouillon, non fusionnée.
 - Dépôt et branche de travail vérifiés.
 - Application Next.js / React / TypeScript présente.
 - Espace Mio, espace connaissances, dossiers, mémoires, sources, documents et conversations durables présents dans le code.
-- API assistant présente mais dépendante de `OPENAI_API_KEY`.
+- API assistant présente ; fournisseur désactivé par défaut, activation possible uniquement avec `MIO_AI_PROVIDER_ENABLED=true` et `MIO_OPENAI_API_KEY` dédiées.
 - Migrations de conversations et index d'idempotence présents dans le dépôt et listés dans l'historique distant partagé.
 - Inventaire Supabase démontre que l'ancien projet est partagé ; aucun nouveau projet dédié n'a été créé.
 - Aucun parcours authentifié E2E ni restauration réelle après redémarrage n'est prouvé.
@@ -178,3 +178,14 @@ Décision produit confirmée le 31 décembre 2026 :
 - Pas de fusion de bases, secrets, comptes, dépôts ou environnements.
 - Pas de fournisseur IA payant, mode LIVE, migration distante, dépense, merge ou déploiement Production sans accord explicite.
 - Ne jamais présenter les sorties MOCK d'EnterOS comme une intelligence réelle, ni les métriques Benchmark non approuvées comme comparables.
+
+
+## Lot 12 — fiabilité et testabilité de l'historique conversationnel
+- Extraction de la réconciliation de l'historique dans `src/lib/mio/conversation-history.mjs`, fonction pure sans dépendance Supabase.
+- La route GET des conversations délègue maintenant à ce module après lecture des 200 messages les plus récents, triés de façon déterministe en ordre descendant.
+- La fonction restaure l'ordre chronologique, reconnaît les réponses assistant durables via `in_reply_to_message_id`, et réconcilie `delivery_status` sans écraser les autres métadonnées.
+- Les entrées mal formées (metadata non objet) ne sont pas interprétées comme des liens de réponse.
+- Ajout de tests unitaires pour l'ordre, la réconciliation, la conservation des métadonnées, l'absence de mutation des entrées et les métadonnées mal formées.
+- Fichiers modifiés : `src/app/api/mio/conversations/route.ts`, `src/lib/mio/conversation-history.mjs`, `scripts/test-mio-sync-version.mjs`.
+- Le workflow push du commit `7853ef4ea11e41683bfbb93398b2b77581423a4a` est en attente dans GitHub Actions au dernier contrôle ; ne pas déclarer le lot validé avant la fin du workflow.
+- Aucun backend, secret, service payant, environnement Preview ou production n'a été modifié.
