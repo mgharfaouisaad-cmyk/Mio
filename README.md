@@ -37,7 +37,8 @@ npm run dev
 ```
 
 ## IA et limites opérationnelles
-- L'assistant utilise actuellement l'API OpenAI Chat Completions et exige `OPENAI_API_KEY`.
+- L'assistant utilise l'API OpenAI Chat Completions uniquement si `MIO_AI_PROVIDER_ENABLED=true` et `MIO_OPENAI_API_KEY` sont tous deux configurés pour Mio.
+- Le fournisseur est désactivé par défaut ; une variable générique `OPENAI_API_KEY` est ignorée. L'activation explicite peut entraîner des coûts et ne doit intervenir qu'après autorisation.
 - Aucune clé n'est incluse dans le dépôt ; aucun appel payant n'est effectué sans configuration explicite.
 - Sans projet Supabase Mio isolé et sans fournisseur IA autorisé, Mio reste en mode local/fondation et ne doit pas être présenté comme entièrement opérationnel.
 - L'OCR des PDF scannés est prévu dans le code ; l'OCR autonome des images seules n'est pas livré.
