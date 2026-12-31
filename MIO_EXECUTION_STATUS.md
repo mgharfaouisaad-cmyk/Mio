@@ -95,7 +95,7 @@ PR : #15, ouverte en brouillon, non fusionnée.
 - Quand une mémoire pointe vers une source, Mio ne peut citer que le titre et l'extrait réellement fournis dans son contexte.
 - Cette règle complète les champs confidence/status/verified_at et la récupération contextuelle ; elle ne constitue pas encore un test de raisonnement sémantique ni une validation runtime du fournisseur.
 - Dernier code de synchronisation d5996266 : workflow push 53023961465 et validation applicative PR 53023967886 réussis ; le workflow GENESIS CORE PR 53023967814 est encore en cours au dernier contrôle.
-- HEAD courant 49164cd ajoute cette politique mémoire ; push 53024097311 et PR 53024105958 sont en cours. Ne pas déclarer ce dernier commit vert avant la fin de ses validations.
+- HEAD courant 49164cd a ajouté cette politique mémoire ; ses trois workflows push/PR ont terminé avec succès. Le commit suivant 8325c4b a également passé ses trois workflows (push, GENESIS CORE PR, validation applicative PR).
 
 
 ## Lot 11 — continuité de l'historique conversationnel
@@ -112,5 +112,13 @@ PR : #15, ouverte en brouillon, non fusionnée.
 - Les commits complémentaires de garde-fou et de tests ont été intégrés sur mio-core ; aucun autre projet n'a été touché.
 - Sur HEAD 2d2543b5, le workflow Validate application PR 53024309937 a terminé avec succès (typecheck, isolation, extraction, retrieval, scope, provider, sync-version et build). Le workflow push GENESIS CORE 53024302420 a réussi toutes les étapes jusqu'au build, encore en cours au dernier contrôle.
 
+
+## Lot 11 — isolation du rejeu idempotent des conversations
+- L'audit de /api/mio/assist a révélé qu'un request_id déjà utilisé par le même propriétaire pouvait être rejoué sans vérifier que le message d'origine appartenait au même projet ou au même fil de conversation. Un identifiant réutilisé par erreur entre deux projets pouvait donc renvoyer la réponse de l'autre fil au même compte.
+- Correction : avant de renvoyer une réponse précédente, Mio relit la conversation d'origine et vérifie le propriétaire, le projet demandé et, si un conversationId est fourni, l'identifiant exact du fil. En cas de divergence, la route renvoie HTTP 409 sans exposer l'ancienne réponse.
+- Ajout d'une garde pure et de tests couvrant même fil, même projet, conversation implicite, changement de projet et changement de fil.
+- Une validation intermédiaire sur le commit de route seul a échoué car la déclaration de la nouvelle garde n'était pas encore présente dans ce commit intermédiaire. Les commits suivants ont ajouté le module et sa déclaration ; sur le HEAD courant 2d2543b5, la validation applicative PR 53024309937 et le workflow push 53024302420 ont réussi, tout comme le workflow push du commit final de tests 53024297322. Le workflow GENESIS CORE PR 53024310011 reste en cours au dernier contrôle.
+- Les validations précédentes du contrôle optimiste sur d5996266 sont toutes réussies : push 53023961465, GENESIS CORE PR 53023967814 et validation applicative PR 53023967886.
+
 ## Prochaine action exacte
-Laisser terminer les validations du contrôle optimiste, corriger toute erreur CI et documenter les résultats. Ensuite, continuer les audits de continuité conversationnelle et de récupération. Les tests multi-appareils réels, la validation de schéma et les tests de restauration restent bloqués jusqu'à l'existence d'un projet Supabase physiquement dédié et vérifié. Ne jamais contourner ce blocage avec le projet partagé ; ne pas fusionner ni déployer.
+Attendre la fin du workflow GENESIS CORE PR 53024310011 pour le HEAD 2d2543b5 et vérifier qu'il est vert. Continuer ensuite l'audit de la cohérence du cycle de vie des conversations et des documents. Les tests runtime de persistance, RLS, stockage privé, reprise après redémarrage et synchronisation réelle entre deux appareils restent bloqués jusqu'à l'obtention des migrations validées et d'une base Supabase physiquement dédiée à Mio. Ne jamais utiliser le projet partagé, ne pas fusionner PR #15 et ne pas déployer sans accord explicite.
