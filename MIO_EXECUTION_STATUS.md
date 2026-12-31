@@ -55,3 +55,18 @@ Vérifier le workflow GitHub Actions du commit courant. En cas d'échec, corrige
 - Correctif sur `mio-core` : conserver l'ID du document dès sa création ; si Storage cleanup échoue, préserver la fiche existante comme point de reprise ; si Storage cleanup réussit mais la suppression DB échoue, conserver et marquer la fiche de nettoyage ; ne supprimer la source qu'une fois le document réellement nettoyé ; recharger l'état si une fiche de reprise subsiste.
 - Aucun appel Supabase distant, aucune migration et aucun déploiement n'ont été effectués pendant ce correctif.
 - Vérification à venir : typecheck, tests d'isolation, smoke test documentaire et build de production via CI.
+
+## Lot 2 — cycle de vie des documents : vérifié par CI
+- Commit : `ecf44fa55ea67e50f549828de6980487fd5be868`.
+- Correction du chemin d'échec partiel d'import : l'ID de la fiche est conservé ; la fiche existante sert de point de reprise si le nettoyage Storage échoue ; une suppression DB échouée après nettoyage Storage laisse une fiche explicitement marquée ; la source liée n'est supprimée qu'après nettoyage confirmé.
+- Workflow GitHub Actions `53019450040` terminé avec succès sur ce commit : installation, typecheck, test d'isolation, test documentaire et build de production.
+- Limite de preuve : il s'agit d'une validation CI/build. Le parcours Storage réel reste non testé tant que l'infrastructure dédiée Mio n'est pas disponible.
+
+## Risque confirmé — synchronisation multi-appareils
+- `saveMioWorkspaceToCloud` utilise actuellement des upserts sur l'ensemble des projets et éléments locaux.
+- Deux appareils ayant chargé une même version peuvent donc s'écraser mutuellement si l'un modifie une ligne pendant que l'autre conserve une copie plus ancienne.
+- Le code de lecture expose `updated_at`, mais les migrations de fondation actuellement versionnées ne décrivent pas le schéma `mio.projects/work_items` réellement utilisé ; les anciennes migrations `public.gc_*` sont incompatibles.
+- Ne pas ajouter de contrôle optimiste ou de migration sur une hypothèse de schéma. Reconstituer d'abord les migrations exactes et vérifier les triggers/colonnes sur une future base exclusivement Mio.
+
+## Prochaine action exacte
+Reconstituer le schéma de fondation Mio à partir de sources fiables et auditer le cycle de synchronisation pour concevoir une écriture atomique anti-écrasement multi-appareils. Ensuite, ajouter les tests de mémoire persistante, sauvegarde/restauration et reprise après redémarrage. Le provisionnement reste bloqué jusqu'à preuve d'une base dédiée et validation du coût ; aucun merge ni déploiement Production.
