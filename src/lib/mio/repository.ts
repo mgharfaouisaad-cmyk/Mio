@@ -49,8 +49,8 @@ export async function loadMioCloudWorkspace() {
   const { client, user } = await requireUser();
   const db = client.schema("mio");
   const [projectsResult, entriesResult, dossiersResult, memoriesResult, sourcesResult, documentsResult, activityResult] = await Promise.all([
-    db.from("projects").select("id,name,description,created_at,updated_at").eq("owner_id", user.id).order("created_at", { ascending: true }),
-    db.from("work_items").select("id,project_id,kind,title,content,status,metadata,created_at,updated_at").eq("owner_id", user.id).order("created_at", { ascending: false }),
+    db.from("projects").select("id,name,description,status,created_at,updated_at").eq("owner_id", user.id).order("created_at", { ascending: true }),
+    db.from("work_items").select("id,project_id,kind,title,content,status,priority,metadata,created_at,updated_at").eq("owner_id", user.id).order("created_at", { ascending: false }),
     db.from("dossiers").select("id").eq("owner_id", user.id).limit(1),
     db.from("memories").select("id").eq("owner_id", user.id).limit(1),
     db.from("sources").select("id").eq("owner_id", user.id).limit(1),
