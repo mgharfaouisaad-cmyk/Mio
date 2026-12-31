@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
+import { getMioProviderConfig } from "@/lib/mio/provider-config.mjs";
 import { getMioQueryTerms, normalizeMioSearchText, rankMioRecords } from "@/lib/mio/retrieval.mjs";
 
 export const runtime = "nodejs";
@@ -288,18 +289,25 @@ export async function POST(request: Request) {
       .eq("id", savedUserMessage.id).eq("owner_id", user.id);
   };
 
-  const apiKey = process.env.OPENAI_API_KEY;
-  if (!apiKey) {
-    await markUserMessage("failed", "Fournisseur IA non configuré.");
-    return NextResponse.json({ error: "Le fournisseur IA de Mio n'est pas encore configuré. Ton message est conservé, mais aucun appel payant n'a été effectué." }, { status: 503 });
+  const provider = getMioProviderConfig(process.env);
+  if (!provider.enabled || !provider.apiKey) {
+    const reason = provider.reason === "approval_required"
+      ? "Appels IA désactivés : aucune autorisation explicite n'a été configurée."
+      : "Fournisseur IA dédié Mio non configuré.";
+    await markUserMessage("failed", reason);
+    return NextResponse.json({
+      error: provider.reason === "approval_required"
+        ? "Les appels IA payants de Mio sont désactivés par défaut. Aucun appel fournisseur n'a été effectué."
+        : "Le fournisseur IA dédié Mio n'est pas configuré. Ton message est conservé, sans appel fournisseur.",
+    }, { status: 503 });
   }
 
   try {
     const upstream = await fetch("https://api.openai.com/v1/chat/completions", {
       method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${provider.apiKey}` },
       body: JSON.stringify({
-        model: process.env.MIO_MODEL || "gpt-4.1-mini",
+        model: provider.model,
         temperature: 0.2,
         // Bound generated output to keep latency and provider usage predictable.
         max_completion_tokens: 2200,
