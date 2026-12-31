@@ -19,6 +19,7 @@ test("missing or invalid previous version falls back to supplied clock", () => {
 });
 
 import { mioProjectFingerprint, mioEntryFingerprint } from "../src/lib/mio/sync-version.mjs";
+import { reconcileMioConversationHistory } from "../src/lib/mio/conversation-history.mjs";
 
 test("project fingerprints are stable and ignore unrelated fields", () => {
   const first = mioProjectFingerprint({ name: "Mio", description: "Core", status: "active", updated_at: "v1" });
@@ -34,4 +35,33 @@ test("entry fingerprints detect meaningful changes and normalize defaults", () =
   const changed = mioEntryFingerprint({ project_id: "p1", kind: "task", title: "T", content: "Changed", status: "open", metadata: {} });
   assert.equal(first, same);
   assert.notEqual(first, changed);
+});
+
+
+test("conversation history restores chronological order and reconciles durable replies", () => {
+  const newestFirst = [
+    { id: "assistant-2", role: "assistant", content: "réponse 2", metadata: { in_reply_to_message_id: "user-2" } },
+    { id: "user-2", role: "user", content: "question 2", metadata: { request_id: "r2", delivery_status: "pending", custom: "keep" } },
+    { id: "user-1", role: "user", content: "question 1", metadata: { request_id: "r1", delivery_status: "completed" } },
+    { id: "assistant-1", role: "assistant", content: "réponse 1", metadata: { in_reply_to_message_id: "user-1" } },
+    { id: "user-3", role: "user", content: "sans réponse", metadata: { delivery_status: "pending" } },
+  ];
+  const result = reconcileMioConversationHistory(newestFirst);
+  assert.deepEqual(result.map(message => message.id), [
+    "assistant-1", "user-1", "user-2", "assistant-2", "user-3",
+  ]);
+  assert.equal(result.find(message => message.id === "user-2").metadata.delivery_status, "completed");
+  assert.equal(result.find(message => message.id === "user-2").metadata.custom, "keep");
+  assert.equal(result.find(message => message.id === "user-1").metadata.delivery_status, "completed");
+  assert.equal(result.find(message => message.id === "user-3").metadata.delivery_status, "pending");
+  assert.equal(newestFirst[1].metadata.delivery_status, "pending", "input must not be mutated");
+});
+
+test("conversation history ignores malformed assistant metadata", () => {
+  const result = reconcileMioConversationHistory([
+    { id: "a", role: "assistant", metadata: ["not", "an", "object"] },
+    { id: "u", role: "user", metadata: { delivery_status: "pending" } },
+  ]);
+  assert.equal(result[0].id, "u");
+  assert.equal(result[0].metadata.delivery_status, "pending");
 });
