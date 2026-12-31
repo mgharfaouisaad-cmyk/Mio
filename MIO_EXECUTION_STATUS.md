@@ -3,7 +3,7 @@
 Dernière mise à jour : 31 décembre 2026  
 Dépôt : `mgharfaouisaad-cmyk/genesis-benchmark`  
 Branche : `mio-core`  
-HEAD actuel : `49164cd51cc4753fc5e8c3e9a0bf2a5c157ed1e7`  
+HEAD actuel : `817bf18271410ebbbcdcff58b52cd0cbecd46c3b`  
 PR : #15, ouverte en brouillon, non fusionnée.
 
 ## Garde-fous actifs
@@ -96,6 +96,13 @@ PR : #15, ouverte en brouillon, non fusionnée.
 - Cette règle complète les champs confidence/status/verified_at et la récupération contextuelle ; elle ne constitue pas encore un test de raisonnement sémantique ni une validation runtime du fournisseur.
 - Dernier code de synchronisation d5996266 : workflow push 53023961465 et validation applicative PR 53023967886 réussis ; le workflow GENESIS CORE PR 53023967814 est encore en cours au dernier contrôle.
 - HEAD courant 49164cd ajoute cette politique mémoire ; push 53024097311 et PR 53024105958 sont en cours. Ne pas déclarer ce dernier commit vert avant la fin de ses validations.
+
+
+## Lot 11 — continuité de l'historique conversationnel
+- La route GET des conversations récupérait les 200 premiers messages en ordre croissant ; les fils dépassant cette limite pouvaient donc masquer les échanges les plus récents.
+- Correction : charger les 200 messages les plus récents en ordre décroissant, avec un second tri déterministe par id, puis inverser le résultat pour l'affichage chronologique.
+- Le rapprochement de l'état delivery_status avec la réponse assistant liée est conservé.
+- CI du commit mémoire 49164cd : push et PR GENESIS CORE réussis ; validation applicative PR réussie. Le commit conversation 1a576199 est en validation push au dernier contrôle, avec installation/typecheck/tests passés et build en cours.
 
 ## Prochaine action exacte
 Laisser terminer les validations du contrôle optimiste, corriger toute erreur CI et documenter les résultats. Ensuite, continuer les audits de continuité conversationnelle et de récupération. Les tests multi-appareils réels, la validation de schéma et les tests de restauration restent bloqués jusqu'à l'existence d'un projet Supabase physiquement dédié et vérifié. Ne jamais contourner ce blocage avec le projet partagé ; ne pas fusionner ni déployer.
