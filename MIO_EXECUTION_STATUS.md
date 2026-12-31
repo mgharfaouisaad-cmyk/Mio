@@ -3,7 +3,7 @@
 Dernière mise à jour : 31 décembre 2026  
 Dépôt : `mgharfaouisaad-cmyk/genesis-benchmark`  
 Branche : `mio-core`  
-HEAD actuel : `d5996266fee468b8c2798b38ad9cb740c398cd14`  
+HEAD actuel : `49164cd51cc4753fc5e8c3e9a0bf2a5c157ed1e7`  
 PR : #15, ouverte en brouillon, non fusionnée.
 
 ## Garde-fous actifs
@@ -87,6 +87,15 @@ PR : #15, ouverte en brouillon, non fusionnée.
 
 - Dernier ajustement après revue : les lectures de synchronisation incluent maintenant aussi les champs persistés status et priority dans les fingerprints, afin de comparer les valeurs réelles et d'éviter un faux état inchangé.
 - HEAD courant d5996266 : trois validations GitHub Actions sont en file d'attente (push, GENESIS CORE PR et validation applicative PR). Le résultat de ces runs doit être vérifié avant de déclarer le dernier ajustement validé.
+
+
+## Lot 10 — discipline de vérité de la mémoire
+- Renforcement du prompt système de Mio : les mémoires active sont le contexte courant ; superseded et archived restent historiques et ne doivent pas être présentées comme des faits ou décisions en vigueur.
+- En cas de contradiction entre deux mémoires actives, Mio doit exposer le conflit au lieu de choisir arbitrairement.
+- Quand une mémoire pointe vers une source, Mio ne peut citer que le titre et l'extrait réellement fournis dans son contexte.
+- Cette règle complète les champs confidence/status/verified_at et la récupération contextuelle ; elle ne constitue pas encore un test de raisonnement sémantique ni une validation runtime du fournisseur.
+- Dernier code de synchronisation d5996266 : workflow push 53023961465 et validation applicative PR 53023967886 réussis ; le workflow GENESIS CORE PR 53023967814 est encore en cours au dernier contrôle.
+- HEAD courant 49164cd ajoute cette politique mémoire ; push 53024097311 et PR 53024105958 sont en cours. Ne pas déclarer ce dernier commit vert avant la fin de ses validations.
 
 ## Prochaine action exacte
 Laisser terminer les validations du contrôle optimiste, corriger toute erreur CI et documenter les résultats. Ensuite, continuer les audits de continuité conversationnelle et de récupération. Les tests multi-appareils réels, la validation de schéma et les tests de restauration restent bloqués jusqu'à l'existence d'un projet Supabase physiquement dédié et vérifié. Ne jamais contourner ce blocage avec le projet partagé ; ne pas fusionner ni déployer.
