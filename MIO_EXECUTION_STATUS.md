@@ -3,7 +3,7 @@
 Dernière mise à jour : 31 décembre 2026  
 Dépôt : `mgharfaouisaad-cmyk/genesis-benchmark`  
 Branche : `mio-core`  
-HEAD actuel : `817bf18271410ebbbcdcff58b52cd0cbecd46c3b`  
+HEAD actuel : `2d2543b5e4bfa3dafecce5fa4471a03398f59f96`  
 PR : #15, ouverte en brouillon, non fusionnée.
 
 ## Garde-fous actifs
@@ -103,6 +103,14 @@ PR : #15, ouverte en brouillon, non fusionnée.
 - Correction : charger les 200 messages les plus récents en ordre décroissant, avec un second tri déterministe par id, puis inverser le résultat pour l'affichage chronologique.
 - Le rapprochement de l'état delivery_status avec la réponse assistant liée est conservé.
 - CI du commit mémoire 49164cd : push et PR GENESIS CORE réussis ; validation applicative PR réussie. Le commit conversation 1a576199 est en validation push au dernier contrôle, avec installation/typecheck/tests passés et build en cours.
+
+
+## Lot 12 — isolation de l'idempotence conversationnelle
+- Un audit complémentaire a identifié qu'un request_id déjà enregistré pouvait être retrouvé avant de vérifier le périmètre de sa conversation.
+- Ajout d'une vérification du propriétaire, de la conversation existante, du projet demandé et, lorsqu'il est fourni, de l'identifiant du fil demandé avant de rejouer une réponse précédente.
+- Ajout d'un garde-fou pur et de tests couvrant même fil, reprise sans conversationId dans le même projet, fil différent et projet différent.
+- Les commits complémentaires de garde-fou et de tests ont été intégrés sur mio-core ; aucun autre projet n'a été touché.
+- Sur HEAD 2d2543b5, le workflow Validate application PR 53024309937 a terminé avec succès (typecheck, isolation, extraction, retrieval, scope, provider, sync-version et build). Le workflow push GENESIS CORE 53024302420 a réussi toutes les étapes jusqu'au build, encore en cours au dernier contrôle.
 
 ## Prochaine action exacte
 Laisser terminer les validations du contrôle optimiste, corriger toute erreur CI et documenter les résultats. Ensuite, continuer les audits de continuité conversationnelle et de récupération. Les tests multi-appareils réels, la validation de schéma et les tests de restauration restent bloqués jusqu'à l'existence d'un projet Supabase physiquement dédié et vérifié. Ne jamais contourner ce blocage avec le projet partagé ; ne pas fusionner ni déployer.
