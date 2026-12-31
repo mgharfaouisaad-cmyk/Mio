@@ -1,7 +1,15 @@
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
+import { nextMioUpdatedAt } from "@/lib/mio/sync-version.mjs";
 
 export type MioProjectRecord = { id: string; name: string; description: string; createdAt: string };
 export type MioEntryRecord = { id: string; projectId: string; kind: "task" | "note" | "decision"; title: string; body: string; done: boolean; createdAt: string; confidence?: "confirmed" | "probable" | "unverified"; source?: string; verification?: "verified" | "to_check" | "not_applicable"; decisionStatus?: "active" | "superseded" };
+const projectVersionCache = new Map<string, string | null>();
+const entryVersionCache = new Map<string, string | null>();
+const entryProjectCache = new Map<string, string | null>();
+let workspaceSaveQueue: Promise<unknown> = Promise.resolve();
+
+function versionKey(ownerId: string, id: string) { return ownerId + "/" + id; }
+
 export type MioTransferPreview = {
   projectsToCreate: string[];
   projectsAlreadyPresent: string[];
@@ -30,19 +38,27 @@ export async function loadMioCloudWorkspace() {
   const { client, user } = await requireUser();
   const db = client.schema("mio");
   const [projectsResult, entriesResult, dossiersResult, memoriesResult, sourcesResult, documentsResult, activityResult] = await Promise.all([
-    db.from("projects").select("id,name,description,created_at,updated_at").order("created_at", { ascending: true }),
-    db.from("work_items").select("id,project_id,kind,title,content,status,metadata,created_at,updated_at").order("created_at", { ascending: false }),
-    db.from("dossiers").select("id").limit(1),
-    db.from("memories").select("id").limit(1),
-    db.from("sources").select("id").limit(1),
-    db.from("documents").select("id").limit(1),
-    db.from("activity").select("id").limit(1),
+    db.from("projects").select("id,name,description,created_at,updated_at").eq("owner_id", user.id).order("created_at", { ascending: true }),
+    db.from("work_items").select("id,project_id,kind,title,content,status,metadata,created_at,updated_at").eq("owner_id", user.id).order("created_at", { ascending: false }),
+    db.from("dossiers").select("id").eq("owner_id", user.id).limit(1),
+    db.from("memories").select("id").eq("owner_id", user.id).limit(1),
+    db.from("sources").select("id").eq("owner_id", user.id).limit(1),
+    db.from("documents").select("id").eq("owner_id", user.id).limit(1),
+    db.from("activity").select("id").eq("owner_id", user.id).limit(1),
   ]);
   for (const [label, result] of [
     ["projets", projectsResult], ["éléments", entriesResult], ["dossiers", dossiersResult],
     ["mémoires", memoriesResult], ["sources", sourcesResult], ["documents", documentsResult], ["activité", activityResult],
   ] as const) {
     if (result.error) throw new Error("Lecture de la mémoire Mio (" + label + ") impossible : " + result.error.message);
+  }
+  for (const row of projectsResult.data ?? []) {
+    projectVersionCache.set(versionKey(user.id, row.id), row.updated_at ?? null);
+  }
+  for (const row of entriesResult.data ?? []) {
+    const key = versionKey(user.id, row.id);
+    entryVersionCache.set(key, row.updated_at ?? null);
+    entryProjectCache.set(key, row.project_id ?? null);
   }
   const projects: MioProjectRecord[] = (projectsResult.data ?? []).map((row: any) => ({ id: row.id, name: row.name, description: row.description ?? "", createdAt: row.created_at }));
   const entries: MioEntryRecord[] = (entriesResult.data ?? []).filter((row: any) => row.kind === "task" || row.kind === "note" || row.kind === "decision").map((row: any) => {
@@ -76,8 +92,8 @@ export async function previewMioWorkspaceTransfer(projects: MioProjectRecord[], 
   const { client } = await requireUser();
   const db = client.schema("mio");
   const [p, e] = await Promise.all([
-    db.from("projects").select("id,name,description"),
-    db.from("work_items").select("id,project_id,kind,title,content,status,metadata"),
+    db.from("projects").select("id,name,description").eq("owner_id", user.id),
+    db.from("work_items").select("id,project_id,kind,title,content,status,metadata").eq("owner_id", user.id),
   ]);
   if (p.error) throw new Error("Comparaison des projets impossible : " + p.error.message);
   if (e.error) throw new Error("Comparaison des éléments impossible : " + e.error.message);
@@ -182,22 +198,87 @@ export async function transferMioWorkspaceWithoutOverwrite(projects: MioProjectR
   };
 }
 
-/** Normal workspace autosave for records already loaded into the authenticated owner's cloud workspace. */
-export async function saveMioWorkspaceToCloud(projects: MioProjectRecord[], entries: MioEntryRecord[]) {
-  const { client, user } = await requireUser();
-  const db = client.schema("mio");
-  const projectRows = projects.map(project => ({ id: project.id, owner_id: user.id, name: project.name, description: project.description, status: "active", created_at: project.createdAt }));
-  if (projectRows.length) {
-    const { error } = await db.from("projects").upsert(projectRows, { onConflict: "id" });
-    if (error) throw new Error("Enregistrement des projets impossible : " + error.message);
-  }
-  const entryRows = entries.map(entry => ({ id: entry.id, owner_id: user.id, project_id: entry.projectId, kind: entry.kind, title: entry.title, content: entry.body, status: entry.done ? "completed" : "open", priority: 3, metadata: { confidence: entry.confidence ?? "unverified", source: entry.source ?? "", verification: entry.verification ?? "to_check", decisionStatus: entry.kind === "decision" ? (entry.decisionStatus ?? "active") : null }, created_at: entry.createdAt }));
-  if (entryRows.length) {
-    const { error } = await db.from("work_items").upsert(entryRows, { onConflict: "id" });
-    if (error) throw new Error("Enregistrement des éléments Mio impossible : " + error.message);
-  }
-  const { error: activityError } = await db.from("activity").insert({ owner_id: user.id, project_id: null, entity_type: "system", entity_id: null, action: "workspace_synced", details: { projects: projectRows.length, work_items: entryRows.length } });
-  return { projectsSaved: projectRows.length, entriesSaved: entryRows.length, activityLogged: !activityError };
+/** Per-record optimistic concurrency. This prevents stale devices from silently overwriting newer rows. */
+export function saveMioWorkspaceToCloud(projects: MioProjectRecord[], entries: MioEntryRecord[]) {
+  const save = async () => {
+    const { client, user } = await requireUser();
+    const db = client.schema("mio");
+    let projectsSaved = 0;
+    let entriesSaved = 0;
+
+    for (const project of projects) {
+      const key = versionKey(user.id, project.id);
+      const expectedVersion = projectVersionCache.get(key);
+      const updatedAt = nextMioUpdatedAt(expectedVersion ?? null);
+      if (projectVersionCache.has(key)) {
+        let query = db.from("projects").update({
+          name: project.name, description: project.description, status: "active", updated_at: updatedAt,
+        }).eq("id", project.id).eq("owner_id", user.id);
+        query = expectedVersion ? query.eq("updated_at", expectedVersion) : query.is("updated_at", null);
+        const { data, error } = await query.select("id,updated_at").maybeSingle();
+        if (error) throw new Error("Enregistrement du projet impossible : " + error.message);
+        if (!data) throw new Error("Conflit de synchronisation sur le projet « " + project.name + " ». Une version plus récente existe ou le projet a été supprimé. Recharge la mémoire cloud avant de réessayer.");
+        projectVersionCache.set(key, data.updated_at ?? updatedAt);
+      } else {
+        const { data, error } = await db.from("projects").insert({
+          id: project.id, owner_id: user.id, name: project.name, description: project.description,
+          status: "active", created_at: project.createdAt, updated_at: updatedAt,
+        }).select("id,updated_at").single();
+        if (error) {
+          if (error.code === "23505") throw new Error("Conflit de synchronisation : un projet portant cet identifiant existe déjà. Recharge la mémoire cloud.");
+          throw new Error("Création du projet impossible : " + error.message);
+        }
+        projectVersionCache.set(key, data.updated_at ?? updatedAt);
+      }
+      projectsSaved += 1;
+    }
+
+    for (const entry of entries) {
+      const key = versionKey(user.id, entry.id);
+      const expectedVersion = entryVersionCache.get(key);
+      const updatedAt = nextMioUpdatedAt(expectedVersion ?? null);
+      const values = {
+        project_id: entry.projectId || null, kind: entry.kind, title: entry.title, content: entry.body,
+        status: entry.done ? "completed" : "open", priority: 3,
+        metadata: {
+          confidence: entry.confidence ?? "unverified", source: entry.source ?? "",
+          verification: entry.verification ?? "to_check",
+          decisionStatus: entry.kind === "decision" ? (entry.decisionStatus ?? "active") : null,
+        },
+        updated_at: updatedAt,
+      };
+      if (entryVersionCache.has(key)) {
+        let query = db.from("work_items").update(values).eq("id", entry.id).eq("owner_id", user.id);
+        query = expectedVersion ? query.eq("updated_at", expectedVersion) : query.is("updated_at", null);
+        const { data, error } = await query.select("id,updated_at").maybeSingle();
+        if (error) throw new Error("Enregistrement de l'élément impossible : " + error.message);
+        if (!data) throw new Error("Conflit de synchronisation sur « " + entry.title + " ». Une version plus récente existe ou l'élément a été supprimé. Recharge la mémoire cloud avant de réessayer.");
+        entryVersionCache.set(key, data.updated_at ?? updatedAt);
+        entryProjectCache.set(key, entry.projectId || null);
+      } else {
+        const { data, error } = await db.from("work_items").insert({
+          id: entry.id, owner_id: user.id, ...values, created_at: entry.createdAt,
+        }).select("id,updated_at").single();
+        if (error) {
+          if (error.code === "23505") throw new Error("Conflit de synchronisation : un élément portant cet identifiant existe déjà. Recharge la mémoire cloud.");
+          throw new Error("Création de l'élément impossible : " + error.message);
+        }
+        entryVersionCache.set(key, data.updated_at ?? updatedAt);
+        entryProjectCache.set(key, entry.projectId || null);
+      }
+      entriesSaved += 1;
+    }
+
+    const { error: activityError } = await db.from("activity").insert({
+      owner_id: user.id, project_id: null, entity_type: "system", entity_id: null,
+      action: "workspace_synced", details: { projects: projectsSaved, work_items: entriesSaved, concurrency: "optimistic_per_record" },
+    });
+    return { projectsSaved, entriesSaved, activityLogged: !activityError, concurrency: "optimistic_per_record" as const };
+  };
+
+  const queued = workspaceSaveQueue.then(save, save);
+  workspaceSaveQueue = queued.then(() => undefined, () => undefined);
+  return queued;
 }
 
 export async function deleteMioCloudEntry(id: string) {
@@ -208,6 +289,8 @@ export async function deleteMioCloudEntry(id: string) {
   if (!row) throw new Error("Élément introuvable ou accès refusé.");
   const { error } = await db.from("work_items").delete().eq("id", id).eq("owner_id", user.id);
   if (error) throw new Error("Suppression cloud impossible : " + error.message);
+  const deletedKey = versionKey(user.id, id);
+  entryVersionCache.delete(deletedKey); entryProjectCache.delete(deletedKey);
   const { error: activityError } = await db.from("activity").insert({ owner_id: user.id, project_id: row.project_id, entity_type: "work_item", entity_id: id, action: "delete", details: { title: row.title } });
   if (activityError) console.warn("Mio activity log:", activityError.message);
 }
@@ -222,6 +305,10 @@ export async function deleteMioCloudProject(id: string) {
   if (entriesError) throw new Error("Suppression des éléments du projet impossible : " + entriesError.message);
   const { error } = await db.from("projects").delete().eq("id", id).eq("owner_id", user.id);
   if (error) throw new Error("Suppression du projet cloud impossible : " + error.message);
+  projectVersionCache.delete(versionKey(user.id, id));
+  for (const [key, projectId] of entryProjectCache) {
+    if (projectId === id) { entryProjectCache.delete(key); entryVersionCache.delete(key); }
+  }
   const { error: activityError } = await db.from("activity").insert({ owner_id: user.id, project_id: null, entity_type: "project", entity_id: id, action: "delete", details: { name: row.name } });
   if (activityError) console.warn("Mio activity log:", activityError.message);
 }
