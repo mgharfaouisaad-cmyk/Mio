@@ -54,7 +54,7 @@ test("conversation history restores chronological order and reconciles durable r
   assert.equal(result.find(message => message.id === "user-2").metadata.custom, "keep");
   assert.equal(result.find(message => message.id === "user-1").metadata.delivery_status, "completed");
   assert.equal(result.find(message => message.id === "user-3").metadata.delivery_status, "pending");
-  assert.equal(newestFirst[1].metadata.delivery_status, "pending", "input must not be mutated");
+  assert.equal(newestFirst[2].metadata.delivery_status, "pending", "input must not be mutated");
 });
 
 test("conversation history ignores malformed assistant metadata", () => {
