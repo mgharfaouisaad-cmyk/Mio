@@ -28,5 +28,7 @@ jobs:
         run: npm run test:mio-retrieval
       - name: Mio project-scope relation tests
         run: npm run test:mio-scope
+      - name: Mio dedicated AI provider guard tests
+        run: npm run test:mio-provider
       - name: Production build
         run: npm run build
