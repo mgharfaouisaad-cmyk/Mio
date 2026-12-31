@@ -63,5 +63,14 @@ PR : #15, ouverte en brouillon, non fusionnée.
 - Le correctif est poussé sur `mio-core` dans le commit `1b537e7d382088193d6fbed63628669951f3ccb6`.
 - Workflow GENESIS CORE push `53022488301` en cours ; typecheck, tests et build à attendre avant validation.
 
+## Lot 8 — verrouillage du fournisseur IA et des coûts
+- Audit de la route `/api/mio/assist` : elle utilisait la variable générique `OPENAI_API_KEY`. Cette convention ne garantissait pas l'isolation des secrets et ne matérialisait pas une autorisation explicite des appels potentiellement payants.
+- Correction : Mio accepte désormais uniquement `MIO_OPENAI_API_KEY` et exige en plus `MIO_AI_PROVIDER_ENABLED=true`. Une clé générique `OPENAI_API_KEY` est ignorée, même si elle est présente. Le fournisseur est désactivé par défaut.
+- Ajout d'un module de configuration pur, d'une déclaration TypeScript et de cinq tests : désactivation par défaut, refus de clé générique, refus sans clé dédiée, refus sans opt-in, activation seulement avec les deux conditions.
+- Mise à jour de `.env.example`, README et guide Supabase ; ajout du test au workflow de validation de la branche Mio et au workflow CI PR.
+- Aucune clé n'a été créée, copiée ou enregistrée ; aucune requête OpenAI n'a été lancée. L'activation reste subordonnée à l'autorisation explicite et à une clé dédiée.
+- Le correctif d'import documentaire `1b537e7d` a passé intégralement le workflow push `53022488301` (typecheck, isolation, documents, retrieval, scope, build).
+- Le workflow courant du commit `3a17861866fab8d688c9e60f5aa6c95ec6c0d5ef`, run `53022807015`, est en cours ; il inclut le nouveau test fournisseur. Ne pas le déclarer vert avant son achèvement.
+
 ## Prochaine action exacte
-Poursuivre l'audit code-only des frontières projet et de la reprise conversationnelle pendant que CI tourne. Pour le travail de schéma et de synchronisation atomique, récupérer les migrations de fondation Mio validées depuis une source exclusivement Mio ou obtenir une exportation de schéma autorisée ; l'historique Git inspecté ne les contient pas. Ne pas consulter ni utiliser la base Supabase partagée pour contourner ce blocage. Ensuite, comparer les migrations au document `docs/MIO-SCHEMA-CONTRACT-DRAFT.md`, puis concevoir l'écriture atomique anti-écrasement et ses tests d'intégration sur une base dédiée.
+Continuer l'audit code-only des frontières projet, du cycle de vie documentaire et de la reprise conversationnelle. Pour le schéma et la synchronisation atomique, retrouver les migrations de fondation Mio validées depuis une source exclusivement Mio ou obtenir une exportation de schéma autorisée ; l'historique Git inspecté ne les contient pas. Ne pas consulter ni utiliser la base Supabase partagée pour contourner ce blocage. Comparer ensuite les migrations au contrat `docs/MIO-SCHEMA-CONTRACT-DRAFT.md`, puis concevoir l'écriture atomique anti-écrasement et ses tests d'intégration sur une base dédiée.
