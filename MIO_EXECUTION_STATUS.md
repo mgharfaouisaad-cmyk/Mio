@@ -122,3 +122,59 @@ PR : #15, ouverte en brouillon, non fusionnée.
 
 ## Prochaine action exacte
 Attendre la fin du workflow GENESIS CORE PR 53024310011 pour le HEAD 2d2543b5 et vérifier qu'il est vert. Continuer ensuite l'audit de la cohérence du cycle de vie des conversations et des documents. Les tests runtime de persistance, RLS, stockage privé, reprise après redémarrage et synchronisation réelle entre deux appareils restent bloqués jusqu'à l'obtention des migrations validées et d'une base Supabase physiquement dédiée à Mio. Ne jamais utiliser le projet partagé, ne pas fusionner PR #15 et ne pas déployer sans accord explicite.
+
+
+## Lot 13 — orientation stratégique : Mio devient le noyau prioritaire de GENESIS
+Décision produit confirmée le 31 décembre 2026 :
+- Mio est le produit central et le chantier prioritaire. Il doit absorber les capacités fonctionnelles utiles de GENESIS Benchmark et d'EnterOS, les coordonner et les exposer depuis une expérience Mio cohérente.
+- L'objectif n'est pas de conserver trois assistants concurrents : Mio devient l'interface principale de compréhension, d'analyse, de décision, de planification, d'orchestration et de suivi.
+- Cette unification porte sur les capacités, contrats d'API, méthodes et flux de travail. Elle ne donne pas l'autorisation de fusionner les dépôts, bases, schémas, utilisateurs, secrets, données ou environnements.
+- Les capacités existantes doivent d'abord être inventoriées et évaluées. Réutiliser les fonctions fiables ; adapter celles qui sont spécialisées ; reconstruire uniquement ce qui manque. Ne pas recopier aveuglément les anciens systèmes.
+- Conserver la provenance : chaque résultat issu de Benchmark ou EnterOS doit pouvoir indiquer sa source, son niveau de confiance, son statut (réel/simulé), ses limites et les validations humaines requises.
+
+### Capacités à intégrer depuis Benchmark
+1. Catalogue sectoriel, taxonomie d'industries et relations secteur-indicateur.
+2. Méthodologie des métriques : définition, unité, dénominateur, normalisation, dimensions, taille d'échantillon et règles de comparabilité.
+3. Audit de qualité des données et des méthodologies ; blocage explicite des comparaisons non approuvées.
+4. Collecte et registre de sources, provenance, fraîcheur, confiance et corroboration multi-sources.
+5. Moteur d'analyse comparative et de détection d'opportunités, uniquement lorsque les preuves sont suffisantes.
+6. Rapports explicables, avec données observées, hypothèses, lacunes et recommandations séparées.
+
+### Capacités à intégrer depuis EnterOS
+1. Décomposition d'une mission en étapes traçables.
+2. Planification et affectation des tâches aux agents/outils disponibles.
+3. File d'exécution, états, reprises, idempotence et journal d'activité.
+4. Contrôle des permissions, approbation humaine, annulation et audit des actions.
+5. Contrôle des coûts et des budgets avant toute opération payante.
+6. Exécution MOCK clairement étiquetée comme simulation ; LIVE interdit par défaut et soumis à approbation explicite.
+
+### Architecture cible
+- CORE / Mio orchestre les capacités via des interfaces et adaptateurs explicites, pas par accès direct non contrôlé aux bases des anciens projets.
+- Séparer les couches : mémoire et contexte Mio ; raisonnement et planification ; outils/adaptateurs Benchmark ; moteur d'exécution inspiré d'EnterOS ; registre de preuves ; contrôle de sécurité et d'approbation.
+- Démarrer par des contrats typés et des adaptateurs en lecture seule. Toute écriture vers un système externe doit être explicitement autorisée, limitée au projet cible et journalisée.
+- Les données Benchmark/EnterOS ne sont pas automatiquement copiées dans la mémoire Mio. Mio peut les consulter via des interfaces autorisées et enregistrer uniquement les éléments nécessaires avec provenance.
+- Maintenir l'isolation Supabase déjà imposée pour Mio. Le projet partagé `thrgplygafnwuntqyqoq` reste interdit pour les connexions et écritures Mio.
+
+### Ordre de réalisation
+1. Terminer l'audit fonctionnel et technique des capacités Benchmark et EnterOS, à partir du code, des migrations, des Edge Functions, des tests et des PR existantes.
+2. Produire une matrice « capacité / source actuelle / maturité / risques / adaptateur cible Mio / tests d'acceptation ».
+3. Stabiliser le noyau Mio : persistance, mémoire, conversations, authentification, synchronisation, documents et sécurité.
+4. Intégrer d'abord les fonctions Benchmark en lecture seule et les résultats explicables.
+5. Intégrer ensuite la planification et l'orchestration EnterOS en mode MOCK, avec approbation humaine obligatoire.
+6. Ajouter des tests contractuels et des tests de non-régression pour chaque adaptateur.
+7. Valider l'intégration de bout en bout sur des environnements dédiés, puis seulement envisager les écritures contrôlées.
+8. Une fois Mio fiable et utilisable, l'utiliser comme copilote pour auditer, planifier, programmer et tester les autres projets, sans mélanger leurs ressources.
+
+### Critères de sortie avant de passer à d'autres projets
+- Un seul espace de travail Mio permet de retrouver le contexte, les décisions, les preuves, les tâches et l'historique.
+- Mio peut exécuter un audit Benchmark en lecture seule et produire un rapport traçable, sans inventer de données.
+- Mio peut transformer une mission en plan EnterOS, la simuler, suivre chaque étape et demander l'approbation avant toute action réelle.
+- Les erreurs, conflits, reprises et résultats simulés/réels sont visibles et testés.
+- Les tests d'isolation, de sécurité, de persistance, de synchronisation et de reprise sont passés sur un backend exclusivement Mio.
+- La documentation, les tests et l'état d'exécution correspondent au code réellement livré.
+
+### Garde-fous maintenus
+- Pas de fusion automatique de PR #13, #14 ou #15 ; pas de réutilisation automatique de leurs migrations ou de leurs ressources distantes.
+- Pas de fusion de bases, secrets, comptes, dépôts ou environnements.
+- Pas de fournisseur IA payant, mode LIVE, migration distante, dépense, merge ou déploiement Production sans accord explicite.
+- Ne jamais présenter les sorties MOCK d'EnterOS comme une intelligence réelle, ni les métriques Benchmark non approuvées comme comparables.
