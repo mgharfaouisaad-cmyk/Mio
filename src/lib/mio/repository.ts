@@ -97,7 +97,7 @@ function sameEntry(local: MioEntryRecord, cloud: any) {
 
 /** Compares local rows with cloud rows without writing anything. */
 export async function previewMioWorkspaceTransfer(projects: MioProjectRecord[], entries: MioEntryRecord[]): Promise<MioTransferPreview> {
-  const { client } = await requireUser();
+  const { client, user } = await requireUser();
   const db = client.schema("mio");
   const [p, e] = await Promise.all([
     db.from("projects").select("id,name,description").eq("owner_id", user.id),
