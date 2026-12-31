@@ -3,7 +3,7 @@
 Dernière mise à jour : 31 décembre 2026  
 Dépôt : `mgharfaouisaad-cmyk/genesis-benchmark`  
 Branche : `mio-core`  
-HEAD actuel : `2d2543b5e4bfa3dafecce5fa4471a03398f59f96`  
+HEAD actuel : `ce642a068896c6d45d3f8ceac607c7fde714afbf`  
 PR : #15, ouverte en brouillon, non fusionnée.
 
 ## Garde-fous actifs
@@ -187,5 +187,9 @@ Décision produit confirmée le 31 décembre 2026 :
 - Les entrées mal formées (metadata non objet) ne sont pas interprétées comme des liens de réponse.
 - Ajout de tests unitaires pour l'ordre, la réconciliation, la conservation des métadonnées, l'absence de mutation des entrées et les métadonnées mal formées.
 - Fichiers modifiés : `src/app/api/mio/conversations/route.ts`, `src/lib/mio/conversation-history.mjs`, `scripts/test-mio-sync-version.mjs`.
-- Le workflow push du commit `7853ef4ea11e41683bfbb93398b2b77581423a4a` est en attente dans GitHub Actions au dernier contrôle ; ne pas déclarer le lot validé avant la fin du workflow.
+- Les workflows GitHub Actions du commit `ce642a068896c6d45d3f8ceac607c7fde714afbf` sont terminés avec succès : typecheck, isolation, extraction documentaire, retrieval, périmètre, fournisseur IA, synchronisation/version, tests de conversations et build.
 - Aucun backend, secret, service payant, environnement Preview ou production n'a été modifié.
+
+- Le premier passage des nouveaux tests a révélé deux erreurs dans les fixtures/assertions de test (ordre attendu et index de l'entrée vérifiée), pas dans la fonction de production ; elles ont été corrigées, puis les workflows push et PR ont passé les tests et le build. La validation confirme le code sur CI, pas un test E2E connecté à Supabase.
+- Le déploiement Vercel Preview du commit `ce642a068896c6d45d3f8ceac607c7fde714afbf` est `READY`, cible Preview (`target: null`), URL `https://genesis-benchmark-qcbqfqvks-mgharfaouisaad-1213.vercel.app`. Il n'est pas en Production et n'est pas considéré comme validation backend : les variables Supabase dédiées Mio restent absentes.
+- Le build Vercel a signalé deux vulnérabilités de dépendances (une modérée, une élevée) ainsi qu'un avertissement de script d'installation non autorisé pour `tesseract.js@7.0.0`. Audit détaillé et correction à planifier sans mise à niveau forcée.
