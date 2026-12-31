@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
+import { reconcileMioConversationHistory } from "@/lib/mio/conversation-history.mjs";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -37,26 +38,8 @@ export async function GET(request: Request) {
       .order("id", { ascending: false })
       .limit(200);
     if (messagesError) return NextResponse.json({ error: "Lecture des messages impossible." }, { status: 503 });
-    // A response can be durably saved even if the follow-up status update on its
-    // user message failed. Derive completion from the linked assistant message so
-    // a history refresh never leaves a successfully answered turn looking pending.
-    const rows = [...(messages ?? [])].reverse();
-    const answeredUserMessageIds = new Set(
-      rows
-        .filter(message => message.role === "assistant"
-          && message.metadata
-          && typeof message.metadata === "object"
-          && !Array.isArray(message.metadata)
-          && typeof (message.metadata as Record<string, unknown>).in_reply_to_message_id === "string")
-        .map(message => (message.metadata as Record<string, unknown>).in_reply_to_message_id as string)
-    );
-    const reconciledMessages = rows.map(message => {
-      if (message.role !== "user" || !answeredUserMessageIds.has(message.id)) return message;
-      const metadata = message.metadata && typeof message.metadata === "object" && !Array.isArray(message.metadata)
-        ? message.metadata as Record<string, unknown> : {};
-      if (metadata.delivery_status === "completed") return message;
-      return { ...message, metadata: { ...metadata, delivery_status: "completed" } };
-    });
+    // Derive completion from durable assistant replies, then restore chronological order.
+    const reconciledMessages = reconcileMioConversationHistory(messages ?? []);
     return NextResponse.json({ conversation, messages: reconciledMessages });
   }
 
