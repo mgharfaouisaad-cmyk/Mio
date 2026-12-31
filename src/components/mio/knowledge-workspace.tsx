@@ -202,6 +202,10 @@ export default function MioKnowledgeWorkspace() {
 
   async function uploadDocument(file?: File) {
     if (!file || !client || !db || !userId) return;
+    const selectedDossier = dossierId ? dossiers.find(row => row.id === dossierId) : null;
+    if (dossierId && (!selectedDossier || !isMioDossierLinkAllowed(selectedDossier.project_id, projectId || null))) {
+      setError("Le dossier sélectionné doit appartenir au projet actif avant l'import du document."); return;
+    }
     const extension = file.name.split(".").pop()?.toLowerCase() ?? "";
     const expectedMime = MIME_BY_EXT[extension] || "";
     const mime = file.type || expectedMime;
