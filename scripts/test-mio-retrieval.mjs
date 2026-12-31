@@ -30,3 +30,11 @@ test("keeps a bounded recent fallback when no record matches", () => {
 test("returns no records for an empty collection", () => {
   assert.deepEqual(rankMioRecords([], "mémoire", { title: 4 }), []);
 });
+
+test("does not match a query token inside an unrelated word", () => {
+  const records = [
+    { id: "substring", title: "Partage des mémoires", updated_at: "2026-12-31T12:00:00Z" },
+    { id: "exact", title: "Art et mémoire", updated_at: "2026-12-20T12:00:00Z" },
+  ];
+  assert.equal(rankMioRecords(records, "art", { title: 4 }, 10, 0)[0].id, "exact");
+});

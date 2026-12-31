@@ -35,8 +35,9 @@ export function rankMioRecords(records, query, fieldWeights, limit = 20, fallbac
       const value = normalizeMioSearchText(record?.[field]);
       if (!value) continue;
       if (normalizedQuery.length >= 8 && value.includes(normalizedQuery)) score += 8 * weight;
+      const tokens = value.split(" ").filter(Boolean);
       for (const term of terms) {
-        const occurrences = value.split(term).length - 1;
+        const occurrences = tokens.filter(token => token === term).length;
         if (occurrences > 0) score += weight * (2 + Math.min(occurrences - 1, 2));
       }
     }
