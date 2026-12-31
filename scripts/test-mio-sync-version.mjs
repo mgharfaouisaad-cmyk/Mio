@@ -17,3 +17,21 @@ test("missing or invalid previous version falls back to supplied clock", () => {
   assert.equal(nextMioUpdatedAt(null, now), "2026-12-31T12:00:00.000Z");
   assert.equal(nextMioUpdatedAt("not-a-date", now), "2026-12-31T12:00:00.000Z");
 });
+
+import { mioProjectFingerprint, mioEntryFingerprint } from "../src/lib/mio/sync-version.mjs";
+
+test("project fingerprints are stable and ignore unrelated fields", () => {
+  const first = mioProjectFingerprint({ name: "Mio", description: "Core", status: "active", updated_at: "v1" });
+  const same = mioProjectFingerprint({ name: "Mio", description: "Core", status: "active", updated_at: "v2" });
+  const changed = mioProjectFingerprint({ name: "Mio 2", description: "Core", status: "active" });
+  assert.equal(first, same);
+  assert.notEqual(first, changed);
+});
+
+test("entry fingerprints detect meaningful changes and normalize defaults", () => {
+  const first = mioEntryFingerprint({ project_id: "p1", kind: "task", title: "T", content: "C", status: "open", metadata: {} });
+  const same = mioEntryFingerprint({ project_id: "p1", kind: "task", title: "T", content: "C", status: "open", priority: 3, metadata: { confidence: "unverified", source: "", verification: "to_check", decisionStatus: null } });
+  const changed = mioEntryFingerprint({ project_id: "p1", kind: "task", title: "T", content: "Changed", status: "open", metadata: {} });
+  assert.equal(first, same);
+  assert.notEqual(first, changed);
+});
