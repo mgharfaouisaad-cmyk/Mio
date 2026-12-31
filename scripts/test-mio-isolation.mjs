@@ -19,14 +19,15 @@ const validEnv = {
   NEXT_PUBLIC_MIO_SUPABASE_PROJECT_REF: validRef,
 };
 
-assert.equal(resolveMioSupabaseConfig(validEnv).ok, true, "accept a matching dedicated-project configuration");
-assert.equal(resolveMioSupabaseConfig({ ...validEnv, NEXT_PUBLIC_MIO_SUPABASE_PROJECT_REF: "thrgplygafnwuntqyqoq" }).reason, "shared_project_blocked");
-assert.equal(resolveMioSupabaseConfig({ ...validEnv, NEXT_PUBLIC_MIO_SUPABASE_URL: "https://otherproject.supabase.co" }).reason, "project_ref_mismatch");
-assert.equal(resolveMioSupabaseConfig({ ...validEnv, NEXT_PUBLIC_MIO_SUPABASE_URL: "http://abcdefghijklmnopqrst.supabase.co" }).reason, "insecure_url");
-assert.equal(resolveMioSupabaseConfig({ ...validEnv, NEXT_PUBLIC_MIO_SUPABASE_PROJECT_REF: "" }).reason, "missing_configuration");
+assert.equal(resolveMioSupabaseConfig(validEnv).reason, "project_not_verified", "no project is trusted by default");
+assert.equal(resolveMioSupabaseConfig(validEnv, [validRef]).ok, true, "accept a verified matching project");
+assert.equal(resolveMioSupabaseConfig({ ...validEnv, NEXT_PUBLIC_MIO_SUPABASE_PROJECT_REF: "thrgplygafnwuntqyqoq" }, ["thrgplygafnwuntqyqoq"]).reason, "shared_project_blocked");
+assert.equal(resolveMioSupabaseConfig({ ...validEnv, NEXT_PUBLIC_MIO_SUPABASE_URL: "https://otherproject.supabase.co" }, [validRef]).reason, "project_ref_mismatch");
+assert.equal(resolveMioSupabaseConfig({ ...validEnv, NEXT_PUBLIC_MIO_SUPABASE_URL: "http://abcdefghijklmnopqrst.supabase.co" }, [validRef]).reason, "insecure_url");
+assert.equal(resolveMioSupabaseConfig({ ...validEnv, NEXT_PUBLIC_MIO_SUPABASE_PROJECT_REF: "" }, [validRef]).reason, "missing_configuration");
 assert.equal(resolveMioSupabaseConfig({
   NEXT_PUBLIC_SUPABASE_URL: "https://thrgplygafnwuntqyqoq.supabase.co",
   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "legacy_key",
-}).reason, "missing_configuration", "legacy Benchmark variables must not configure Mio");
+}, [validRef]).reason, "missing_configuration", "legacy Benchmark variables must not configure Mio");
 
-console.log("Mio Supabase isolation tests passed (6 assertions).");
+console.log("Mio Supabase isolation tests passed (7 assertions).");

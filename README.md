@@ -20,7 +20,7 @@ Mio exige un projet Supabase physiquement dédié. Les variables Mio sont exclus
 - `NEXT_PUBLIC_MIO_SUPABASE_PROJECT_REF`
 - `NEXT_PUBLIC_MIO_SUPABASE_PUBLISHABLE_KEY`
 
-Le client Mio refuse toute configuration incomplète, tout URL/ref incohérent et le projet Supabase historique partagé identifié dans l'audit du 31 décembre 2026. Il ne fait aucun fallback vers les variables génériques `NEXT_PUBLIC_SUPABASE_*`, réservées à la compatibilité des anciennes pages Benchmark. Ne configure pas les variables Mio avant d'avoir vérifié qu'elles pointent vers un projet exclusivement dédié à Mio.
+Le client Mio refuse toute configuration incomplète, tout URL/ref incohérent, le projet partagé identifié et tout projet dont l'isolation physique n'a pas été vérifiée et explicitement allowlistée dans le code. L'allowlist est volontairement vide tant qu'aucun projet dédié n'a été vérifié. Il n'existe aucun fallback vers les variables génériques `NEXT_PUBLIC_SUPABASE_*`, réservées aux anciennes pages Benchmark.
 
 L'environnement Supabase précédemment référencé a été constaté comme partagé avec des objets Benchmark et EnterOS. Il est donc bloqué pour Mio. Voir `docs/MIO_SUPABASE_SETUP.md` et `docs/MIO-AUDIT-2026-12-31.md`.
 

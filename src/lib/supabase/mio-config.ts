@@ -1,13 +1,16 @@
 export type MioSupabaseConfig =
   | { ok: true; url: string; key: string; projectRef: string }
-  | { ok: false; reason: "missing_configuration" | "invalid_url" | "insecure_url" | "project_ref_mismatch" | "shared_project_blocked" };
+  | { ok: false; reason: "missing_configuration" | "invalid_url" | "insecure_url" | "project_ref_mismatch" | "shared_project_blocked" | "project_not_verified" };
 
 const BLOCKED_SHARED_PROJECT_REFS = new Set(["thrgplygafnwuntqyqoq"]);
+// Intentionally empty until a physically dedicated Mio project is independently inspected.
+const VERIFIED_MIO_PROJECT_REFS = new Set<string>();
 const PROJECT_REF_PATTERN = /^[a-z0-9]{20}$/i;
 
-/** Resolve only an explicitly configured, isolated Mio Supabase project. */
+/** Resolve only an explicitly configured project whose physical isolation has been verified. */
 export function resolveMioSupabaseConfig(
-  env: Record<string, string | undefined>
+  env: Record<string, string | undefined>,
+  verifiedProjectRefs: Iterable<string> = VERIFIED_MIO_PROJECT_REFS
 ): MioSupabaseConfig {
   const url = env.NEXT_PUBLIC_MIO_SUPABASE_URL?.trim();
   const key = env.NEXT_PUBLIC_MIO_SUPABASE_PUBLISHABLE_KEY?.trim();
@@ -16,6 +19,9 @@ export function resolveMioSupabaseConfig(
   if (!url || !key || !projectRef) return { ok: false, reason: "missing_configuration" };
   if (!PROJECT_REF_PATTERN.test(projectRef)) return { ok: false, reason: "invalid_url" };
   if (BLOCKED_SHARED_PROJECT_REFS.has(projectRef)) return { ok: false, reason: "shared_project_blocked" };
+  if (!new Set(Array.from(verifiedProjectRefs, value => value.toLowerCase())).has(projectRef)) {
+    return { ok: false, reason: "project_not_verified" };
+  }
 
   let parsed: URL;
   try {
@@ -33,8 +39,8 @@ export function resolveMioSupabaseConfig(
 }
 
 /**
- * Keep these direct process.env references: Next.js statically inlines public
- * environment variables into browser bundles only for direct property access.
+ * Keep direct process.env references: Next.js statically inlines public variables
+ * into browser bundles only for direct property access.
  */
 export function getMioSupabaseConfigFromEnvironment(): MioSupabaseConfig {
   return resolveMioSupabaseConfig({

@@ -2,14 +2,13 @@
 
 ## État de sécurité vérifié — 31 décembre 2026
 
-**Raccordement bloqué.** Le projet Supabase précédemment référencé par Mio (`thrgplygafnwuntqyqoq`) n'est pas isolé physiquement : l'inventaire du projet contient le schéma applicatif `mio`, mais également des objets historiques `public` Benchmark et EnterOS. L'historique des migrations du même projet comprend des migrations Benchmark, EnterOS et Mio.
+**Raccordement bloqué.** Le projet Supabase précédemment référencé par Mio (`thrgplygafnwuntqyqoq`) n'est pas isolé physiquement : l'inventaire du projet contient le schéma applicatif `mio`, mais également des objets `public` Benchmark et EnterOS. L'historique des migrations du même projet comprend des migrations Benchmark, EnterOS et Mio.
 
-Les politiques RLS du schéma `mio` ne remplacent pas l'isolation physique exigée. Ce projet partagé ne doit plus être utilisé par Mio. Aucune migration, écriture SQL, modification de secret ou opération de stockage n'a été effectuée pendant cet audit.
+Les politiques RLS du schéma `mio` ne remplacent pas l'isolation physique exigée. Ce projet partagé ne doit plus être utilisé par Mio. Aucun changement distant n'a été effectué après ce constat.
 
 ## Configuration requise pour un futur projet exclusivement Mio
 
 Les variables suivantes sont les seules consommées par les modules Mio :
-
 - `NEXT_PUBLIC_MIO_SUPABASE_URL`
 - `NEXT_PUBLIC_MIO_SUPABASE_PROJECT_REF`
 - `NEXT_PUBLIC_MIO_SUPABASE_PUBLISHABLE_KEY`
@@ -18,9 +17,12 @@ Le module `src/lib/supabase/mio-config.ts` vérifie :
 - présence des trois variables ;
 - URL HTTPS Supabase ;
 - concordance exacte entre l'hôte et le project ref ;
-- rejet explicite du projet partagé précédemment utilisé.
+- rejet explicite du projet partagé connu ;
+- présence du project ref dans une allowlist de projets Mio dont l'isolation physique a été vérifiée.
 
-Les anciennes variables `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` et `NEXT_PUBLIC_SUPABASE_ANON_KEY` ne sont plus des solutions de repli pour Mio. Elles restent réservées aux anciennes pages Benchmark. Ne jamais recopier leurs valeurs dans les variables Mio.
+**L'allowlist est actuellement vide.** Aucun project ref ne peut donc ouvrir une connexion Mio, même si des variables sont renseignées. Une future entrée ne doit être ajoutée qu'après vérification administrative du projet, de son inventaire de schémas, de ses tables, fonctions, migrations et stockage.
+
+Les anciennes variables `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` et `NEXT_PUBLIC_SUPABASE_ANON_KEY` ne sont pas des solutions de repli pour Mio. Elles restent réservées aux anciennes pages Benchmark.
 
 ## Provisionnement
 
@@ -46,4 +48,4 @@ La route d'assistance exige `OPENAI_API_KEY`. Aucune clé n'est stockée dans le
 
 ## État fonctionnel
 
-Le code comprend l'espace de connaissances, les conversations persistantes, une route d'assistance, l'extraction documentaire et un mécanisme d'idempotence. Leur fonctionnement réel sur une infrastructure isolée n'est pas validé. Le raccordement reste volontairement fermé tant que le projet dédié n'existe pas et n'a pas été vérifié.
+Le code comprend l'espace de connaissances, les conversations persistantes, une route d'assistance, l'extraction documentaire et un mécanisme d'idempotence. Leur fonctionnement réel sur une infrastructure isolée n'est pas validé. Le raccordement reste volontairement fermé tant qu'un projet dédié n'a pas été créé, inspecté, puis ajouté à l'allowlist.
