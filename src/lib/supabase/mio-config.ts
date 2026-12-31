@@ -5,10 +5,7 @@ export type MioSupabaseConfig =
 const BLOCKED_SHARED_PROJECT_REFS = new Set(["thrgplygafnwuntqyqoq"]);
 const PROJECT_REF_PATTERN = /^[a-z0-9]{20}$/i;
 
-/**
- * Mio must use its own Supabase project. Legacy Benchmark environment variables
- * are deliberately not accepted here. The shared historical project is denylisted.
- */
+/** Resolve only an explicitly configured, isolated Mio Supabase project. */
 export function resolveMioSupabaseConfig(
   env: Record<string, string | undefined>
 ): MioSupabaseConfig {
@@ -33,4 +30,16 @@ export function resolveMioSupabaseConfig(
   }
 
   return { ok: true, url: parsed.origin, key, projectRef };
+}
+
+/**
+ * Keep these direct process.env references: Next.js statically inlines public
+ * environment variables into browser bundles only for direct property access.
+ */
+export function getMioSupabaseConfigFromEnvironment(): MioSupabaseConfig {
+  return resolveMioSupabaseConfig({
+    NEXT_PUBLIC_MIO_SUPABASE_URL: process.env.NEXT_PUBLIC_MIO_SUPABASE_URL,
+    NEXT_PUBLIC_MIO_SUPABASE_PUBLISHABLE_KEY: process.env.NEXT_PUBLIC_MIO_SUPABASE_PUBLISHABLE_KEY,
+    NEXT_PUBLIC_MIO_SUPABASE_PROJECT_REF: process.env.NEXT_PUBLIC_MIO_SUPABASE_PROJECT_REF,
+  });
 }

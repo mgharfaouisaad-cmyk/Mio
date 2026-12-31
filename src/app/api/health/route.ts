@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
-import { resolveMioSupabaseConfig } from "@/lib/supabase/mio-config";
+import { getMioSupabaseConfigFromEnvironment } from "@/lib/supabase/mio-config";
 
 export async function GET() {
-  const mioConfig = resolveMioSupabaseConfig(process.env);
+  const mioConfig = getMioSupabaseConfigFromEnvironment();
   return NextResponse.json({
     app: "GENESIS CORE",
     companion: "Mio",

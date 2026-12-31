@@ -1,22 +1,18 @@
 import { NextResponse } from "next/server";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
-import { resolveMioSupabaseConfig } from "@/lib/supabase/mio-config";
+import { getMioSupabaseConfigFromEnvironment } from "@/lib/supabase/mio-config";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 /** Reports Mio isolation/readiness without revealing project URLs, keys, user IDs or provider errors. */
 export async function GET() {
-  const config = resolveMioSupabaseConfig(process.env);
+  const config = getMioSupabaseConfigFromEnvironment();
   if (!config.ok) {
     return NextResponse.json({
-      provider: "supabase",
-      configured: false,
-      isolated: false,
-      authenticated: false,
-      schemaReady: false,
-      state: "isolation_blocked",
-      reason: config.reason,
+      provider: "supabase", configured: false, isolated: false,
+      authenticated: false, schemaReady: false,
+      state: "isolation_blocked", reason: config.reason,
     }, { status: 503 });
   }
 

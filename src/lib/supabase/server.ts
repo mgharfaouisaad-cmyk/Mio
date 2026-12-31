@@ -1,10 +1,10 @@
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
-import { resolveMioSupabaseConfig } from "@/lib/supabase/mio-config";
+import { getMioSupabaseConfigFromEnvironment } from "@/lib/supabase/mio-config";
 
 /** Server-side Mio client; never falls back to the legacy Benchmark project. */
 export async function getSupabaseServerClient() {
-  const config = resolveMioSupabaseConfig(process.env);
+  const config = getMioSupabaseConfigFromEnvironment();
   if (!config.ok) return null;
   const cookieStore = await cookies();
   return createServerClient(config.url, config.key, {

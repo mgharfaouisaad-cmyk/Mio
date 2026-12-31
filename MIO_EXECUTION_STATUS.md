@@ -3,11 +3,11 @@
 Dernière mise à jour : 31 décembre 2026  
 Dépôt : `mgharfaouisaad-cmyk/genesis-benchmark`  
 Branche : `mio-core`  
-HEAD audité avant lot 1 : `4031e301939262f1425df7ca0a774c2d23b54f85`  
+HEAD lot 1 : `e3e69c8928787e8544406a15009e22c9fad518e6`  
 PR : #15, ouverte en brouillon, non fusionnée.
 
 ## Garde-fous actifs
-- Ne pas modifier `main`, ne pas fusionner PR #15 sans autorisation.
+- Ne pas modifier `main), ne pas fusionner PR #15 sans autorisation.
 - Mio doit utiliser une base Supabase physiquement dédiée.
 - Le projet précédemment configuré `thrgplygafnwuntqyqoq` est partagé avec Benchmark et EnterOS : interdit pour Mio.
 - Ne pas modifier ce projet partagé, ses migrations, tables, fonctions, données ou secrets.
@@ -22,19 +22,19 @@ PR : #15, ouverte en brouillon, non fusionnée.
 - API assistant présente mais dépendante de `OPENAI_API_KEY`.
 - Migrations de conversations et index d'idempotence présents dans le dépôt et listés dans l'historique distant partagé.
 - Inventaire Supabase démontre que l'ancien projet est partagé ; il n'est donc pas conforme à l'isolation demandée.
-- Les tables Mio étaient annoncées vides dans les audits et aucun parcours authentifié E2E n'est prouvé.
+- Aucun parcours authentifié E2E ni restauration réelle après redémarrage n'est prouvé.
 
 ## Lot 1 — fermeture fail-closed de la connexion partagée
-**Modifications préparées pour commit sur mio-core :**
+Commit : `e3e69c8928787e8544406a15009e22c9fad518e6`.
 - Client navigateur Mio séparé du client de compatibilité Benchmark.
 - Client serveur Mio séparé ; aucun fallback vers les variables génériques.
 - Validation URL HTTPS, project ref et concordance hôte/ref.
 - Refus explicite du project ref partagé connu.
 - Health et connection endpoints reflètent l'état de blocage.
-- Test de configuration d'isolation sans accès réseau.
+- Six assertions de configuration d'isolation ajoutées.
 - CI enrichie pour exécuter ce test.
 
-**État des tests :** en attente du workflow GitHub Actions sur le nouveau commit. Aucun test de build local n'a été exécuté dans cet environnement.
+Un correctif complémentaire conserve les références directes `process.env.NEXT_PUBLIC_*` requises pour l'inlining des variables publiques par Next.js. Le workflow du commit correctif doit être vérifié avant de déclarer les tests réussis.
 
 ## Travaux restants — ordre strict
 1. **Bloquant :** disposer d'un projet Supabase exclusivement Mio, coût nul ou approuvé. Ne pas créer de projet ni engager de coût sans validation requise.
@@ -51,4 +51,4 @@ PR : #15, ouverte en brouillon, non fusionnée.
 12. Revue finale, Preview testée, puis demander l'autorisation avant fusion ou production.
 
 ## Prochaine action exacte
-Vérifier le résultat des workflows CI du commit du lot 1. En cas d'échec, corriger le code sur `mio-core`, sans toucher à `main` ni au projet Supabase partagé. En cas de succès, passer à l'audit statique approfondi des routes de mémoire et du cycle de vie documentaire ; le provisionnement Supabase reste bloqué par la condition d'isolation/coût.
+Vérifier le résultat du workflow GitHub Actions du correctif de configuration d'environnement. En cas d'échec, corriger sur `mio-core), sans toucher à `main) ni au projet Supabase partagé. En cas de succès, poursuivre l'audit statique des routes de mémoire et du cycle de vie documentaire ; le provisionnement Supabase reste bloqué par la condition d'isolation/coût.
