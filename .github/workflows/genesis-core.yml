@@ -21,4 +21,5 @@ jobs:
       - run: npm run test:mio-retrieval
       - run: npm run test:mio-scope
       - run: npm run test:mio-provider
+      - run: npm run test:mio-sync-version
       - run: npm run build
