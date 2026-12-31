@@ -10,6 +10,13 @@ let workspaceSaveQueue: Promise<unknown> = Promise.resolve();
 
 function versionKey(ownerId: string, id: string) { return ownerId + "/" + id; }
 
+function clearVersionCacheForOwner(ownerId: string) {
+  const prefix = ownerId + "/";
+  for (const key of projectVersionCache.keys()) if (key.startsWith(prefix)) projectVersionCache.delete(key);
+  for (const key of entryVersionCache.keys()) if (key.startsWith(prefix)) entryVersionCache.delete(key);
+  for (const key of entryProjectCache.keys()) if (key.startsWith(prefix)) entryProjectCache.delete(key);
+}
+
 export type MioTransferPreview = {
   projectsToCreate: string[];
   projectsAlreadyPresent: string[];
@@ -52,6 +59,7 @@ export async function loadMioCloudWorkspace() {
   ] as const) {
     if (result.error) throw new Error("Lecture de la mémoire Mio (" + label + ") impossible : " + result.error.message);
   }
+  clearVersionCacheForOwner(user.id);
   for (const row of projectsResult.data ?? []) {
     projectVersionCache.set(versionKey(user.id, row.id), row.updated_at ?? null);
   }
