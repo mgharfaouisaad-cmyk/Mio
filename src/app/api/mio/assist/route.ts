@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { getMioProviderConfig } from "@/lib/mio/provider-config.mjs";
 import { getMioQueryTerms, normalizeMioSearchText, rankMioRecords } from "@/lib/mio/retrieval.mjs";
+import { isMioConversationReplayAllowed } from "@/lib/mio/scope-guards.mjs";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -52,6 +53,16 @@ export async function POST(request: Request) {
       .contains("metadata", { request_id: requestId }).maybeSingle();
     if (existingError) return NextResponse.json({ error: "Vérification de la tentative précédente impossible." }, { status: 503 });
     if (!existing) return null;
+    const { data: existingConversation, error: scopeError } = await db.from("conversations")
+      .select("id,project_id").eq("id", existing.conversation_id).eq("owner_id", user.id).maybeSingle();
+    if (scopeError) return NextResponse.json({ error: "Vérification du périmètre de la tentative précédente impossible." }, { status: 503 });
+    const requestedConversationId = typeof body.conversationId === "string" ? body.conversationId : null;
+    const requestedProjectId = typeof body.projectId === "string" && body.projectId ? body.projectId : null;
+    if (!existingConversation || !isMioConversationReplayAllowed(
+      existingConversation.id, existingConversation.project_id, requestedConversationId, requestedProjectId,
+    )) {
+      return NextResponse.json({ error: "Cet identifiant de requête appartient à une autre conversation ou à un autre projet." }, { status: 409 });
+    }
     if (existing.content !== requestMessage) {
       return NextResponse.json({ error: "Cet identifiant de requête est déjà associé à un autre message." }, { status: 409 });
     }
