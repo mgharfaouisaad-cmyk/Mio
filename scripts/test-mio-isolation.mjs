@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { readFile, readdir } from "node:fs/promises";
 import vm from "node:vm";
 import ts from "typescript";
 
@@ -31,3 +31,21 @@ assert.equal(resolveMioSupabaseConfig({
 }, [validRef]).reason, "missing_configuration", "legacy Benchmark variables must not configure Mio");
 
 console.log("Mio Supabase isolation tests passed (7 assertions).");
+// Guard the Mio-owned source tree against accidental use of the legacy Benchmark client.
+async function assertMioSourceIsolation(directoryUrl) {
+  for (const entry of await readdir(directoryUrl, { withFileTypes: true })) {
+    const entryUrl = new URL(entry.name + (entry.isDirectory() ? "/" : ""), directoryUrl);
+    if (entry.isDirectory()) { await assertMioSourceIsolation(entryUrl); continue; }
+    if (!/\.(ts|tsx)$/.test(entry.name)) continue;
+    const code = await readFile(entryUrl, "utf8");
+    assert.doesNotMatch(code, /\bcreateClient\b/, "Mio source must not use the legacy Supabase client: " + entryUrl.pathname);
+    assert.doesNotMatch(code, /NEXT_PUBLIC_SUPABASE_(URL|PUBLISHABLE_KEY|ANON_KEY)/, "Mio source must not read legacy Benchmark environment variables: " + entryUrl.pathname);
+  }
+}
+
+for (const path of ["../src/app/mio/", "../src/app/api/mio/", "../src/components/mio/", "../src/lib/mio/"]) {
+  await assertMioSourceIsolation(new URL(path, import.meta.url));
+}
+
+console.log("Mio source-tree isolation checks passed.");
+
