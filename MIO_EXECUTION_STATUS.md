@@ -188,8 +188,20 @@ Décision produit confirmée le 31 décembre 2026 :
 - Ajout de tests unitaires pour l'ordre, la réconciliation, la conservation des métadonnées, l'absence de mutation des entrées et les métadonnées mal formées.
 - Fichiers modifiés : `src/app/api/mio/conversations/route.ts`, `src/lib/mio/conversation-history.mjs`, `scripts/test-mio-sync-version.mjs`.
 - Les workflows GitHub Actions du commit `ce642a068896c6d45d3f8ceac607c7fde714afbf` sont terminés avec succès : typecheck, isolation, extraction documentaire, retrieval, périmètre, fournisseur IA, synchronisation/version, tests de conversations et build.
-- Aucun backend, secret, service payant, environnement Preview ou production n'a été modifié.
+- Aucun backend, secret, service payant ni paramètre de configuration Preview/Production n'a été modifié. Le commit a déclenché un déploiement Preview automatique.
 
 - Le premier passage des nouveaux tests a révélé deux erreurs dans les fixtures/assertions de test (ordre attendu et index de l'entrée vérifiée), pas dans la fonction de production ; elles ont été corrigées, puis les workflows push et PR ont passé les tests et le build. La validation confirme le code sur CI, pas un test E2E connecté à Supabase.
 - Le déploiement Vercel Preview du commit `ce642a068896c6d45d3f8ceac607c7fde714afbf` est `READY`, cible Preview (`target: null`), URL `https://genesis-benchmark-qcbqfqvks-mgharfaouisaad-1213.vercel.app`. Il n'est pas en Production et n'est pas considéré comme validation backend : les variables Supabase dédiées Mio restent absentes.
 - Le build Vercel a signalé deux vulnérabilités de dépendances (une modérée, une élevée) ainsi qu'un avertissement de script d'installation non autorisé pour `tesseract.js@7.0.0`. Audit détaillé et correction à planifier sans mise à niveau forcée.
+
+
+## Lot 14 — audit SQL, dépendances et capacités Benchmark / EnterOS
+- Audit documentaire versionné dans `docs/MIO-PLATFORM-INTEGRATION-AUDIT-2026-12-31.md`.
+- Migrations Mio : 0001/0002 créent l'ancien modèle `public.gc_*`, tandis que 0003/0004 ciblent `mio.*`. 0003 suppose une fondation `mio.projects(id, owner_id)` absente des sources retrouvées ; le bootstrap du schéma, les tables métier et les policies Storage Mio ne sont donc pas reproductibles à partir des migrations disponibles.
+- 0001/0002 contiennent des fonctions `SECURITY DEFINER` publiques sans révocation EXECUTE explicite ; elles ne doivent pas être réutilisées telles quelles. Aucun SQL distant n'a été exécuté.
+- Dépendances : package.json utilise des plages semver et aucun lockfile npm/pnpm/yarn/bun n'a été trouvé à la racine de mio-core. Les deux alertes Vercel et l'avertissement d'installation tesseract.js ne peuvent pas être attribués à des versions exactes sans arbre verrouillé. Aucune dépendance n'a été modifiée.
+- Benchmark inventorié : catalogue métrique, règles de comparabilité, audit de méthodologie et garde de publication. « ready_for_human_review » reste distinct de « approved ».
+- EnterOS inventorié : registre de sources, planification en cinq étapes, file de tâches, worker MOCK, approbations et ledger budgétaire. Le worker observé est MOCK ; le ledger ne prouve pas un chemin LIVE complet.
+- Risques identifiés : reprise des tâches bloquées en état running après crash, journal d'activité non bloquant dans le worker, séparation demandeur/approbateur non démontrée, plancher d'échantillon retiré de l'audit de méthodologie par la correction PR #14.
+- Matrice et architecture d'adaptateurs Mio en lecture seule documentées. Aucune fusion de dépôts, base, données ou secrets ; aucun merge PR, aucun déploiement Production.
+- Commit de documentation : `f9f5db20925ea5f46c081e12bc3d4be99104ea4b`.
