@@ -10,7 +10,8 @@
     "test:documents": "node scripts/test-document-extraction.mjs",
     "test:mio-isolation": "node scripts/test-mio-isolation.mjs",
     "test:mio-retrieval": "node --test scripts/test-mio-retrieval.mjs",
-    "test:mio-scope": "node --test scripts/test-mio-scope.mjs"
+    "test:mio-scope": "node --test scripts/test-mio-scope.mjs",
+    "test:mio-provider": "node --test scripts/test-mio-provider.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.7.0",
