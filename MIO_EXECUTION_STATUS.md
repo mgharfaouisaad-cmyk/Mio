@@ -3,11 +3,11 @@
 Dernière mise à jour : 31 décembre 2026  
 Dépôt : `mgharfaouisaad-cmyk/genesis-benchmark`  
 Branche : `mio-core`  
-HEAD précédent : `773c5aa5201dd5d059c95c87ffb9c9f28e09c128`  
+HEAD actuel : `3be23844e2a0c7ac4002e45f58002142f65100e5`  
 PR : #15, ouverte en brouillon, non fusionnée.
 
 ## Garde-fous actifs
-- Ne pas modifier `main), ne pas fusionner PR #15 sans autorisation.
+- Ne pas modifier `main`, ne pas fusionner PR #15 sans autorisation.
 - Mio doit utiliser une base Supabase physiquement dédiée.
 - Le projet précédemment configuré `thrgplygafnwuntqyqoq` est partagé avec Benchmark et EnterOS : interdit pour Mio.
 - Ne pas modifier ce projet partagé, ses migrations, tables, fonctions, données ou secrets.
@@ -47,7 +47,7 @@ PR : #15, ouverte en brouillon, non fusionnée.
 13. Revue finale, Preview testée, puis demander l'autorisation avant fusion ou production.
 
 ## Prochaine action exacte
-Vérifier le workflow GitHub Actions du commit courant. En cas d'échec, corriger sur `mio-core), sans toucher à `main) ni au projet Supabase partagé. En cas de succès, poursuivre l'audit statique du cycle de vie documentaire et des conflits multi-appareils ; le provisionnement reste bloqué jusqu'à vérification d'un projet dédié.
+Cette étape est remplacée par les addenda de vérification ci-dessous ; conserver les conclusions et la prochaine action finale à jour.
 
 ## Lot 2 — cycle de vie des documents (31 décembre 2026)
 - Audit du flux d'import : Storage upload → source → document → journal → extraction.
@@ -67,6 +67,12 @@ Vérifier le workflow GitHub Actions du commit courant. En cas d'échec, corrige
 - Deux appareils ayant chargé une même version peuvent donc s'écraser mutuellement si l'un modifie une ligne pendant que l'autre conserve une copie plus ancienne.
 - Le code de lecture expose `updated_at`, mais les migrations de fondation actuellement versionnées ne décrivent pas le schéma `mio.projects/work_items` réellement utilisé ; les anciennes migrations `public.gc_*` sont incompatibles.
 - Ne pas ajouter de contrôle optimiste ou de migration sur une hypothèse de schéma. Reconstituer d'abord les migrations exactes et vérifier les triggers/colonnes sur une future base exclusivement Mio.
+
+## Vérification CI du HEAD courant
+- HEAD : `3be23844e2a0c7ac4002e45f58002142f65100e5`.
+- Workflows `53019683033` (Validate application), `53019683036` et `53019675194` (GENESIS CORE validation) : tous terminés avec succès.
+- Étapes réussies : installation, typecheck, sept assertions d'isolation, smoke test documentaire et build de production.
+- Ces résultats ne remplacent pas les tests authentifiés, Storage réel, RLS croisé ou restauration après redémarrage.
 
 ## Prochaine action exacte
 Reconstituer le schéma de fondation Mio à partir de sources fiables et auditer le cycle de synchronisation pour concevoir une écriture atomique anti-écrasement multi-appareils. Ensuite, ajouter les tests de mémoire persistante, sauvegarde/restauration et reprise après redémarrage. Le provisionnement reste bloqué jusqu'à preuve d'une base dédiée et validation du coût ; aucun merge ni déploiement Production.
