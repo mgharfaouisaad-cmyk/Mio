@@ -9,3 +9,10 @@ export function isMioSourceLinkAllowed(sourceProjectId, selectedProjectId) {
   if (!selectedProjectId) return sourceProjectId === null || sourceProjectId === undefined;
   return sourceProjectId === null || sourceProjectId === undefined || sourceProjectId === selectedProjectId;
 }
+
+/** Prevent idempotent request replay from crossing Mio conversation/project boundaries. */
+export function isMioConversationReplayAllowed(existingConversationId, existingProjectId, requestedConversationId, requestedProjectId) {
+  if ((existingProjectId ?? null) !== (requestedProjectId ?? null)) return false;
+  if (requestedConversationId && existingConversationId !== requestedConversationId) return false;
+  return true;
+}
