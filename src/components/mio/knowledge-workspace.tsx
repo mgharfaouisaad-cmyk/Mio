@@ -204,6 +204,7 @@ export default function MioKnowledgeWorkspace() {
     const safeName = file.name.normalize("NFKD").replace(/[^a-zA-Z0-9._-]+/g, "-").slice(-140) || "document";
     const path = [userId, projectId || "unassigned", crypto.randomUUID() + "-" + safeName].join("/");
     let sourceId: string | null = null;
+    let documentId: string | null = null;
     let uploadedPath = false;
     try {
       const uploaded = await client.storage.from(BUCKET).upload(path, file, { contentType: mime, upsert: false });
@@ -220,7 +221,8 @@ export default function MioKnowledgeWorkspace() {
         source_id: sourceId, storage_path: path, filename: file.name, mime_type: mime, size_bytes: file.size
       }).select("id").single();
       if (record.error) throw record.error;
-      await logActivity("document", record.data.id, "upload", { filename: file.name, size_bytes: file.size, source_id: sourceId });
+      documentId = record.data.id;
+      await logActivity("document", documentId, "upload", { filename: file.name, size_bytes: file.size, source_id: sourceId });
       resetForm();
       const extractable = ["pdf", "txt", "docx", "xlsx", "pptx"].includes(extension);
       if (extractable) {
@@ -241,20 +243,35 @@ export default function MioKnowledgeWorkspace() {
       }
       await load();
     } catch (e) {
-      let recoveryRecordSaved = false;
+      // Keep the Storage object and its DB pointer in sync on every partial failure.
+      // A failure after the document row exists must not create a duplicate recovery
+      // row or leave a record pointing at an object that cleanup already removed.
+      let recoveryRecordSaved = Boolean(documentId);
       if (uploadedPath) {
         const cleanup = await client.storage.from(BUCKET).remove([path]);
         if (cleanup.error) {
-          // Preserve a retryable DB pointer when Storage cleanup fails after a partial upload.
-          const recovery = await db.from("documents").insert({
-            owner_id: userId, project_id: projectId || null, dossier_id: dossierId || null,
-            source_id: sourceId, storage_path: path, filename: file.name, mime_type: mime, size_bytes: file.size,
-            metadata: { lifecycle: { status: "cleanup_required", reason: cleanup.error.message.slice(0, 300), recorded_at: new Date().toISOString() } },
-          });
-          recoveryRecordSaved = !recovery.error;
+          if (!documentId) {
+            const recovery = await db.from("documents").insert({
+              owner_id: userId, project_id: projectId || null, dossier_id: dossierId || null,
+              source_id: sourceId, storage_path: path, filename: file.name, mime_type: mime, size_bytes: file.size,
+              metadata: { lifecycle: { status: "cleanup_required", reason: cleanup.error.message.slice(0, 300), recorded_at: new Date().toISOString() } },
+            });
+            recoveryRecordSaved = !recovery.error;
+          }
           setMessage(recoveryRecordSaved
-            ? "Import interrompu : le fichier privé n’a pas pu être nettoyé. Une fiche de récupération a été conservée ; supprime-la après vérification pour relancer le nettoyage."
+            ? "Import interrompu : le fichier privé est conservé avec sa fiche de récupération. Supprime-le après vérification pour relancer le nettoyage."
             : "Import interrompu : le nettoyage Storage a échoué et la fiche de récupération n’a pas pu être créée. Le chemin du fichier doit être récupéré dans les journaux techniques.");
+        } else if (documentId) {
+          const recordCleanup = await db.from("documents").delete().eq("id", documentId).eq("owner_id", userId);
+          if (recordCleanup.error) {
+            recoveryRecordSaved = true;
+            await db.from("documents").update({
+              metadata: { lifecycle: { status: "storage_removed_record_cleanup_required", reason: recordCleanup.error.message.slice(0, 300), recorded_at: new Date().toISOString() } },
+            }).eq("id", documentId).eq("owner_id", userId);
+            setMessage("Fichier Storage supprimé, mais sa fiche reste présente pour terminer le nettoyage de la base. Relance la suppression après vérification.");
+          } else {
+            recoveryRecordSaved = false;
+          }
         }
       }
       if (sourceId && !recoveryRecordSaved) {
@@ -263,6 +280,7 @@ export default function MioKnowledgeWorkspace() {
           setMessage("La source créée pendant l’import n’a pas pu être nettoyée automatiquement : " + sourceCleanup.error.message);
         }
       }
+      if (recoveryRecordSaved) await load();
       setError(e instanceof Error ? e.message : "Téléversement impossible.");
     } finally { setBusy(false); }
   }

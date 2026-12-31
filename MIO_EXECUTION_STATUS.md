@@ -48,3 +48,10 @@ PR : #15, ouverte en brouillon, non fusionnée.
 
 ## Prochaine action exacte
 Vérifier le workflow GitHub Actions du commit courant. En cas d'échec, corriger sur `mio-core), sans toucher à `main) ni au projet Supabase partagé. En cas de succès, poursuivre l'audit statique du cycle de vie documentaire et des conflits multi-appareils ; le provisionnement reste bloqué jusqu'à vérification d'un projet dédié.
+
+## Lot 2 — cycle de vie des documents (31 décembre 2026)
+- Audit du flux d'import : Storage upload → source → document → journal → extraction.
+- Défaut confirmé : une erreur après insertion de la fiche document pouvait déclencher le nettoyage de l'objet Storage, puis laisser la fiche DB orpheline ; le chemin de récupération ne connaissait pas l'ID déjà créé et pouvait tenter une seconde insertion.
+- Correctif sur `mio-core` : conserver l'ID du document dès sa création ; si Storage cleanup échoue, préserver la fiche existante comme point de reprise ; si Storage cleanup réussit mais la suppression DB échoue, conserver et marquer la fiche de nettoyage ; ne supprimer la source qu'une fois le document réellement nettoyé ; recharger l'état si une fiche de reprise subsiste.
+- Aucun appel Supabase distant, aucune migration et aucun déploiement n'ont été effectués pendant ce correctif.
+- Vérification à venir : typecheck, tests d'isolation, smoke test documentaire et build de production via CI.
