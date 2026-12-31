@@ -44,7 +44,7 @@ Avant toute installation sur un nouveau projet :
 
 ## IA
 
-La route d'assistance exige `OPENAI_API_KEY`. Aucune clé n'est stockée dans le dépôt. Ne pas transmettre une clé dans le chat ou GitHub. Sans autorisation explicite d'un fournisseur payant, aucune dépense ni aucun appel payant ne doit être activé.
+La route d'assistance est désactivée par défaut. Elle n'accepte que `MIO_AI_PROVIDER_ENABLED=true` et `MIO_OPENAI_API_KEY` dédiés à Mio. La variable générique `OPENAI_API_KEY` est ignorée et ne peut pas servir de repli. Ne pas transmettre une clé dans le chat ou GitHub. L'activation explicite peut entraîner des coûts et ne doit intervenir qu'après autorisation.
 
 ## État fonctionnel
 
