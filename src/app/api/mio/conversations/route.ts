@@ -32,13 +32,15 @@ export async function GET(request: Request) {
       .select("id,role,content,metadata,created_at")
       .eq("conversation_id", conversationId)
       .eq("owner_id", user.id)
-      .order("created_at", { ascending: true })
+      // Fetch the newest 200 messages, then restore chronological display order.
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
       .limit(200);
     if (messagesError) return NextResponse.json({ error: "Lecture des messages impossible." }, { status: 503 });
     // A response can be durably saved even if the follow-up status update on its
     // user message failed. Derive completion from the linked assistant message so
     // a history refresh never leaves a successfully answered turn looking pending.
-    const rows = messages ?? [];
+    const rows = [...(messages ?? [])].reverse();
     const answeredUserMessageIds = new Set(
       rows
         .filter(message => message.role === "assistant"
