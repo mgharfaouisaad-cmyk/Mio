@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import type { AuthChangeEvent, Session } from "@supabase/supabase-js";
+import { isMioDossierLinkAllowed, isMioSourceLinkAllowed } from "@/lib/mio/scope-guards.mjs";
 import { ArrowLeft, FileText, FolderOpen, Link2, Plus, Trash2, Upload, Brain, ExternalLink, RefreshCw, Pencil } from "lucide-react";
 
 type Project = { id: string; name: string };
@@ -146,6 +147,10 @@ export default function MioKnowledgeWorkspace() {
 
   async function addMemory() {
     if (!db || !userId || !title.trim() || !content.trim()) return;
+    const selectedSource = memorySourceId ? sources.find(row => row.id === memorySourceId) : null;
+    if (memorySourceId && (!selectedSource || !isMioSourceLinkAllowed(selectedSource.project_id, projectId || null))) {
+      setError("La source sélectionnée appartient à un autre périmètre de projet."); return;
+    }
     setBusy(true); setError("");
     try {
       const { data, error: insertError } = await db.from("memories").insert({
@@ -176,6 +181,10 @@ export default function MioKnowledgeWorkspace() {
 
   async function addSource() {
     if (!db || !userId || !title.trim()) return;
+    const selectedDossier = dossierId ? dossiers.find(row => row.id === dossierId) : null;
+    if (dossierId && (!selectedDossier || !isMioDossierLinkAllowed(selectedDossier.project_id, projectId || null))) {
+      setError("Le dossier sélectionné doit appartenir au projet actif."); return;
+    }
     if (sourceUri.trim() && !/^https?:\/\//i.test(sourceUri.trim())) { setError("L’URL doit commencer par http:// ou https://."); return; }
     setBusy(true); setError("");
     try {
@@ -402,6 +411,10 @@ export default function MioKnowledgeWorkspace() {
   const dossierSources = sources.filter(row => row.dossier_id === selectedDossierId);
   const dossierDocuments = documents.filter(row => row.dossier_id === selectedDossierId);
   const visibleDossiers = dossiers.filter(row => !projectId || row.project_id === projectId);
+  // Relation pickers are stricter than cross-project browsing: unscoped records may
+  // only link to unscoped sources, and dossiers must belong to the selected project.
+  const linkableDossiers = dossiers.filter(row => isMioDossierLinkAllowed(row.project_id, projectId || null));
+  const linkableSources = sources.filter(row => isMioSourceLinkAllowed(row.project_id, projectId || null));
   const visibleMemories = memories.filter(row => !projectId || row.project_id === projectId || row.project_id === null);
   const visibleSources = sources.filter(row => !projectId || row.project_id === projectId || row.project_id === null);
   const visibleDocuments = documents.filter(row => !projectId || row.project_id === projectId || row.project_id === null);
@@ -419,7 +432,7 @@ export default function MioKnowledgeWorkspace() {
       </header>
       {!userId ? <section style={panel}><strong>Connexion requise</strong><p>{error || "Vérification de la session…"}</p><a href="/mio">Ouvrir Mio Workspace</a></section> : <>
         <section style={{ ...panel, display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap", marginBottom: 18 }}>
-          <label style={{ fontWeight: 700, fontSize: 13 }}>Projet</label><select value={projectId} onChange={e => { setProjectId(e.target.value); setSelectedDossierId(""); }} style={{ ...field, maxWidth: 360 }}><option value="">Tous les projets</option>{projects.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}</select>
+          <label style={{ fontWeight: 700, fontSize: 13 }}>Projet</label><select value={projectId} onChange={e => { setProjectId(e.target.value); setSelectedDossierId(""); setDossierId(""); setMemorySourceId(""); }} style={{ ...field, maxWidth: 360 }}><option value="">Tous les projets</option>{projects.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}</select>
           <span style={{ fontSize: 13, color: "#687895" }}>{selectedProject?.name || "Vue transversale"}</span>
         </section>
         <nav style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 18 }}>{tabs.map(item => <button key={item.id} onClick={() => { setTab(item.id); resetForm(); }} style={{ ...btn, background: tab === item.id ? "#172f55" : "white", color: tab === item.id ? "white" : "#33415b", borderColor: tab === item.id ? "#172f55" : "#dce3ed" }}><item.icon size={15}/>{item.label}</button>)}</nav>
@@ -476,8 +489,8 @@ export default function MioKnowledgeWorkspace() {
             <h2 style={{ fontSize: 17, margin: "0 0 15px" }}>{tab === "dossiers" ? "Nouveau dossier" : tab === "memories" ? "Nouvelle mémoire" : tab === "sources" ? "Enregistrer une source" : "Ajouter un document"}</h2>
             {tab !== "documents" && <><label style={label}>Titre</label><input value={title} onChange={e => setTitle(e.target.value)} placeholder="Titre clair" style={field}/></>}
             {tab === "dossiers" && <><label style={label}>Description</label><textarea value={description} onChange={e => setDescription(e.target.value)} rows={4} style={field} placeholder="Objectif, périmètre et contexte…"/><button disabled={busy || !title.trim() || !projectId} onClick={() => void addDossier()} style={primary}><Plus size={15}/> Créer le dossier</button></>}
-            {tab === "memories" && <><label style={label}>Contenu</label><textarea value={content} onChange={e => setContent(e.target.value)} rows={5} style={field} placeholder="Information durable à conserver…"/><label style={label}>Catégorie</label><select value={category} onChange={e => setCategory(e.target.value)} style={field}><option value="decision">Décision</option><option value="preference">Préférence</option><option value="constraint">Contrainte</option><option value="fact">Fait vérifié</option><option value="process">Méthode</option><option value="general">Général</option></select><label style={label}>Confiance</label><select value={confidence} onChange={e => setConfidence(e.target.value)} style={field}><option value="confirmed">Confirmé</option><option value="probable">Probable</option><option value="unverified">Non vérifié</option><option value="assumption">Hypothèse</option></select><label style={label}>Source liée (facultatif)</label><select value={memorySourceId} onChange={e => setMemorySourceId(e.target.value)} style={field}><option value="">Aucune source</option>{visibleSources.map(row => <option key={row.id} value={row.id}>{row.title}</option>)}</select><button disabled={busy || !title.trim() || !content.trim()} onClick={() => void addMemory()} style={primary}><Plus size={15}/> Enregistrer la mémoire</button></>}
-            {tab === "sources" && <><label style={label}>Type</label><select value={sourceType} onChange={e => setSourceType(e.target.value)} style={field}><option value="manual">Note manuelle</option><option value="chatgpt_conversation">Conversation ChatGPT</option><option value="uploaded_document">Document importé</option><option value="url">Page web</option><option value="other">Autre</option></select><label style={label}>URL (facultative)</label><input value={sourceUri} onChange={e => setSourceUri(e.target.value)} style={field} placeholder="https://…"/><label style={label}>Extrait / référence</label><textarea value={excerpt} onChange={e => setExcerpt(e.target.value)} rows={3} style={field}/><label style={label}>Dossier lié</label><select value={dossierId} onChange={e => setDossierId(e.target.value)} style={field}><option value="">Aucun</option>{visibleDossiers.map(row => <option key={row.id} value={row.id}>{row.title}</option>)}</select><button disabled={busy || !title.trim()} onClick={() => void addSource()} style={primary}><Plus size={15}/> Enregistrer la source</button></>}
+            {tab === "memories" && <><label style={label}>Contenu</label><textarea value={content} onChange={e => setContent(e.target.value)} rows={5} style={field} placeholder="Information durable à conserver…"/><label style={label}>Catégorie</label><select value={category} onChange={e => setCategory(e.target.value)} style={field}><option value="decision">Décision</option><option value="preference">Préférence</option><option value="constraint">Contrainte</option><option value="fact">Fait vérifié</option><option value="process">Méthode</option><option value="general">Général</option></select><label style={label}>Confiance</label><select value={confidence} onChange={e => setConfidence(e.target.value)} style={field}><option value="confirmed">Confirmé</option><option value="probable">Probable</option><option value="unverified">Non vérifié</option><option value="assumption">Hypothèse</option></select><label style={label}>Source liée (facultatif)</label><select value={memorySourceId} onChange={e => setMemorySourceId(e.target.value)} style={field}><option value="">Aucune source</option>{linkableSources.map(row => <option key={row.id} value={row.id}>{row.title}</option>)}</select><button disabled={busy || !title.trim() || !content.trim()} onClick={() => void addMemory()} style={primary}><Plus size={15}/> Enregistrer la mémoire</button></>}
+            {tab === "sources" && <><label style={label}>Type</label><select value={sourceType} onChange={e => setSourceType(e.target.value)} style={field}><option value="manual">Note manuelle</option><option value="chatgpt_conversation">Conversation ChatGPT</option><option value="uploaded_document">Document importé</option><option value="url">Page web</option><option value="other">Autre</option></select><label style={label}>URL (facultative)</label><input value={sourceUri} onChange={e => setSourceUri(e.target.value)} style={field} placeholder="https://…"/><label style={label}>Extrait / référence</label><textarea value={excerpt} onChange={e => setExcerpt(e.target.value)} rows={3} style={field}/><label style={label}>Dossier lié</label><select value={dossierId} onChange={e => setDossierId(e.target.value)} style={field}><option value="">Aucun</option>{linkableDossiers.map(row => <option key={row.id} value={row.id}>{row.title}</option>)}</select><button disabled={busy || !title.trim()} onClick={() => void addSource()} style={primary}><Plus size={15}/> Enregistrer la source</button></>}
             {tab === "documents" && <><p style={{ fontSize: 13, color: "#687895", lineHeight: 1.5 }}>Stockage privé. PDF, images, TXT, DOCX, XLSX, PPTX · limite 10 Mo par fichier.</p><label style={label}>Dossier lié (facultatif)</label><select value={dossierId} onChange={e => setDossierId(e.target.value)} style={field}><option value="">Aucun</option>{visibleDossiers.map(row => <option key={row.id} value={row.id}>{row.title}</option>)}</select><label style={{ ...btn, display: "flex", justifyContent: "center", cursor: "pointer", marginTop: 12 }}><Upload size={16}/> Choisir un fichier<input type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.txt,.docx,.xlsx,.pptx" hidden onChange={e => { void uploadDocument(e.target.files?.[0]); e.currentTarget.value = ""; }}/></label></>}
           </div>
           <div style={panel}>
