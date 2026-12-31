@@ -1,48 +1,53 @@
 # GENESIS CORE — Mio
 
-GENESIS CORE est l'espace de travail central de Mio : continuité des projets, dossiers, tâches, décisions, mémoire explicite et bibliothèque documentaire.
+GENESIS CORE est l'espace de travail de Mio : projets, dossiers, tâches, décisions, mémoire structurée, conversations persistantes et bibliothèque documentaire.
 
-## Architecture de référence
-- Dépôt : `mgharfaouisaad-cmyk/genesis-benchmark`, branche de travail `mio-core`.
-- Interface : Next.js 15 / React 19 / TypeScript, route `/mio`.
-- Base officielle Mio : Supabase `thrgplygafnwuntqyqoq`, URL `https://thrgplygafnwuntqyqoq.supabase.co`.
-- Schéma applicatif : `mio` (profiles, projects, dossiers, sources, work_items, memories, documents, activity).
-- RLS activé sur les huit tables ; isolation par `auth.uid() = owner_id`.
-- Stockage : bucket privé existant `mio-private-documents`.
-- Le schéma `mio` est déjà exposé à PostgREST et les privilèges authentifiés sont présents.
+## Dépôt et branche
+- Dépôt : `mgharfaouisaad-cmyk/genesis-benchmark`.
+- Branche de travail : `mio-core`.
+- PR #15 : ouverte en brouillon ; ne pas fusionner sans revue et validation explicites.
+- `main` est préservée.
 
-## Intégration livrée sur mio-core
-- Client Supabase compatible avec la clé publique `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (fallback anon conservé).
-- Dépôt de données raccordé au schéma existant `mio`, et non aux anciennes tables hypothétiques `gc_*`.
-- Connexion par Supabase Auth depuis la page Mio.
-- Chargement cloud des projets et work_items après authentification.
-- Transfert initial des données locales vers le cloud uniquement après action explicite.
-- Après activation, synchronisation des projets et éléments ; suppressions transmises au cloud.
-- Métadonnées de provenance, confiance et vérification stockées dans `work_items.metadata`.
-- Journal `mio.activity` alimenté lors des synchronisations et suppressions.
-- Variables Vercel de prévisualisation configurées pour la branche `mio-core` uniquement.
+## Stack
+- Next.js 15, React 19, TypeScript.
+- Supabase Auth, PostgREST et Storage pour les données Mio.
+- Route principale : `/mio`; connaissances : `/mio/knowledge`.
+- Assistant : `/api/mio/assist`; conversations : `/api/mio/conversations`.
 
-## Règles de sécurité et de continuité
-- Ne jamais créer un second projet Supabase pour Mio.
-- Ne jamais appliquer les anciennes migrations `gc_*` ; elles ne correspondent pas à la base réelle.
-- Ne pas modifier les tables Benchmark/EnterOS historiques.
-- Ne pas utiliser de clé `service_role` dans le navigateur.
-- Aucun transfert local vers le cloud sans action explicite de départ.
-- Aucun appel IA payant ni configuration de fournisseur IA sans autorisation explicite.
-- Conserver les sauvegardes JSON locales pendant la phase de raccordement.
+## Isolation obligatoire
+Mio exige un projet Supabase physiquement dédié. Les variables Mio sont exclusivement :
+- `NEXT_PUBLIC_MIO_SUPABASE_URL`
+- `NEXT_PUBLIC_MIO_SUPABASE_PROJECT_REF`
+- `NEXT_PUBLIC_MIO_SUPABASE_PUBLISHABLE_KEY`
 
-## Prochaines intégrations
-1. OCR des images PNG/JPEG/WebP importées seules ; l'OCR à la demande des PDF scannés est désormais disponible.
-2. Recherche documentaire plus fine avec citations de passages et filtres par dossier.
-3. Journal d'activité unifié et vérification des opérations multi-appareils.
-4. Résolution de conflits et tests de restauration.
-5. Coordination des modules Mio et des missions EnterOS avec autorisations explicites.
+Le client Mio refuse toute configuration incomplète, tout URL/ref incohérent et le projet Supabase historique partagé identifié dans l'audit du 31 décembre 2026. Il ne fait aucun fallback vers les variables génériques `NEXT_PUBLIC_SUPABASE_*`, réservées à la compatibilité des anciennes pages Benchmark. Ne configure pas les variables Mio avant d'avoir vérifié qu'elles pointent vers un projet exclusivement dédié à Mio.
 
-## Limites
-- Le raccordement initial projets / éléments de travail est en cours de validation sur la prévisualisation `mio-core`.
-- Les données historiques des conversations ChatGPT ne sont pas importées automatiquement.
-- Mio n'accède qu'aux informations fournies, enregistrées ou rendues disponibles dans son espace.
-- L'assistance IA reste désactivée tant qu'aucun fournisseur n'est autorisé.
+L'environnement Supabase précédemment référencé a été constaté comme partagé avec des objets Benchmark et EnterOS. Il est donc bloqué pour Mio. Voir `docs/MIO_SUPABASE_SETUP.md` et `docs/MIO-AUDIT-2026-12-31.md`.
 
 ## Développement
-Node.js 20+ : `npm install`, `npm run typecheck`, `npm run build`, `npm run dev`.
+Node.js conforme au champ `engines` de `package.json`.
+
+```bash
+npm install
+npm run typecheck
+npm run test:mio-isolation
+npm run test:documents
+npm run build
+npm run dev
+```
+
+## IA et limites opérationnelles
+- L'assistant utilise actuellement l'API OpenAI Chat Completions et exige `OPENAI_API_KEY`.
+- Aucune clé n'est incluse dans le dépôt ; aucun appel payant n'est effectué sans configuration explicite.
+- Sans projet Supabase Mio isolé et sans fournisseur IA autorisé, Mio reste en mode local/fondation et ne doit pas être présenté comme entièrement opérationnel.
+- L'OCR des PDF scannés est prévu dans le code ; l'OCR autonome des images seules n'est pas livré.
+- Aucun accès automatique aux conversations ChatGPT ni aux comptes externes.
+
+## Migrations
+Les fichiers `supabase/mio/migrations/0001_*` et `0002_*` décrivent une ancienne architecture `public.gc_*` et ne doivent pas être appliqués. Les migrations du schéma Mio réellement appliquées sur l'environnement partagé ne sont pas toutes présentes sous forme de sources reproductibles dans ce dépôt. Leur reconstruction et leur revue sont nécessaires avant installation sur un projet dédié.
+
+## Garde-fous
+- Ne pas toucher aux ressources Benchmark/EnterOS ni à leurs migrations.
+- Ne pas utiliser de clé `service_role` côté navigateur.
+- Ne pas créer de service payant, de dépense, de déploiement Production ou de fusion sans autorisation explicite.
+- Préserver les données locales et les transferts cloud explicitement approuvés.

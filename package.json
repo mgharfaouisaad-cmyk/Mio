@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
-    "test:documents": "node scripts/test-document-extraction.mjs"
+    "test:documents": "node scripts/test-document-extraction.mjs",
+    "test:mio-isolation": "node scripts/test-mio-isolation.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.7.0",

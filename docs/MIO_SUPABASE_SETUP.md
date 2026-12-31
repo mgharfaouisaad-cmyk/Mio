@@ -1,59 +1,49 @@
-# Raccordement Supabase — GENESIS CORE / Mio
+# Configuration Supabase — GENESIS CORE / Mio
 
-## Décision définitive
-Le projet Supabase de référence pour Mio est `thrgplygafnwuntqyqoq`, URL `https://thrgplygafnwuntqyqoq.supabase.co`. L'utilisateur a confirmé que la base qu'il appelait précédemment « Riad El Malaika » est bien celle de Mio ; le nom affiché n'avait simplement pas encore été renommé. Ne pas créer de seconde base et ne pas la confondre avec le dossier opérationnel Riad El Malaika.
+## État de sécurité vérifié — 31 décembre 2026
 
-## Architecture réelle vérifiée
-- Projet Supabase : `thrgplygafnwuntqyqoq`, région `eu-central-1`, statut `ACTIVE_HEALTHY`.
-- Schéma dédié `mio` avec huit tables : `profiles`, `projects`, `dossiers`, `sources`, `work_items`, `memories`, `documents`, `activity`.
-- RLS activé sur les huit tables. Les politiques authentifiées limitent les opérations à `auth.uid() = owner_id`.
-- Le rôle `authenticator` expose déjà `mio` dans `pgrst.db_schemas=public,graphql_public,mio`.
-- Le rôle `authenticated` dispose de l'usage du schéma et des droits de lecture/écriture nécessaires sur les tables Mio.
-- Bucket privé existant : `mio-private-documents`, actuellement sans objets.
-- Les tables Mio sont vides au moment de l'audit ; un utilisateur Auth existe déjà.
-- Les couches Benchmark et EnterOS existent également dans la même base, avec leurs propres tables, migrations et fonctions. Elles doivent rester intactes.
+**Raccordement bloqué.** Le projet Supabase précédemment référencé par Mio (`thrgplygafnwuntqyqoq`) n'est pas isolé physiquement : l'inventaire du projet contient le schéma applicatif `mio`, mais également des objets historiques `public` Benchmark et EnterOS. L'historique des migrations du même projet comprend des migrations Benchmark, EnterOS et Mio.
 
-## Modèle de données
-- `mio.projects` : espaces de travail, statut `idea|active|paused|completed|archived`.
-- `mio.work_items` : notes, tâches et décisions ; statut `open|in_progress|blocked|completed|cancelled|archived`.
-- Provenance, confiance et vérification sont conservées dans `work_items.metadata` pour l'interface actuelle.
-- `mio.memories` : mémoire structurée, confiance `confirmed|probable|unverified|assumption`.
-- `mio.sources` : conversation, document importé, URL ou source manuelle.
-- `mio.dossiers`, `mio.documents`, `mio.activity` : classement, pièces jointes et historique.
-- Relations projet/propriétaire protégées par clés étrangères composites.
+Les politiques RLS du schéma `mio` ne remplacent pas l'isolation physique exigée. Ce projet partagé ne doit plus être utilisé par Mio. Aucune migration, écriture SQL, modification de secret ou opération de stockage n'a été effectuée pendant cet audit.
 
-## Intégration applicative
-Le dépôt de code est `mgharfaouisaad-cmyk/genesis-benchmark`, branche `mio-core`.
-- Le client Supabase privilégie `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, avec compatibilité de l'ancienne clé anon.
-- L'adaptateur `src/lib/mio/repository.ts` utilise explicitement `client.schema("mio")`.
-- La page `/mio` propose la connexion par e-mail/mot de passe.
-- Après connexion, Mio charge les projets et éléments de travail du compte.
-- Si la base est vide, le transfert des données locales nécessite un clic explicite ; aucun import silencieux.
-- Une fois la synchronisation activée, les modifications sont envoyées au cloud. Les suppressions sont effectuées uniquement après les actions explicites de suppression dans l'interface.
-- Le journal `mio.activity` reçoit les événements de synchronisation et de suppression ; aucune donnée des tables Benchmark/EnterOS n'est utilisée.
-- Les sauvegardes JSON locales restent disponibles.
+## Configuration requise pour un futur projet exclusivement Mio
 
-## Variables Vercel
-Les variables suivantes sont configurées pour la prévisualisation de la branche `mio-core` uniquement :
-- `NEXT_PUBLIC_SUPABASE_URL`
-- `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
+Les variables suivantes sont les seules consommées par les modules Mio :
 
-Les variables de production ne sont pas modifiées dans le cadre de ce raccordement.
+- `NEXT_PUBLIC_MIO_SUPABASE_URL`
+- `NEXT_PUBLIC_MIO_SUPABASE_PROJECT_REF`
+- `NEXT_PUBLIC_MIO_SUPABASE_PUBLISHABLE_KEY`
 
-## Anciennes migrations gc_*
-Les migrations `supabase/mio/migrations/0001_genesis_core.sql` et `0002_mio_provenance_and_activity.sql` décrivent une ancienne architecture `gc_*` et un bucket différent. Ne pas les appliquer à cette base. Elles sont conservées comme archive de conception, mais ne sont pas le schéma actif.
+Le module `src/lib/supabase/mio-config.ts` vérifie :
+- présence des trois variables ;
+- URL HTTPS Supabase ;
+- concordance exacte entre l'hôte et le project ref ;
+- rejet explicite du projet partagé précédemment utilisé.
 
-## Sécurité / périmètre
-- Aucun usage de `service_role` côté client.
-- Aucun changement de schéma SQL nécessaire pour la première intégration projets / éléments.
-- Aucun changement aux tables Benchmark, EnterOS ou à leurs Edge Functions.
-- Aucun appel API IA payant ; la route d'assistance reste inactive sans clé autorisée.
-- Aucune conversation ChatGPT n'est importée automatiquement.
+Les anciennes variables `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` et `NEXT_PUBLIC_SUPABASE_ANON_KEY` ne sont plus des solutions de repli pour Mio. Elles restent réservées aux anciennes pages Benchmark. Ne jamais recopier leurs valeurs dans les variables Mio.
 
-## Étapes restantes
-1. Valider le build et la connexion réelle sur la preview `mio-core`.
-2. Tester lecture/écriture avec le compte Auth existant.
-3. Ajouter le raccordement des dossiers, mémoires, sources et documents.
-4. Utiliser le bucket privé existant avec chemins `<owner_id>/...` et politiques Storage vérifiées.
-5. Tester les suppressions, conflits, sauvegardes et restauration multi-appareils.
-6. Construire la coordination entre Mio et les modules GENESIS/EnterOS sans autoriser d'actions payantes ou externes par défaut.
+## Provisionnement
+
+Aucun nouveau projet n'a été créé. Aucun coût n'a été autorisé. Avant de provisionner une ressource, vérifier le coût réel et ne continuer que si le coût est nul ou après autorisation explicite de l'utilisateur. Le projet doit être réservé exclusivement à GENESIS CORE / Mio, sans tables, fonctions, clés ni données d'autres applications.
+
+## Migrations et reproductibilité
+
+L'historique distant de l'ancien projet contient les migrations de fondation Mio, de droits propriétaire, d'exposition PostgREST, de stockage privé, de conversations durables et d'idempotence. Les sources de toutes les migrations de fondation ne sont pas présentes dans le dépôt actuel.
+
+Les fichiers locaux `supabase/mio/migrations/0001_genesis_core.sql` et `0002_mio_provenance_and_activity.sql` créent une ancienne architecture `public.gc_*` et un bucket différent : ils sont incompatibles avec le schéma `mio` actuel et ne doivent pas être appliqués.
+
+Avant toute installation sur un nouveau projet :
+1. récupérer/reconstituer les sources exactes des migrations Mio réellement validées ;
+2. les comparer au modèle et au code applicatif ;
+3. faire une revue des privilèges, RLS, clés étrangères et politiques Storage ;
+4. appliquer uniquement sur le projet exclusivement Mio ;
+5. vérifier les tables, contraintes, index, fonctions, politiques et bucket ;
+6. tester avec deux comptes dédiés et des données non sensibles de test.
+
+## IA
+
+La route d'assistance exige `OPENAI_API_KEY`. Aucune clé n'est stockée dans le dépôt. Ne pas transmettre une clé dans le chat ou GitHub. Sans autorisation explicite d'un fournisseur payant, aucune dépense ni aucun appel payant ne doit être activé.
+
+## État fonctionnel
+
+Le code comprend l'espace de connaissances, les conversations persistantes, une route d'assistance, l'extraction documentaire et un mécanisme d'idempotence. Leur fonctionnement réel sur une infrastructure isolée n'est pas validé. Le raccordement reste volontairement fermé tant que le projet dédié n'existe pas et n'a pas été vérifié.
