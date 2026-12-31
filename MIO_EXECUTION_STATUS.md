@@ -3,7 +3,7 @@
 Dernière mise à jour : 31 décembre 2026  
 Dépôt : `mgharfaouisaad-cmyk/genesis-benchmark`  
 Branche : `mio-core`  
-HEAD actuel : `1b537e7d382088193d6fbed63628669951f3ccb6`  
+HEAD actuel : `7cf48505bf372dd399676bc69b182187feecd431`  
 PR : #15, ouverte en brouillon, non fusionnée.
 
 ## Garde-fous actifs
@@ -72,5 +72,17 @@ PR : #15, ouverte en brouillon, non fusionnée.
 - Le correctif d'import documentaire `1b537e7d` a passé intégralement le workflow push `53022488301` (typecheck, isolation, documents, retrieval, scope, build).
 - Le workflow courant du commit `3a17861866fab8d688c9e60f5aa6c95ec6c0d5ef`, run `53022807015`, est en cours ; il inclut le nouveau test fournisseur. Ne pas le déclarer vert avant son achèvement.
 
+
+## Lot 9 — autosauvegarde avec détection optimiste des conflits
+- L'audit de src/lib/mio/repository.ts a confirmé que l'autosauvegarde utilisait des upsert par identifiant : un appareil avec un état ancien pouvait remplacer les modifications d'un autre appareil.
+- Remplacement des upserts d'autosauvegarde par des écritures distinctes : INSERT pour une nouvelle ligne ; UPDATE conditionnel sur id, owner_id et la valeur updated_at précédemment lue pour une ligne existante.
+- Chaque mise à jour écrit une valeur updated_at strictement supérieure à la version connue. Si la comparaison ne trouve plus la ligne, l'enregistrement s'arrête avec un conflit explicite au lieu d'écraser la version distante.
+- Ajout de fingerprints de contenu pour ne modifier que les lignes réellement changées ; une modification locale d'une tâche n'incrémente plus artificiellement la version de toutes les autres lignes.
+- Ajout d'une file d'attente des autosauvegardes dans le même onglet, de caches de versions/fingerprints par propriétaire, de leur rafraîchissement au chargement et de leur invalidation à la suppression.
+- Ajout de filtres explicites owner_id aux lectures de l'espace cloud et à la comparaison de transfert, en complément de RLS.
+- Ajout de tests unitaires sur l'horodatage strictement croissant et les fingerprints de contenu.
+- Limite importante : il s'agit d'un contrôle optimiste par enregistrement, pas d'une transaction atomique sur tout le workspace. Une sauvegarde peut enregistrer des lignes avant de rencontrer un conflit sur une autre. La validation de updated_at, des règles RLS et des scénarios réels à deux appareils reste obligatoire sur une base exclusivement Mio.
+- Le premier contrôle CI du code de synchronisation a révélé une erreur TypeScript (user non destructuré dans l'aperçu de transfert). Elle a été corrigée immédiatement dans le commit 77825cb0 ; les runs du commit courant 7cf48505 sont en cours.
+
 ## Prochaine action exacte
-Continuer l'audit code-only des frontières projet, du cycle de vie documentaire et de la reprise conversationnelle. Pour le schéma et la synchronisation atomique, retrouver les migrations de fondation Mio validées depuis une source exclusivement Mio ou obtenir une exportation de schéma autorisée ; l'historique Git inspecté ne les contient pas. Ne pas consulter ni utiliser la base Supabase partagée pour contourner ce blocage. Comparer ensuite les migrations au contrat `docs/MIO-SCHEMA-CONTRACT-DRAFT.md`, puis concevoir l'écriture atomique anti-écrasement et ses tests d'intégration sur une base dédiée.
+Laisser terminer les validations du contrôle optimiste, corriger toute erreur CI et documenter les résultats. Ensuite, continuer les audits de continuité conversationnelle et de récupération. Les tests multi-appareils réels, la validation de schéma et les tests de restauration restent bloqués jusqu'à l'existence d'un projet Supabase physiquement dédié et vérifié. Ne jamais contourner ce blocage avec le projet partagé ; ne pas fusionner ni déployer.
