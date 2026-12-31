@@ -3,7 +3,7 @@
 Dernière mise à jour : 31 décembre 2026  
 Dépôt : `mgharfaouisaad-cmyk/genesis-benchmark`  
 Branche : `mio-core`  
-HEAD actuel : `7cf48505bf372dd399676bc69b182187feecd431`  
+HEAD actuel : `d5996266fee468b8c2798b38ad9cb740c398cd14`  
 PR : #15, ouverte en brouillon, non fusionnée.
 
 ## Garde-fous actifs
@@ -82,7 +82,11 @@ PR : #15, ouverte en brouillon, non fusionnée.
 - Ajout de filtres explicites owner_id aux lectures de l'espace cloud et à la comparaison de transfert, en complément de RLS.
 - Ajout de tests unitaires sur l'horodatage strictement croissant et les fingerprints de contenu.
 - Limite importante : il s'agit d'un contrôle optimiste par enregistrement, pas d'une transaction atomique sur tout le workspace. Une sauvegarde peut enregistrer des lignes avant de rencontrer un conflit sur une autre. La validation de updated_at, des règles RLS et des scénarios réels à deux appareils reste obligatoire sur une base exclusivement Mio.
-- Le premier contrôle CI du code de synchronisation a révélé une erreur TypeScript (user non destructuré dans l'aperçu de transfert). Elle a été corrigée immédiatement dans le commit 77825cb0 ; les runs du commit courant 7cf48505 sont en cours.
+- Le premier contrôle CI du code de synchronisation a révélé une erreur TypeScript (user non destructuré dans l'aperçu de transfert). Elle a été corrigée immédiatement dans le commit 77825cb0. Le commit de code 7cf48505 a ensuite passé les trois workflows push/PR avec succès (typecheck, isolation, extraction documentaire, retrieval, scope, provider, versions et build). Le commit documentaire 6cdc3137 a également passé les workflows push et GENESIS CORE PR ; la validation applicative PR s'est terminée avec succès sur le code identique.
+
+
+- Dernier ajustement après revue : les lectures de synchronisation incluent maintenant aussi les champs persistés status et priority dans les fingerprints, afin de comparer les valeurs réelles et d'éviter un faux état inchangé.
+- HEAD courant d5996266 : trois validations GitHub Actions sont en file d'attente (push, GENESIS CORE PR et validation applicative PR). Le résultat de ces runs doit être vérifié avant de déclarer le dernier ajustement validé.
 
 ## Prochaine action exacte
 Laisser terminer les validations du contrôle optimiste, corriger toute erreur CI et documenter les résultats. Ensuite, continuer les audits de continuité conversationnelle et de récupération. Les tests multi-appareils réels, la validation de schéma et les tests de restauration restent bloqués jusqu'à l'existence d'un projet Supabase physiquement dédié et vérifié. Ne jamais contourner ce blocage avec le projet partagé ; ne pas fusionner ni déployer.
