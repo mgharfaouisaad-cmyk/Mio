@@ -1,10 +1,12 @@
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
-import { nextMioUpdatedAt } from "@/lib/mio/sync-version.mjs";
+import { mioEntryFingerprint, mioProjectFingerprint, nextMioUpdatedAt } from "@/lib/mio/sync-version.mjs";
 
 export type MioProjectRecord = { id: string; name: string; description: string; createdAt: string };
 export type MioEntryRecord = { id: string; projectId: string; kind: "task" | "note" | "decision"; title: string; body: string; done: boolean; createdAt: string; confidence?: "confirmed" | "probable" | "unverified"; source?: string; verification?: "verified" | "to_check" | "not_applicable"; decisionStatus?: "active" | "superseded" };
 const projectVersionCache = new Map<string, string | null>();
+const projectSnapshotCache = new Map<string, string>();
 const entryVersionCache = new Map<string, string | null>();
+const entrySnapshotCache = new Map<string, string>();
 const entryProjectCache = new Map<string, string | null>();
 let workspaceSaveQueue: Promise<unknown> = Promise.resolve();
 
@@ -13,7 +15,9 @@ function versionKey(ownerId: string, id: string) { return ownerId + "/" + id; }
 function clearVersionCacheForOwner(ownerId: string) {
   const prefix = ownerId + "/";
   for (const key of projectVersionCache.keys()) if (key.startsWith(prefix)) projectVersionCache.delete(key);
+  for (const key of projectSnapshotCache.keys()) if (key.startsWith(prefix)) projectSnapshotCache.delete(key);
   for (const key of entryVersionCache.keys()) if (key.startsWith(prefix)) entryVersionCache.delete(key);
+  for (const key of entrySnapshotCache.keys()) if (key.startsWith(prefix)) entrySnapshotCache.delete(key);
   for (const key of entryProjectCache.keys()) if (key.startsWith(prefix)) entryProjectCache.delete(key);
 }
 
@@ -62,10 +66,12 @@ export async function loadMioCloudWorkspace() {
   clearVersionCacheForOwner(user.id);
   for (const row of projectsResult.data ?? []) {
     projectVersionCache.set(versionKey(user.id, row.id), row.updated_at ?? null);
+    projectSnapshotCache.set(versionKey(user.id, row.id), mioProjectFingerprint(row));
   }
   for (const row of entriesResult.data ?? []) {
     const key = versionKey(user.id, row.id);
     entryVersionCache.set(key, row.updated_at ?? null);
+    entrySnapshotCache.set(key, mioEntryFingerprint(row));
     entryProjectCache.set(key, row.project_id ?? null);
   }
   const projects: MioProjectRecord[] = (projectsResult.data ?? []).map((row: any) => ({ id: row.id, name: row.name, description: row.description ?? "", createdAt: row.created_at }));
@@ -218,7 +224,9 @@ export function saveMioWorkspaceToCloud(projects: MioProjectRecord[], entries: M
       const key = versionKey(user.id, project.id);
       const expectedVersion = projectVersionCache.get(key);
       const updatedAt = nextMioUpdatedAt(expectedVersion ?? null);
+      const nextSnapshot = mioProjectFingerprint({ name: project.name, description: project.description, status: "active" });
       if (projectVersionCache.has(key)) {
+        if (projectSnapshotCache.get(key) === nextSnapshot) continue;
         let query = db.from("projects").update({
           name: project.name, description: project.description, status: "active", updated_at: updatedAt,
         }).eq("id", project.id).eq("owner_id", user.id);
@@ -227,6 +235,8 @@ export function saveMioWorkspaceToCloud(projects: MioProjectRecord[], entries: M
         if (error) throw new Error("Enregistrement du projet impossible : " + error.message);
         if (!data) throw new Error("Conflit de synchronisation sur le projet « " + project.name + " ». Une version plus récente existe ou le projet a été supprimé. Recharge la mémoire cloud avant de réessayer.");
         projectVersionCache.set(key, data.updated_at ?? updatedAt);
+        projectSnapshotCache.set(key, nextSnapshot);
+        projectSnapshotCache.set(key, nextSnapshot);
       } else {
         const { data, error } = await db.from("projects").insert({
           id: project.id, owner_id: user.id, name: project.name, description: project.description,
@@ -255,13 +265,16 @@ export function saveMioWorkspaceToCloud(projects: MioProjectRecord[], entries: M
         },
         updated_at: updatedAt,
       };
+      const nextSnapshot = mioEntryFingerprint(values);
       if (entryVersionCache.has(key)) {
+        if (entrySnapshotCache.get(key) === nextSnapshot) continue;
         let query = db.from("work_items").update(values).eq("id", entry.id).eq("owner_id", user.id);
         query = expectedVersion ? query.eq("updated_at", expectedVersion) : query.is("updated_at", null);
         const { data, error } = await query.select("id,updated_at").maybeSingle();
         if (error) throw new Error("Enregistrement de l'élément impossible : " + error.message);
         if (!data) throw new Error("Conflit de synchronisation sur « " + entry.title + " ». Une version plus récente existe ou l'élément a été supprimé. Recharge la mémoire cloud avant de réessayer.");
         entryVersionCache.set(key, data.updated_at ?? updatedAt);
+        entrySnapshotCache.set(key, nextSnapshot);
         entryProjectCache.set(key, entry.projectId || null);
       } else {
         const { data, error } = await db.from("work_items").insert({
@@ -272,6 +285,7 @@ export function saveMioWorkspaceToCloud(projects: MioProjectRecord[], entries: M
           throw new Error("Création de l'élément impossible : " + error.message);
         }
         entryVersionCache.set(key, data.updated_at ?? updatedAt);
+        entrySnapshotCache.set(key, nextSnapshot);
         entryProjectCache.set(key, entry.projectId || null);
       }
       entriesSaved += 1;
@@ -298,7 +312,7 @@ export async function deleteMioCloudEntry(id: string) {
   const { error } = await db.from("work_items").delete().eq("id", id).eq("owner_id", user.id);
   if (error) throw new Error("Suppression cloud impossible : " + error.message);
   const deletedKey = versionKey(user.id, id);
-  entryVersionCache.delete(deletedKey); entryProjectCache.delete(deletedKey);
+  entryVersionCache.delete(deletedKey); entrySnapshotCache.delete(deletedKey); entryProjectCache.delete(deletedKey);
   const { error: activityError } = await db.from("activity").insert({ owner_id: user.id, project_id: row.project_id, entity_type: "work_item", entity_id: id, action: "delete", details: { title: row.title } });
   if (activityError) console.warn("Mio activity log:", activityError.message);
 }
@@ -314,8 +328,9 @@ export async function deleteMioCloudProject(id: string) {
   const { error } = await db.from("projects").delete().eq("id", id).eq("owner_id", user.id);
   if (error) throw new Error("Suppression du projet cloud impossible : " + error.message);
   projectVersionCache.delete(versionKey(user.id, id));
+  projectSnapshotCache.delete(versionKey(user.id, id));
   for (const [key, projectId] of entryProjectCache) {
-    if (projectId === id) { entryProjectCache.delete(key); entryVersionCache.delete(key); }
+    if (projectId === id) { entryProjectCache.delete(key); entryVersionCache.delete(key); entrySnapshotCache.delete(key); }
   }
   const { error: activityError } = await db.from("activity").insert({ owner_id: user.id, project_id: null, entity_type: "project", entity_id: id, action: "delete", details: { name: row.name } });
   if (activityError) console.warn("Mio activity log:", activityError.message);
