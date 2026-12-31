@@ -1,24 +1,18 @@
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
+import { getMioSupabaseConfigFromEnvironment } from "@/lib/supabase/mio-config";
 
-export async function createClient() {
+/** Server-side Mio client; never falls back to the legacy Benchmark project. */
+export async function getSupabaseServerClient() {
+  const config = getMioSupabaseConfigFromEnvironment();
+  if (!config.ok) return null;
   const cookieStore = await cookies();
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-
-  if (!url || !key) {
-    throw new Error("Configuration Supabase manquante.");
-  }
-
-  return createServerClient(url, key, {
+  return createServerClient(config.url, config.key, {
     cookies: {
       getAll() { return cookieStore.getAll(); },
       setAll(cookiesToSet) {
-        try {
-          cookiesToSet.forEach(({ name, value, options }) => cookieStore.set(name, value, options));
-        } catch {
-          // Les composants serveur en lecture seule ne peuvent pas modifier les cookies.
-        }
+        try { cookiesToSet.forEach(({ name, value, options }) => cookieStore.set(name, value, options)); }
+        catch { /* Server Components may not be able to mutate cookies. */ }
       },
     },
   });

@@ -1,12 +1,18 @@
 {
-  "name": "genesis-benchmark",
+  "name": "genesis-core",
   "version": "1.0.0",
   "private": true,
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test:documents": "node scripts/test-document-extraction.mjs",
+    "test:mio-isolation": "node scripts/test-mio-isolation.mjs",
+    "test:mio-retrieval": "node --test scripts/test-mio-retrieval.mjs",
+    "test:mio-scope": "node --test scripts/test-mio-scope.mjs",
+    "test:mio-provider": "node --test scripts/test-mio-provider.mjs",
+    "test:mio-sync-version": "node --test scripts/test-mio-sync-version.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.7.0",
@@ -14,12 +20,16 @@
     "lucide-react": "^0.468.0",
     "next": "^15.5.0",
     "react": "^19.1.0",
-    "react-dom": "^19.1.0"
+    "react-dom": "^19.1.0",
+    "officeparser": "8.9.1"
   },
   "devDependencies": {
     "@types/node": "^22.15.0",
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.0",
     "typescript": "^5.8.3"
+  },
+  "engines": {
+    "node": ">=22.23.4 <23 || >=24.22.1 <25 || >=26.12.1"
   }
 }

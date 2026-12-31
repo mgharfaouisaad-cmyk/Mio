@@ -2,9 +2,8 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "GENESIS Benchmark — Intelligence comparative",
-  description: "Mesurez, comparez et améliorez la performance de votre organisation grâce à des benchmarks confidentiels.",
-  metadataBase: new URL("https://genesis.1saz.com"),
+  title: "Mio — Compagnon de travail",
+  description: "Mio, compagnon de continuité et d'intelligence de travail.",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

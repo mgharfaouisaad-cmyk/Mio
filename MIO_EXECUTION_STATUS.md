@@ -1,0 +1,207 @@
+# Mio — état d'exécution durable
+
+Dernière mise à jour : 31 décembre 2026  
+Dépôt : `mgharfaouisaad-cmyk/genesis-benchmark`  
+Branche : `mio-core`  
+Dernier commit applicatif validé : `ce642a068896c6d45d3f8ceac607c7fde714afbf`  
+PR : #15, ouverte en brouillon, non fusionnée.
+
+## Garde-fous actifs
+- Ne pas modifier `main`, ne pas fusionner PR #15 sans autorisation.
+- Mio doit utiliser une base Supabase physiquement dédiée.
+- Le projet précédemment configuré `thrgplygafnwuntqyqoq` est partagé avec Benchmark et EnterOS : interdit pour Mio.
+- Ne pas modifier ce projet partagé, ses migrations, tables, fonctions, données ou secrets.
+- Aucun service payant, appel IA payant, souscription, dépense ou déploiement Production sans autorisation.
+- Ne jamais utiliser les variables Supabase génériques Benchmark comme fallback Mio.
+
+## Lot 1 — barrière de sécurité
+- Client navigateur et client serveur Mio distincts du client de compatibilité Benchmark.
+- Validation des trois variables Mio, de l'URL HTTPS et de la concordance host/ref.
+- Refus explicite du projet partagé connu.
+- Allowlist de projets physiquement vérifiés volontairement vide : aucun project ref ne peut se connecter avant une inspection dédiée et un ajout explicite au code.
+- Health et connection endpoints signalent le blocage sans révéler de secret.
+- Test local sans réseau couvrant sept assertions ; CI du commit précédent a réussi typecheck, test d'isolation, smoke test documentaire et build.
+
+## État prouvé
+- Dépôt et branche de travail vérifiés.
+- Application Next.js / React / TypeScript présente.
+- Espace Mio, espace connaissances, dossiers, mémoires, sources, documents et conversations durables présents dans le code.
+- API assistant présente ; fournisseur désactivé par défaut, activation possible uniquement avec `MIO_AI_PROVIDER_ENABLED=true` et `MIO_OPENAI_API_KEY` dédiées.
+- Migrations de conversations et index d'idempotence présents dans le dépôt et listés dans l'historique distant partagé.
+- Inventaire Supabase démontre que l'ancien projet est partagé ; aucun nouveau projet dédié n'a été créé.
+- Aucun parcours authentifié E2E ni restauration réelle après redémarrage n'est prouvé.
+
+## Travaux restants — ordre strict
+1. **Bloquant :** disposer d'un projet Supabase exclusivement Mio, coût nul ou approuvé. Ne pas créer de projet ni engager de coût sans validation requise.
+2. Vérifier physiquement ce projet et ajouter son ref à l'allowlist uniquement après preuve d'exclusivité.
+3. Reconstituer et versionner les migrations exactes de fondation Mio manquantes ; comparer au schéma attendu avant application.
+4. Configurer les trois variables `NEXT_PUBLIC_MIO_SUPABASE_*` dans Preview.
+5. Ajouter des tests d'intégration RLS avec deux comptes de test dédiés.
+6. Tester upload, téléchargement signé, suppression et reprise des objets Storage orphelins.
+7. Tester conversations : interruption fournisseur, doublon request_id, replay, reprise après redémarrage.
+8. Configurer un fournisseur IA uniquement après autorisation explicite ; ne jamais déposer la clé dans GitHub ou dans le chat.
+9. Construire des tests NLP, raisonnement, planification et mémoire sur un corpus synthétique reproductible.
+10. Ajouter un véritable ordonnanceur et un registre d'actions à approbation atomique avant toute autonomie élargie.
+11. Ajouter ML et Computer Vision après les tests mémoire/raisonnement ; robotique en simulation seulement.
+12. Ajouter E2E authentifié, sécurité, charge, restauration et procédure de sauvegarde.
+13. Revue finale, Preview testée, puis demander l'autorisation avant fusion ou production.
+
+
+## Lot 6 — cohérence des liens entre projets
+- Audit de l'espace connaissances : les listes de sélection pouvaient afficher des dossiers/sources d'autres projets lorsque la vue « Tous les projets » était active ; les formulaires acceptaient alors des références croisées incohérentes avec le périmètre du nouvel enregistrement.
+- Correction côté interface et validation avant écriture : un dossier ne peut être lié qu'à un enregistrement du projet explicitement sélectionné ; une mémoire non rattachée à un projet ne peut référencer qu'une source non rattachée ; une mémoire de projet peut référencer une source de ce même projet ou une source de compte non rattachée.
+- Changement de projet : les anciennes sélections de dossier et de source sont réinitialisées afin d'éviter la réutilisation accidentelle d'un identifiant d'un autre périmètre.
+- Ajout de fonctions pures de contrôle et de trois groupes de tests couvrant les liens valides, les liens inter-projets refusés et les enregistrements non rattachés.
+- Ces contrôles applicatifs améliorent la cohérence UX mais ne remplacent pas des clés étrangères composites et des politiques RLS côté PostgreSQL ; ces dernières restent à vérifier sur le futur projet dédié.
+- CI du commit `25acc25918c8ae6e9af2d871bf1699a7769d478f` : les trois workflows précédents ont terminé avec succès (typecheck, isolation, documents, retrieval, scope, build).
+- Correctif complémentaire : la fonction d'import documentaire vérifie désormais aussi le dossier lié avant d'envoyer le fichier au Storage. Cette vérification réutilise la garde testée `isMioDossierLinkAllowed` et évite qu'un document soit rangé dans le mauvais périmètre via l'import direct.
+- CI du commit courant `1b537e7d382088193d6fbed63628669951f3ccb6` : workflow push `53022488301` démarré ; installation des dépendances en cours au dernier contrôle. Les validations du correctif d'import ne sont donc pas encore déclarées réussies.
+
+## Lot 7 — contrôle du périmètre lors de l'import documentaire
+- La création d'une source vérifiait déjà le dossier sélectionné, mais l'import de document pouvait encore transmettre directement un `dossier_id` sans revalider son appartenance au projet actif.
+- Ajout de la même validation stricte au début de `uploadDocument`, avant tout transfert Storage. Un dossier absent du cache local ou appartenant à un autre projet bloque maintenant l'import.
+- Le correctif est poussé sur `mio-core` dans le commit `1b537e7d382088193d6fbed63628669951f3ccb6`.
+- Workflow GENESIS CORE push `53022488301` en cours ; typecheck, tests et build à attendre avant validation.
+
+## Lot 8 — verrouillage du fournisseur IA et des coûts
+- Audit de la route `/api/mio/assist` : elle utilisait la variable générique `OPENAI_API_KEY`. Cette convention ne garantissait pas l'isolation des secrets et ne matérialisait pas une autorisation explicite des appels potentiellement payants.
+- Correction : Mio accepte désormais uniquement `MIO_OPENAI_API_KEY` et exige en plus `MIO_AI_PROVIDER_ENABLED=true`. Une clé générique `OPENAI_API_KEY` est ignorée, même si elle est présente. Le fournisseur est désactivé par défaut.
+- Ajout d'un module de configuration pur, d'une déclaration TypeScript et de cinq tests : désactivation par défaut, refus de clé générique, refus sans clé dédiée, refus sans opt-in, activation seulement avec les deux conditions.
+- Mise à jour de `.env.example`, README et guide Supabase ; ajout du test au workflow de validation de la branche Mio et au workflow CI PR.
+- Aucune clé n'a été créée, copiée ou enregistrée ; aucune requête OpenAI n'a été lancée. L'activation reste subordonnée à l'autorisation explicite et à une clé dédiée.
+- Le correctif d'import documentaire `1b537e7d` a passé intégralement le workflow push `53022488301` (typecheck, isolation, documents, retrieval, scope, build).
+- Le workflow courant du commit `3a17861866fab8d688c9e60f5aa6c95ec6c0d5ef`, run `53022807015`, est en cours ; il inclut le nouveau test fournisseur. Ne pas le déclarer vert avant son achèvement.
+
+
+## Lot 9 — autosauvegarde avec détection optimiste des conflits
+- L'audit de src/lib/mio/repository.ts a confirmé que l'autosauvegarde utilisait des upsert par identifiant : un appareil avec un état ancien pouvait remplacer les modifications d'un autre appareil.
+- Remplacement des upserts d'autosauvegarde par des écritures distinctes : INSERT pour une nouvelle ligne ; UPDATE conditionnel sur id, owner_id et la valeur updated_at précédemment lue pour une ligne existante.
+- Chaque mise à jour écrit une valeur updated_at strictement supérieure à la version connue. Si la comparaison ne trouve plus la ligne, l'enregistrement s'arrête avec un conflit explicite au lieu d'écraser la version distante.
+- Ajout de fingerprints de contenu pour ne modifier que les lignes réellement changées ; une modification locale d'une tâche n'incrémente plus artificiellement la version de toutes les autres lignes.
+- Ajout d'une file d'attente des autosauvegardes dans le même onglet, de caches de versions/fingerprints par propriétaire, de leur rafraîchissement au chargement et de leur invalidation à la suppression.
+- Ajout de filtres explicites owner_id aux lectures de l'espace cloud et à la comparaison de transfert, en complément de RLS.
+- Ajout de tests unitaires sur l'horodatage strictement croissant et les fingerprints de contenu.
+- Limite importante : il s'agit d'un contrôle optimiste par enregistrement, pas d'une transaction atomique sur tout le workspace. Une sauvegarde peut enregistrer des lignes avant de rencontrer un conflit sur une autre. La validation de updated_at, des règles RLS et des scénarios réels à deux appareils reste obligatoire sur une base exclusivement Mio.
+- Le premier contrôle CI du code de synchronisation a révélé une erreur TypeScript (user non destructuré dans l'aperçu de transfert). Elle a été corrigée immédiatement dans le commit 77825cb0. Le commit de code 7cf48505 a ensuite passé les trois workflows push/PR avec succès (typecheck, isolation, extraction documentaire, retrieval, scope, provider, versions et build). Le commit documentaire 6cdc3137 a également passé les workflows push et GENESIS CORE PR ; la validation applicative PR s'est terminée avec succès sur le code identique.
+
+
+- Dernier ajustement après revue : les lectures de synchronisation incluent maintenant aussi les champs persistés status et priority dans les fingerprints, afin de comparer les valeurs réelles et d'éviter un faux état inchangé.
+- HEAD courant d5996266 : trois validations GitHub Actions sont en file d'attente (push, GENESIS CORE PR et validation applicative PR). Le résultat de ces runs doit être vérifié avant de déclarer le dernier ajustement validé.
+
+
+## Lot 10 — discipline de vérité de la mémoire
+- Renforcement du prompt système de Mio : les mémoires active sont le contexte courant ; superseded et archived restent historiques et ne doivent pas être présentées comme des faits ou décisions en vigueur.
+- En cas de contradiction entre deux mémoires actives, Mio doit exposer le conflit au lieu de choisir arbitrairement.
+- Quand une mémoire pointe vers une source, Mio ne peut citer que le titre et l'extrait réellement fournis dans son contexte.
+- Cette règle complète les champs confidence/status/verified_at et la récupération contextuelle ; elle ne constitue pas encore un test de raisonnement sémantique ni une validation runtime du fournisseur.
+- Dernier code de synchronisation d5996266 : workflow push 53023961465 et validation applicative PR 53023967886 réussis ; le workflow GENESIS CORE PR 53023967814 est encore en cours au dernier contrôle.
+- HEAD courant 49164cd a ajouté cette politique mémoire ; ses trois workflows push/PR ont terminé avec succès. Le commit suivant 8325c4b a également passé ses trois workflows (push, GENESIS CORE PR, validation applicative PR).
+
+
+## Lot 11 — continuité de l'historique conversationnel
+- La route GET des conversations récupérait les 200 premiers messages en ordre croissant ; les fils dépassant cette limite pouvaient donc masquer les échanges les plus récents.
+- Correction : charger les 200 messages les plus récents en ordre décroissant, avec un second tri déterministe par id, puis inverser le résultat pour l'affichage chronologique.
+- Le rapprochement de l'état delivery_status avec la réponse assistant liée est conservé.
+- CI du commit mémoire 49164cd : push et PR GENESIS CORE réussis ; validation applicative PR réussie. Le commit conversation 1a576199 est en validation push au dernier contrôle, avec installation/typecheck/tests passés et build en cours.
+
+
+## Lot 12 — isolation de l'idempotence conversationnelle
+- Un audit complémentaire a identifié qu'un request_id déjà enregistré pouvait être retrouvé avant de vérifier le périmètre de sa conversation.
+- Ajout d'une vérification du propriétaire, de la conversation existante, du projet demandé et, lorsqu'il est fourni, de l'identifiant du fil demandé avant de rejouer une réponse précédente.
+- Ajout d'un garde-fou pur et de tests couvrant même fil, reprise sans conversationId dans le même projet, fil différent et projet différent.
+- Les commits complémentaires de garde-fou et de tests ont été intégrés sur mio-core ; aucun autre projet n'a été touché.
+- Sur HEAD 2d2543b5, le workflow Validate application PR 53024309937 a terminé avec succès (typecheck, isolation, extraction, retrieval, scope, provider, sync-version et build). Le workflow push GENESIS CORE 53024302420 a réussi toutes les étapes jusqu'au build, encore en cours au dernier contrôle.
+
+
+## Lot 11 — isolation du rejeu idempotent des conversations
+- L'audit de /api/mio/assist a révélé qu'un request_id déjà utilisé par le même propriétaire pouvait être rejoué sans vérifier que le message d'origine appartenait au même projet ou au même fil de conversation. Un identifiant réutilisé par erreur entre deux projets pouvait donc renvoyer la réponse de l'autre fil au même compte.
+- Correction : avant de renvoyer une réponse précédente, Mio relit la conversation d'origine et vérifie le propriétaire, le projet demandé et, si un conversationId est fourni, l'identifiant exact du fil. En cas de divergence, la route renvoie HTTP 409 sans exposer l'ancienne réponse.
+- Ajout d'une garde pure et de tests couvrant même fil, même projet, conversation implicite, changement de projet et changement de fil.
+- Une validation intermédiaire sur le commit de route seul a échoué car la déclaration de la nouvelle garde n'était pas encore présente dans ce commit intermédiaire. Les commits suivants ont ajouté le module et sa déclaration ; sur le HEAD courant 2d2543b5, la validation applicative PR 53024309937 et le workflow push 53024302420 ont réussi, tout comme le workflow push du commit final de tests 53024297322. Le workflow GENESIS CORE PR 53024310011 reste en cours au dernier contrôle.
+- Les validations précédentes du contrôle optimiste sur d5996266 sont toutes réussies : push 53023961465, GENESIS CORE PR 53023967814 et validation applicative PR 53023967886.
+
+## Prochaine action exacte
+Attendre la fin du workflow GENESIS CORE PR 53024310011 pour le HEAD 2d2543b5 et vérifier qu'il est vert. Continuer ensuite l'audit de la cohérence du cycle de vie des conversations et des documents. Les tests runtime de persistance, RLS, stockage privé, reprise après redémarrage et synchronisation réelle entre deux appareils restent bloqués jusqu'à l'obtention des migrations validées et d'une base Supabase physiquement dédiée à Mio. Ne jamais utiliser le projet partagé, ne pas fusionner PR #15 et ne pas déployer sans accord explicite.
+
+
+## Lot 13 — orientation stratégique : Mio devient le noyau prioritaire de GENESIS
+Décision produit confirmée le 31 décembre 2026 :
+- Mio est le produit central et le chantier prioritaire. Il doit absorber les capacités fonctionnelles utiles de GENESIS Benchmark et d'EnterOS, les coordonner et les exposer depuis une expérience Mio cohérente.
+- L'objectif n'est pas de conserver trois assistants concurrents : Mio devient l'interface principale de compréhension, d'analyse, de décision, de planification, d'orchestration et de suivi.
+- Cette unification porte sur les capacités, contrats d'API, méthodes et flux de travail. Elle ne donne pas l'autorisation de fusionner les dépôts, bases, schémas, utilisateurs, secrets, données ou environnements.
+- Les capacités existantes doivent d'abord être inventoriées et évaluées. Réutiliser les fonctions fiables ; adapter celles qui sont spécialisées ; reconstruire uniquement ce qui manque. Ne pas recopier aveuglément les anciens systèmes.
+- Conserver la provenance : chaque résultat issu de Benchmark ou EnterOS doit pouvoir indiquer sa source, son niveau de confiance, son statut (réel/simulé), ses limites et les validations humaines requises.
+
+### Capacités à intégrer depuis Benchmark
+1. Catalogue sectoriel, taxonomie d'industries et relations secteur-indicateur.
+2. Méthodologie des métriques : définition, unité, dénominateur, normalisation, dimensions, taille d'échantillon et règles de comparabilité.
+3. Audit de qualité des données et des méthodologies ; blocage explicite des comparaisons non approuvées.
+4. Collecte et registre de sources, provenance, fraîcheur, confiance et corroboration multi-sources.
+5. Moteur d'analyse comparative et de détection d'opportunités, uniquement lorsque les preuves sont suffisantes.
+6. Rapports explicables, avec données observées, hypothèses, lacunes et recommandations séparées.
+
+### Capacités à intégrer depuis EnterOS
+1. Décomposition d'une mission en étapes traçables.
+2. Planification et affectation des tâches aux agents/outils disponibles.
+3. File d'exécution, états, reprises, idempotence et journal d'activité.
+4. Contrôle des permissions, approbation humaine, annulation et audit des actions.
+5. Contrôle des coûts et des budgets avant toute opération payante.
+6. Exécution MOCK clairement étiquetée comme simulation ; LIVE interdit par défaut et soumis à approbation explicite.
+
+### Architecture cible
+- CORE / Mio orchestre les capacités via des interfaces et adaptateurs explicites, pas par accès direct non contrôlé aux bases des anciens projets.
+- Séparer les couches : mémoire et contexte Mio ; raisonnement et planification ; outils/adaptateurs Benchmark ; moteur d'exécution inspiré d'EnterOS ; registre de preuves ; contrôle de sécurité et d'approbation.
+- Démarrer par des contrats typés et des adaptateurs en lecture seule. Toute écriture vers un système externe doit être explicitement autorisée, limitée au projet cible et journalisée.
+- Les données Benchmark/EnterOS ne sont pas automatiquement copiées dans la mémoire Mio. Mio peut les consulter via des interfaces autorisées et enregistrer uniquement les éléments nécessaires avec provenance.
+- Maintenir l'isolation Supabase déjà imposée pour Mio. Le projet partagé `thrgplygafnwuntqyqoq` reste interdit pour les connexions et écritures Mio.
+
+### Ordre de réalisation
+1. Terminer l'audit fonctionnel et technique des capacités Benchmark et EnterOS, à partir du code, des migrations, des Edge Functions, des tests et des PR existantes.
+2. Produire une matrice « capacité / source actuelle / maturité / risques / adaptateur cible Mio / tests d'acceptation ».
+3. Stabiliser le noyau Mio : persistance, mémoire, conversations, authentification, synchronisation, documents et sécurité.
+4. Intégrer d'abord les fonctions Benchmark en lecture seule et les résultats explicables.
+5. Intégrer ensuite la planification et l'orchestration EnterOS en mode MOCK, avec approbation humaine obligatoire.
+6. Ajouter des tests contractuels et des tests de non-régression pour chaque adaptateur.
+7. Valider l'intégration de bout en bout sur des environnements dédiés, puis seulement envisager les écritures contrôlées.
+8. Une fois Mio fiable et utilisable, l'utiliser comme copilote pour auditer, planifier, programmer et tester les autres projets, sans mélanger leurs ressources.
+
+### Critères de sortie avant de passer à d'autres projets
+- Un seul espace de travail Mio permet de retrouver le contexte, les décisions, les preuves, les tâches et l'historique.
+- Mio peut exécuter un audit Benchmark en lecture seule et produire un rapport traçable, sans inventer de données.
+- Mio peut transformer une mission en plan EnterOS, la simuler, suivre chaque étape et demander l'approbation avant toute action réelle.
+- Les erreurs, conflits, reprises et résultats simulés/réels sont visibles et testés.
+- Les tests d'isolation, de sécurité, de persistance, de synchronisation et de reprise sont passés sur un backend exclusivement Mio.
+- La documentation, les tests et l'état d'exécution correspondent au code réellement livré.
+
+### Garde-fous maintenus
+- Pas de fusion automatique de PR #13, #14 ou #15 ; pas de réutilisation automatique de leurs migrations ou de leurs ressources distantes.
+- Pas de fusion de bases, secrets, comptes, dépôts ou environnements.
+- Pas de fournisseur IA payant, mode LIVE, migration distante, dépense, merge ou déploiement Production sans accord explicite.
+- Ne jamais présenter les sorties MOCK d'EnterOS comme une intelligence réelle, ni les métriques Benchmark non approuvées comme comparables.
+
+
+## Lot 12 — fiabilité et testabilité de l'historique conversationnel
+- Extraction de la réconciliation de l'historique dans `src/lib/mio/conversation-history.mjs`, fonction pure sans dépendance Supabase.
+- La route GET des conversations délègue maintenant à ce module après lecture des 200 messages les plus récents, triés de façon déterministe en ordre descendant.
+- La fonction restaure l'ordre chronologique, reconnaît les réponses assistant durables via `in_reply_to_message_id`, et réconcilie `delivery_status` sans écraser les autres métadonnées.
+- Les entrées mal formées (metadata non objet) ne sont pas interprétées comme des liens de réponse.
+- Ajout de tests unitaires pour l'ordre, la réconciliation, la conservation des métadonnées, l'absence de mutation des entrées et les métadonnées mal formées.
+- Fichiers modifiés : `src/app/api/mio/conversations/route.ts`, `src/lib/mio/conversation-history.mjs`, `scripts/test-mio-sync-version.mjs`.
+- Les workflows GitHub Actions du commit `ce642a068896c6d45d3f8ceac607c7fde714afbf` sont terminés avec succès : typecheck, isolation, extraction documentaire, retrieval, périmètre, fournisseur IA, synchronisation/version, tests de conversations et build.
+- Aucun backend, secret, service payant ni paramètre de configuration Preview/Production n'a été modifié. Le commit a déclenché un déploiement Preview automatique.
+
+- Le premier passage des nouveaux tests a révélé deux erreurs dans les fixtures/assertions de test (ordre attendu et index de l'entrée vérifiée), pas dans la fonction de production ; elles ont été corrigées, puis les workflows push et PR ont passé les tests et le build. La validation confirme le code sur CI, pas un test E2E connecté à Supabase.
+- Le déploiement Vercel Preview du commit `ce642a068896c6d45d3f8ceac607c7fde714afbf` est `READY`, cible Preview (`target: null`), URL `https://genesis-benchmark-qcbqfqvks-mgharfaouisaad-1213.vercel.app`. Il n'est pas en Production et n'est pas considéré comme validation backend : les variables Supabase dédiées Mio restent absentes.
+- Le build Vercel a signalé deux vulnérabilités de dépendances (une modérée, une élevée) ainsi qu'un avertissement de script d'installation non autorisé pour `tesseract.js@7.0.0`. Audit détaillé et correction à planifier sans mise à niveau forcée.
+
+
+## Lot 14 — audit SQL, dépendances et capacités Benchmark / EnterOS
+- Audit documentaire versionné dans `docs/MIO-PLATFORM-INTEGRATION-AUDIT-2026-12-31.md`.
+- Migrations Mio : 0001/0002 créent l'ancien modèle `public.gc_*`, tandis que 0003/0004 ciblent `mio.*`. 0003 suppose une fondation `mio.projects(id, owner_id)` absente des sources retrouvées ; le bootstrap du schéma, les tables métier et les policies Storage Mio ne sont donc pas reproductibles à partir des migrations disponibles.
+- 0001/0002 contiennent des fonctions `SECURITY DEFINER` publiques sans révocation EXECUTE explicite ; elles ne doivent pas être réutilisées telles quelles. Aucun SQL distant n'a été exécuté.
+- Dépendances : package.json utilise des plages semver et aucun lockfile npm/pnpm/yarn/bun n'a été trouvé à la racine de mio-core. Les deux alertes Vercel et l'avertissement d'installation tesseract.js ne peuvent pas être attribués à des versions exactes sans arbre verrouillé. Aucune dépendance n'a été modifiée.
+- Benchmark inventorié : catalogue métrique, règles de comparabilité, audit de méthodologie et garde de publication. « ready_for_human_review » reste distinct de « approved ».
+- EnterOS inventorié : registre de sources, planification en cinq étapes, file de tâches, worker MOCK, approbations et ledger budgétaire. Le worker observé est MOCK ; le ledger ne prouve pas un chemin LIVE complet.
+- Risques identifiés : reprise des tâches bloquées en état running après crash, journal d'activité non bloquant dans le worker, séparation demandeur/approbateur non démontrée, plancher d'échantillon retiré de l'audit de méthodologie par la correction PR #14.
+- Matrice et architecture d'adaptateurs Mio en lecture seule documentées. Aucune fusion de dépôts, base, données ou secrets ; aucun merge PR, aucun déploiement Production.
+- Commit de documentation : `f9f5db20925ea5f46c081e12bc3d4be99104ea4b`.
