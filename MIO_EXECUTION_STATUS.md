@@ -3,7 +3,7 @@
 Dernière mise à jour : 31 décembre 2026  
 Dépôt : `mgharfaouisaad-cmyk/genesis-benchmark`  
 Branche : `mio-core`  
-HEAD actuel : `1831e7857421a4c7d4bdd9bc570debc821ab5427`  
+HEAD actuel : `1b537e7d382088193d6fbed63628669951f3ccb6`  
 PR : #15, ouverte en brouillon, non fusionnée.
 
 ## Garde-fous actifs
@@ -53,7 +53,15 @@ PR : #15, ouverte en brouillon, non fusionnée.
 - Changement de projet : les anciennes sélections de dossier et de source sont réinitialisées afin d'éviter la réutilisation accidentelle d'un identifiant d'un autre périmètre.
 - Ajout de fonctions pures de contrôle et de trois groupes de tests couvrant les liens valides, les liens inter-projets refusés et les enregistrements non rattachés.
 - Ces contrôles applicatifs améliorent la cohérence UX mais ne remplacent pas des clés étrangères composites et des politiques RLS côté PostgreSQL ; ces dernières restent à vérifier sur le futur projet dédié.
-- Tests CI du nouveau lot en attente à la date de cette mise à jour.
+- CI du commit `25acc25918c8ae6e9af2d871bf1699a7769d478f` : les trois workflows précédents ont terminé avec succès (typecheck, isolation, documents, retrieval, scope, build).
+- Correctif complémentaire : la fonction d'import documentaire vérifie désormais aussi le dossier lié avant d'envoyer le fichier au Storage. Cette vérification réutilise la garde testée `isMioDossierLinkAllowed` et évite qu'un document soit rangé dans le mauvais périmètre via l'import direct.
+- CI du commit courant `1b537e7d382088193d6fbed63628669951f3ccb6` : workflow push `53022488301` démarré ; installation des dépendances en cours au dernier contrôle. Les validations du correctif d'import ne sont donc pas encore déclarées réussies.
+
+## Lot 7 — contrôle du périmètre lors de l'import documentaire
+- La création d'une source vérifiait déjà le dossier sélectionné, mais l'import de document pouvait encore transmettre directement un `dossier_id` sans revalider son appartenance au projet actif.
+- Ajout de la même validation stricte au début de `uploadDocument`, avant tout transfert Storage. Un dossier absent du cache local ou appartenant à un autre projet bloque maintenant l'import.
+- Le correctif est poussé sur `mio-core` dans le commit `1b537e7d382088193d6fbed63628669951f3ccb6`.
+- Workflow GENESIS CORE push `53022488301` en cours ; typecheck, tests et build à attendre avant validation.
 
 ## Prochaine action exacte
-Retrouver les migrations de fondation Mio validées depuis une source exclusivement Mio ou obtenir une exportation de schéma autorisée ; l'historique Git du dépôt et de la branche d'isolation ne contient pas ces migrations. Ne pas consulter ni utiliser la base Supabase partagée pour contourner ce blocage. Ensuite, comparer les migrations au document docs/MIO-SCHEMA-CONTRACT-DRAFT.md, puis concevoir l'écriture atomique anti-écrasement et ses tests d'intégration sur une base dédiée.
+Poursuivre l'audit code-only des frontières projet et de la reprise conversationnelle pendant que CI tourne. Pour le travail de schéma et de synchronisation atomique, récupérer les migrations de fondation Mio validées depuis une source exclusivement Mio ou obtenir une exportation de schéma autorisée ; l'historique Git inspecté ne les contient pas. Ne pas consulter ni utiliser la base Supabase partagée pour contourner ce blocage. Ensuite, comparer les migrations au document `docs/MIO-SCHEMA-CONTRACT-DRAFT.md`, puis concevoir l'écriture atomique anti-écrasement et ses tests d'intégration sur une base dédiée.
