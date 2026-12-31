@@ -236,7 +236,6 @@ export function saveMioWorkspaceToCloud(projects: MioProjectRecord[], entries: M
         if (!data) throw new Error("Conflit de synchronisation sur le projet « " + project.name + " ». Une version plus récente existe ou le projet a été supprimé. Recharge la mémoire cloud avant de réessayer.");
         projectVersionCache.set(key, data.updated_at ?? updatedAt);
         projectSnapshotCache.set(key, nextSnapshot);
-        projectSnapshotCache.set(key, nextSnapshot);
       } else {
         const { data, error } = await db.from("projects").insert({
           id: project.id, owner_id: user.id, name: project.name, description: project.description,
@@ -247,6 +246,7 @@ export function saveMioWorkspaceToCloud(projects: MioProjectRecord[], entries: M
           throw new Error("Création du projet impossible : " + error.message);
         }
         projectVersionCache.set(key, data.updated_at ?? updatedAt);
+        projectSnapshotCache.set(key, nextSnapshot);
       }
       projectsSaved += 1;
     }
