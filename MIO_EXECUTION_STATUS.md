@@ -3,7 +3,7 @@
 Dernière mise à jour : 31 décembre 2026  
 Dépôt : `mgharfaouisaad-cmyk/genesis-benchmark`  
 Branche : `mio-core`  
-HEAD actuel : `3be23844e2a0c7ac4002e45f58002142f65100e5`  
+HEAD actuel : `70ca12688bb57dec29577de302106a59c36358d5`  
 PR : #15, ouverte en brouillon, non fusionnée.
 
 ## Garde-fous actifs
@@ -82,8 +82,18 @@ Reconstituer le schéma de fondation Mio à partir de sources fiables et auditer
 - Ajout d'un moteur lexical déterministe et testable pour classer mémoires, tâches, dossiers et sources selon la demande, avec normalisation des accents français.
 - Les éléments pertinents passent avant les éléments récents sans correspondance ; un petit fallback récent préserve la continuité lorsque la requête ne correspond à rien.
 - Les niveaux de confiance, les sources et les frontières de projet restent inchangés ; les filtres d'appartenance sont appliqués avant le classement.
-- Tests unitaires Node intégrés à la CI. Vérification en attente sur le commit courant.
+- Tests Node intégrés à la CI : normalisation des accents, stop words, pertinence d'une mémoire ancienne, fallback récent borné et collection vide ; tous réussis.
 - Cette recherche reste lexicale : elle ne constitue pas encore une recherche sémantique vectorielle ni une preuve de rappel en production.
 
 ## Prochaine action exacte
 Après validation CI du moteur de rappel, reconstituer les migrations exactes du schéma Mio et concevoir l'écriture atomique anti-écrasement multi-appareils. L'inventaire Supabase accessible ne contient qu'un projet partagé interdit à Mio. Aucune migration, dépense, fusion ni publication Production.
+
+## Vérification CI — rappel contextuel et isolation source
+- HEAD testé : `70ca12688bb57dec29577de302106a59c36358d5`.
+- Workflows push et pull request : runs `53020396818`, `53020403041` et `53020403112`, tous terminés avec succès.
+- Installation, TypeScript, tests d'isolation Supabase, tests documentaires, tests de rappel contextuel et build de production : succès.
+- Le test d'isolation inclut désormais un contrôle statique des dossiers Mio pour interdire les clients et variables Supabase génériques de compatibilité Benchmark.
+- Aucun test d'intégration Supabase, RLS multi-comptes, Storage réel ou restauration après redémarrage n'a été exécuté : le backend dédié est toujours absent.
+
+## Prochaine action exacte
+Reconstituer les migrations exactes du schéma `mio.*` réellement attendu à partir de sources fiables, puis concevoir une synchronisation atomique avec détection de conflits multi-appareils. Ensuite, implémenter les tests de persistance mémoire, sauvegarde/restauration et reprise après redémarrage. Ne pas utiliser le projet Supabase partagé, ne pas engager de dépense, ne pas fusionner et ne pas publier en Production.
