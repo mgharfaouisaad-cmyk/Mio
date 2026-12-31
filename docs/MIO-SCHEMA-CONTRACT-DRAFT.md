@@ -68,7 +68,7 @@ Les colonnes ci-dessous sont celles sélectionnées, filtrées, triées ou écri
 3. Les références `project_id`, `dossier_id` et `source_id` doivent respecter la propriété du compte et les règles de suppression attendues.
 4. Les messages doivent référencer une conversation du même propriétaire ; la migration de conversations versionnée prévoit une FK composite (conversation_id, owner_id).
 5. L'index unique partiel d'idempotence attendu porte sur `(owner_id, metadata ->> 'request_id')` pour les messages user qui possèdent request_id.
-6. Les colonnes `updated_at` utilisées pour le tri et la synchronisation doivent être entretenues de manière fiable ; le trigger exact reste à retrouver.
+6. Les colonnes `updated_at` utilisées pour le tri et la synchronisation doivent être présentes et comparables ; le code de synchronisation écrit explicitement une nouvelle valeur strictement supérieure à la version lue, puis conditionne chaque UPDATE à l'ancienne valeur. Le comportement exact du trigger éventuel reste à vérifier.
 7. Les permissions du schéma `mio`, l'exposition PostgREST, les grants, les policies RLS et les fonctions SECURITY DEFINER doivent être audités.
 
 ## 5. Écart constaté dans le dépôt
@@ -84,4 +84,6 @@ Les colonnes ci-dessous sont celles sélectionnées, filtrées, triées ou écri
 - Ne pas fabriquer des types, triggers, politiques ou clés étrangères manquants.
 - Récupérer les sources SQL exactes validées dans un emplacement exclusivement Mio ou obtenir une exportation de schéma d'une base exclusivement Mio autorisée.
 - Comparer ensuite chaque migration au présent contrat, faire une revue RLS/Storage, puis exécuter les tests d'intégration sur cette seule base dédiée.
-- Tant que cette source n'existe pas, la synchronisation multi-appareils avec contrôle optimiste atomique reste bloquée : le code actuel emploie des upserts et peut écraser une version plus récente.
+- Le code a été durci avec un contrôle optimiste par enregistrement : lecture de `updated_at`, UPDATE conditionnel sur l'ancienne version, écriture d'une version strictement supérieure, INSERT sans upsert pour les nouvelles lignes, et file d'attente des sauvegardes au sein d'un même onglet.
+- Cette protection est une comparaison atomique par ligne si la colonne `updated_at` du schéma réel correspond au contrat. Elle n'est pas une transaction atomique couvrant tout le workspace : un conflit sur un enregistrement peut survenir après que des lignes précédentes ont été enregistrées.
+- Les tests réels multi-appareils, la validation de précision/trigger `updated_at`, les transactions multi-lignes et la récupération après conflit restent à effectuer sur une base dédiée. Ne pas déclarer la synchronisation multi-appareils entièrement validée avant ces tests.
