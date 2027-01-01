@@ -36,6 +36,13 @@ The latest preview deployment for commit `27e94d9a2ef2d3caa6a98db138cd262e038726
 - Do not change existing `owner_id` values or RLS/Storage policies until a stable internal owner identity has been selected and a complete migration/rollback plan is reviewed.
 - Do not grant the Mio runtime access to Benchmark/EnterOS tables or public RPCs.
 
+
+## Important clarification: SSO is not yet an application identity API
+
+The current Vercel documentation distinguishes deployment protection (which gates access to a deployment) from Vercel Passport (which exposes a verified visitor identity to server functions). The Passport documentation describes `getIdentity()` / `verify_identity()`, but the browser-authentication guide states that `@vercel/passport` requires an Enterprise plan. Do not assume this capability is available on the current account, and do not add the dependency or rely on unsigned request headers.
+
+Therefore the identity bridge remains an explicit blocker: confirm the account's entitlement and the exact supported identity-verification mechanism before coding the authless workspace. If Passport is unavailable, evaluate a minimal private identity broker/OIDC flow compatible with the current Vercel plan, or retain Supabase Auth until an acceptable alternative is approved. A bypass token is for automation access to protected deployments, not a substitute for authenticating the human workspace owner.
+
 ## Migration sequence (must remain ordered)
 
 1. **Access boundary audit** — verify SSO behavior on the canonical Preview URL, generated aliases, and every route including API endpoints; establish which Vercel identity signal is securely available to server functions. No code changes until verified.
