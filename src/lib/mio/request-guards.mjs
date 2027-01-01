@@ -8,8 +8,9 @@ function addConfiguredOrigin(target, value) {
   const candidate = value.trim();
   if (!candidate) return;
   try {
-    const url = new URL(/^https?:\\/\\//i.test(candidate) ? candidate : "https://" + candidate);
-    if (url.protocol === "https:" && url.origin === url.href.replace(/\\/$/, "")) target.add(url.origin);
+    const hasScheme = candidate.startsWith("https://") || candidate.startsWith("http://");
+    const url = new URL(hasScheme ? candidate : "https://" + candidate);
+    if (url.protocol === "https:" && url.pathname === "/" && !url.search && !url.hash) target.add(url.origin);
   } catch {
     // Invalid deployment configuration is ignored; it never broadens access.
   }
@@ -60,7 +61,10 @@ export async function readMioJsonBody(request, maxBytes) {
 
   const lengthHeader = request.headers.get("content-length");
   if (lengthHeader !== null) {
-    if (!/^\\d+$/.test(lengthHeader.trim())) return { ok: false, status: 400, error: "Longueur du corps de requête invalide." };
+    const normalizedLength = lengthHeader.trim();
+    if (!normalizedLength || Array.from(normalizedLength).some(character => character < "0" || character > "9")) {
+      return { ok: false, status: 400, error: "Longueur du corps de requête invalide." };
+    }
     const declaredLength = Number(lengthHeader);
     if (!Number.isSafeInteger(declaredLength) || declaredLength > maxBytes) {
       try { await request.body?.cancel(); } catch { /* The request may already be closed. */ }
