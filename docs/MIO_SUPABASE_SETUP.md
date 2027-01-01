@@ -1,51 +1,63 @@
 # Configuration Supabase — GENESIS CORE / Mio
 
-## État de sécurité vérifié — 31 décembre 2026
+## Architecture validée — 1 janvier 2027
 
-**Raccordement bloqué.** Le projet Supabase précédemment référencé par Mio (`thrgplygafnwuntqyqoq`) n'est pas isolé physiquement : l'inventaire du projet contient le schéma applicatif `mio`, mais également des objets `public` Benchmark et EnterOS. L'historique des migrations du même projet comprend des migrations Benchmark, EnterOS et Mio.
+**Option B — isolation logique sur le projet Supabase existant.** L'utilisateur a autorisé Mio à utiliser le projet existant `thrgplygafnwuntqyqoq`, sans créer de nouveau projet payant.
 
-Les politiques RLS du schéma `mio` ne remplacent pas l'isolation physique exigée. Ce projet partagé ne doit plus être utilisé par Mio. Aucun changement distant n'a été effectué après ce constat.
+Le projet Supabase reste partagé avec d'autres produits. L'isolation de Mio repose sur un schéma PostgreSQL dédié (`mio`), un client Supabase configuré explicitement sur ce schéma, des variables d'environnement Mio séparées, des privilèges minimaux et des politiques RLS par propriétaire. Cette architecture n'est pas une isolation physique : les administrateurs du projet Supabase et les rôles privilégiés du projet restent communs.
 
-## Configuration requise pour un futur projet exclusivement Mio
+## Contrôles vérifiés en lecture seule
+
+- Projet Supabase actif et sain, PostgreSQL 17.11, forfait Free.
+- Schéma `mio` présent et exposé dans `pgrst.db_schemas` avec `public` et `graphql_public`.
+- `anon` n'a pas le privilège `USAGE` sur le schéma `mio`.
+- `authenticated` et `service_role` ont `USAGE` sur `mio`.
+- Les 10 tables Mio ont RLS activé et des politiques limitées au rôle `authenticated`, avec contrôle de `owner_id = auth.uid()`.
+- `authenticated` possède les droits CRUD sur les tables Mio nécessaires à l'application.
+- `service_role` possède des droits CRUD et contourne RLS par conception Supabase : sa clé ne doit jamais être utilisée dans le navigateur ni dans le client Mio.
+- Les 10 tables Mio sont actuellement vides. Aucun contenu utilisateur n'a été supprimé ou déplacé pendant l'audit.
+
+Les contrôles ci-dessus ne démontrent pas encore les parcours Auth/API complets ni les refus entre deux vrais comptes. Les tests RLS négatifs et les tests HTTP restent à exécuter.
+
+## Configuration de l'application
 
 Les variables suivantes sont les seules consommées par les modules Mio :
 - `NEXT_PUBLIC_MIO_SUPABASE_URL`
 - `NEXT_PUBLIC_MIO_SUPABASE_PROJECT_REF`
 - `NEXT_PUBLIC_MIO_SUPABASE_PUBLISHABLE_KEY`
 
-Le module `src/lib/supabase/mio-config.ts` vérifie :
-- présence des trois variables ;
-- URL HTTPS Supabase ;
-- concordance exacte entre l'hôte et le project ref ;
-- rejet explicite du projet partagé connu ;
-- présence du project ref dans une allowlist de projets Mio dont l'isolation physique a été vérifiée.
+Le module `src/lib/supabase/mio-config.ts` n'autorise que le project ref audité. Il vérifie la présence des variables, l'URL HTTPS, la concordance exacte entre l'hôte et le project ref, et rejette tout projet non inscrit dans l'allowlist explicite.
 
-**L'allowlist est actuellement vide.** Aucun project ref ne peut donc ouvrir une connexion Mio, même si des variables sont renseignées. Une future entrée ne doit être ajoutée qu'après vérification administrative du projet, de son inventaire de schémas, de ses tables, fonctions, migrations et stockage.
+Les clients navigateur et serveur Mio fixent également `db.schema = "mio"`. Les anciennes variables `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` et `NEXT_PUBLIC_SUPABASE_ANON_KEY` restent réservées aux écrans historiques Benchmark et ne peuvent pas configurer Mio.
 
-Les anciennes variables `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` et `NEXT_PUBLIC_SUPABASE_ANON_KEY` ne sont pas des solutions de repli pour Mio. Elles restent réservées aux anciennes pages Benchmark.
+## Frontières fonctionnelles
 
-## Provisionnement
+- Mio ne lit et n'écrit que dans le schéma `mio`.
+- Benchmark conserve ses tables, fonctions, migrations et données existantes.
+- EnterOS conserve ses tables, fonctions, files et données existantes.
+- Aucune migration historique `public.gc_*` n'est applicable à l'architecture actuelle.
+- Les capacités de Benchmark et EnterOS seront reprises par des adaptateurs explicites dans le code Mio, pas par un accès direct aux tables ou secrets de ces projets.
 
-Aucun nouveau projet n'a été créé. Aucun coût n'a été autorisé. Avant de provisionner une ressource, vérifier le coût réel et ne continuer que si le coût est nul ou après autorisation explicite de l'utilisateur. Le projet doit être réservé exclusivement à GENESIS CORE / Mio, sans tables, fonctions, clés ni données d'autres applications.
+## IA et coûts
 
-## Migrations et reproductibilité
+La route d'assistance reste désactivée par défaut. Elle n'accepte que `MIO_AI_PROVIDER_ENABLED=true` et `MIO_OPENAI_API_KEY` dédiés à Mio. La variable générique `OPENAI_API_KEY` est ignorée et ne sert jamais de repli. Aucun appel IA payant n'est activé par ce changement.
 
-L'historique distant de l'ancien projet contient les migrations de fondation Mio, de droits propriétaire, d'exposition PostgREST, de stockage privé, de conversations durables et d'idempotence. Les sources de toutes les migrations de fondation ne sont pas présentes dans le dépôt actuel.
+## Stockage documentaire
 
-Les fichiers locaux `supabase/mio/migrations/0001_genesis_core.sql` et `0002_mio_provenance_and_activity.sql` créent une ancienne architecture `public.gc_*` et un bucket différent : ils sont incompatibles avec le schéma `mio` actuel et ne doivent pas être appliqués.
+Le bucket `mio-private-documents` est privé et vide lors de l'audit. Ses politiques doivent être revérifiées avant l'activation de l'upload réel. Les objets et politiques Storage sont distincts des tables PostgreSQL et ne sont pas couverts uniquement par RLS du schéma `mio`.
 
-Avant toute installation sur un nouveau projet :
-1. récupérer/reconstituer les sources exactes des migrations Mio réellement validées ;
-2. les comparer au modèle et au code applicatif ;
-3. faire une revue des privilèges, RLS, clés étrangères et politiques Storage ;
-4. appliquer uniquement sur le projet exclusivement Mio ;
-5. vérifier les tables, contraintes, index, fonctions, politiques et bucket ;
-6. tester avec deux comptes dédiés et des données non sensibles de test.
+## Tests et limites restantes
 
-## IA
+À valider avant de déclarer Mio opérationnel :
+1. Authentification réelle et persistance de session dans l'application.
+2. Tests RLS négatifs entre deux identités authentifiées distinctes.
+3. Lecture/écriture REST du schéma `mio` avec le client configuré sur `mio`.
+4. Upload, lecture signée et suppression de fichiers privés avec deux comptes.
+5. Vérification des fonctions et triggers Mio, y compris leurs privilèges d'exécution.
+6. Tests de concurrence et de synchronisation multi-appareils.
 
-La route d'assistance est désactivée par défaut. Elle n'accepte que `MIO_AI_PROVIDER_ENABLED=true` et `MIO_OPENAI_API_KEY` dédiés à Mio. La variable générique `OPENAI_API_KEY` est ignorée et ne peut pas servir de repli. Ne pas transmettre une clé dans le chat ou GitHub. L'activation explicite peut entraîner des coûts et ne doit intervenir qu'après autorisation.
+Les migrations historiques locales `supabase/mio/migrations/0001_genesis_core.sql` et `0002_mio_provenance_and_activity.sql` créent une ancienne architecture `public.gc_*` : elles sont incompatibles et ne doivent pas être appliquées.
 
-## État fonctionnel
+## État de publication
 
-Le code comprend l'espace de connaissances, les conversations persistantes, une route d'assistance, l'extraction documentaire et un mécanisme d'idempotence. Leur fonctionnement réel sur une infrastructure isolée n'est pas validé. Le raccordement reste volontairement fermé tant qu'un projet dédié n'a pas été créé, inspecté, puis ajouté à l'allowlist.
+La branche `mio-logical-isolation` porte les adaptations de code. Ne pas publier en production automatiquement. Le déploiement Vercel doit attendre la vérification des variables Mio dans l'environnement existant, les tests complets et une autorisation de publication.
