@@ -81,3 +81,13 @@ Current Supabase documentation distinguishes publishable keys (safe for browser 
 - Re-read Preview environment variables for branch `mio-logical-isolation`: only the three expected public Mio Supabase configuration variables are present. No server-only Supabase secret is configured there.
 - Confirmed the app still intentionally relies on Supabase Auth in the browser and server routes. This remains in place until a verified internal identity bridge and server-only data layer exist.
 - No Supabase SQL, RLS, Storage policy, Auth user, data, Production deployment, or merge operation was performed. GitHub commits automatically triggered Preview builds; the latest build for this documentation update is being monitored separately.
+
+## Read-only owner and document inventory — 2027-01-01
+
+A read-only query against the existing Supabase project inspected all ten Mio tables that contain `owner_id` (`activity`, `conversation_messages`, `conversations`, `documents`, `dossiers`, `memories`, `profiles`, `projects`, `sources`, and `work_items`). At the time of the query:
+- total rows across those ten tables: **0**;
+- distinct owner IDs: **0**;
+- rows with null owner IDs: **0**;
+- objects in private bucket `mio-private-documents`: **0**.
+
+This means no existing cloud owner UUID or cloud document path needs migration at this snapshot. It does **not** prove that the browser's localStorage workspace is empty or that no other copies/backups exist. Preserve local browser data and do not reset or overwrite it. Repeat the inventory immediately before any future migration because data may be added after this audit.
