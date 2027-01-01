@@ -46,6 +46,11 @@ assert.equal(resolveMioSupabaseConfig({
 
 console.log("Mio Supabase logical-isolation tests passed (7 assertions).");
 
+const signupPage = await readFile(new URL("../src/app/signup/page.tsx", import.meta.url), "utf8");
+assert.match(signupPage, /redirect\("\/mio"\)/, "public account registration must redirect to the internal Mio workspace");
+assert.doesNotMatch(signupPage, /auth\.signUp|<form/, "public account registration must not expose an account form");
+
+
 // Guard the Mio-owned source tree against accidental use of the legacy Benchmark client.
 async function assertMioSourceIsolation(directoryUrl) {
   for (const entry of await readdir(directoryUrl, { withFileTypes: true })) {
