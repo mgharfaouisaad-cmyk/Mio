@@ -30,6 +30,14 @@ Le module `src/lib/supabase/mio-config.ts` n'autorise que le project ref audité
 
 Les clients navigateur et serveur Mio fixent également `db.schema = "mio"`. Les anciennes variables `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` et `NEXT_PUBLIC_SUPABASE_ANON_KEY` restent réservées aux écrans historiques Benchmark et ne peuvent pas configurer Mio.
 
+## Limite importante du schéma partagé
+
+Le projet expose également les schémas `public` et `graphql_public`, car Benchmark et EnterOS les utilisent. Les contrôles Supabase ont détecté des fonctions `SECURITY DEFINER` Benchmark appelables par `anon` ou `authenticated`, ainsi que deux fonctions EnterOS appelables par `authenticated`. Ces fonctions n'ont pas été modifiées : elles appartiennent aux applications existantes et leurs contrats doivent être préservés.
+
+Le client Mio est configuré par défaut sur le schéma `mio`, et le code Mio ne doit jamais appeler les RPC des schémas Benchmark ou EnterOS. Toutefois, un schéma partagé n'est pas une barrière absolue contre un utilisateur qui appellerait volontairement les RPC exposées de `public` avec les mêmes identifiants de projet. Avant d'ouvrir l'inscription Mio à des utilisateurs non administrateurs, les fonctions publiques Benchmark/EnterOS et leurs contrôles de jeton doivent être audités. L'option B assure une séparation logique des données et du code Mio, mais ne remplace pas une isolation physique entre populations d'utilisateurs.
+
+Les alertes de sécurité portant sur ces fonctions publiques, ainsi que les paramètres Auth du projet, restent à traiter dans un audit dédié Benchmark/EnterOS. Ne pas révoquer leurs privilèges sans vérifier les parcours existants.
+
 ## Frontières fonctionnelles
 
 - Mio ne lit et n'écrit que dans le schéma `mio`.
