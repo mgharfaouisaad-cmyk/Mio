@@ -12,9 +12,9 @@ const protectedRoutes = [
 for (const route of protectedRoutes) {
   const source = await readFile(new URL(route.path, root), "utf8");
   assert.match(source, /getSupabaseServerClient/, route.path + " must use the Mio server client");
-  assert.match(source, /isMioSameOriginMutation\\(request\\)/, route.path + " must reject cross-origin mutations");
+  assert.ok(source.includes("isMioSameOriginMutation(request)"), route.path + " must reject cross-origin mutations");
   assert.match(source, /readMioJsonBody/, route.path + " must enforce a bounded JSON body read");
-  assert.doesNotMatch(source, /request\\.json\\(\\)/, route.path + " must not parse an unbounded request body");
+  assert.equal(source.includes("request.json()"), false, route.path + " must not parse an unbounded request body");
   assert.match(source, /supabase\.auth\.getUser\(\)/, route.path + " must validate the Supabase user on the server");
   assert.match(source, /if\s*\(authError\s*\|\|\s*!user\)[\s\S]{0,180}status:\s*401/, route.path + " must reject missing or invalid sessions before protected work");
   for (const method of route.methods) {
