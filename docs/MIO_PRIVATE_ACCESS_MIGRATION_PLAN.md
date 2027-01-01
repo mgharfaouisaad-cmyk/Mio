@@ -295,3 +295,28 @@ Before enabling the private-session path:
 - Real browser and Storage end-to-end tests remain outstanding.
 
 **Decision:** proceed with design and isolated tests only. Do not implement session issuance, configure a Supabase secret, change Auth/RLS/Storage, remove login UX, merge, or deploy to Production until every applicable blocker is closed.
+
+
+## Design follow-up — perimeter recheck and validation (2027-01-01)
+
+Latest design commit: `278a0264a8aab63db59b30caa6eb6fc280ae0ba6`.
+
+### Validation result
+- GitHub Actions push run **53197575810** (#321): completed successfully.
+- Vercel deployment **dpl_CAYsYy6UrsW9Eoacg8xgg5X8JRok** for the exact commit: **READY**, Preview only (`target: null`); no Production release.
+- Project protection was re-read after deployment: SSO remains enabled for **All Deployments**. Project remains `live: false`.
+- Preview canonical deployment root, its connection API, and generated branch alias connection API were probed through the available external page-fetch path. All returned a generic “URL is not accessible” tool error. This is **inconclusive**: it does not distinguish Vercel SSO denial from the fetcher being unable to access Vercel, and is not counted as a successful HTTP denial test.
+- Read-only Vercel system Firewall bypass inventory returned **402 payment_required** because IP Bypass inventory is unavailable on the current Hobby plan. No firewall setting was changed. This does not prove there are no other bypass paths.
+- Vercel Access Group listing previously returned **403 Forbidden**. No evidence was obtained to establish absence of external access grants or shareable links.
+- The tool that creates/reuses a shareable deployment URL was deliberately **not** used: creating such a link would widen access and compromise the privacy audit.
+
+### Decision after recheck
+The Vercel edge gate is configured, but its effective audience and all bypass paths cannot yet be independently proven with current account permissions/plan and available HTTP probe. Therefore the proposed internal HMAC session is **not safe to implement yet**. Do not create a signing secret, session endpoint, server-only Supabase credential, or remove Supabase Auth.
+
+### Next admissible actions
+1. Owner reviews Vercel project/team access and Deployment Protection settings in the Vercel dashboard; verify no shareable links, user-scoped grants, or automation bypasses are active or distributed. Revoke unintended access manually after reviewing impact.
+2. If the dashboard does not expose sufficient evidence on Hobby, obtain an authenticated, independent HTTP test from a client without Vercel team cookies against the exact Preview root, branch alias, custom domain, and each Mio API route. Capture status code and redirect chain, not only a generic fetch error.
+3. Reconfirm the Vercel team member list and project/team access groups through an account with sufficient read permissions. Do not infer “none” from a 403.
+4. Only after those gates close, implement a standalone session cryptography test module with no database credential and no production side effects; test tampering, expiry, future-issued tokens, key rotation, cookie flags, and constant-time signature verification. Then run route-level Preview tests before any data-layer migration.
+
+No app source, Supabase object, Auth user, RLS policy, Storage policy, secret, environment variable, Production deployment, or PR merge was changed in this follow-up.
