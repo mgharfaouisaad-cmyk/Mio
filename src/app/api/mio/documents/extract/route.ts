@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { isMioSameOriginMutation, readMioJsonBody } from "@/lib/mio/request-guards.mjs";
 import { Buffer } from "node:buffer";
 import { OfficeParser } from "officeparser";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
@@ -53,15 +54,17 @@ function makeChunks(value: string) {
 }
 
 export async function POST(request: Request) {
+  if (!isMioSameOriginMutation(request)) return NextResponse.json({ error: "Origine de requête non autorisée." }, { status: 403 });
+
   const supabase = await getSupabaseServerClient();
   if (!supabase) return NextResponse.json({ error: "Backend GENESIS CORE non configuré." }, { status: 503 });
 
   const { data: { user }, error: authError } = await supabase.auth.getUser();
   if (authError || !user) return NextResponse.json({ error: "Authentification requise." }, { status: 401 });
 
-  let body: { documentId?: unknown; ocr?: unknown };
-  try { body = await request.json() as { documentId?: unknown; ocr?: unknown }; }
-  catch { return NextResponse.json({ error: "Corps JSON invalide." }, { status: 400 }); }
+  const parsedBody = await readMioJsonBody<{ documentId?: unknown; ocr?: unknown }>(request, 4 * 1024);
+  if (!parsedBody.ok) return NextResponse.json({ error: parsedBody.error }, { status: parsedBody.status });
+  const body = parsedBody.value;
   if (typeof body.documentId !== "string" || !/^[0-9a-f-]{36}$/i.test(body.documentId)) {
     return NextResponse.json({ error: "Identifiant de document invalide." }, { status: 400 });
   }

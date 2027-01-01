@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { isMioSameOriginMutation, readMioJsonBody } from "@/lib/mio/request-guards.mjs";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { reconcileMioConversationHistory } from "@/lib/mio/conversation-history.mjs";
 
@@ -62,14 +63,16 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
+  if (!isMioSameOriginMutation(request)) return NextResponse.json({ error: "Origine de requête non autorisée." }, { status: 403 });
+
   const supabase = await getSupabaseServerClient();
   if (!supabase) return NextResponse.json({ error: "Backend GENESIS CORE non configuré." }, { status: 503 });
   const { data: { user }, error: authError } = await supabase.auth.getUser();
   if (authError || !user) return NextResponse.json({ error: "Authentification requise." }, { status: 401 });
 
-  let body: { title?: unknown; projectId?: unknown };
-  try { body = await request.json() as typeof body; }
-  catch { return NextResponse.json({ error: "Corps JSON invalide." }, { status: 400 }); }
+  const parsedBody = await readMioJsonBody<{ title?: unknown; projectId?: unknown }>(request, 8 * 1024);
+  if (!parsedBody.ok) return NextResponse.json({ error: parsedBody.error }, { status: parsedBody.status });
+  const body = parsedBody.value;
   const title = typeof body.title === "string" ? body.title.trim().slice(0, 240) : "";
   const projectId = typeof body.projectId === "string" && body.projectId ? body.projectId : null;
   if (!title) return NextResponse.json({ error: "Un titre est requis." }, { status: 400 });
