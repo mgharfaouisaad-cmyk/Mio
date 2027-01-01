@@ -320,3 +320,40 @@ The Vercel edge gate is configured, but its effective audience and all bypass pa
 4. Only after those gates close, implement a standalone session cryptography test module with no database credential and no production side effects; test tampering, expiry, future-issued tokens, key rotation, cookie flags, and constant-time signature verification. Then run route-level Preview tests before any data-layer migration.
 
 No app source, Supabase object, Auth user, RLS policy, Storage policy, secret, environment variable, Production deployment, or PR merge was changed in this follow-up.
+
+
+## Follow-up — browser data boundary regression and access review (2027-01-01)
+
+Latest implementation commit: `f7ed4031d60168a1e582fa7d266a1ad7a5d2293a`.
+
+### Access review update
+- The owner reviewed Vercel Deployment Protection and confirmed the Shareable Links section now reports **No active shareable links**. The previously listed external shareable link has been revoked.
+- Vercel Authentication remains enabled for All Deployments.
+- The Vercel team inventory previously returned one OWNER member.
+- The dashboard showed the Protection Bypass for Automation setup prompt ("Add a secret"); the Preview environment inventory contains no `VERCEL_AUTOMATION_BYPASS_SECRET`. Do not treat this as proof that no bypass credential has ever been distributed elsewhere.
+- Trusted Sources still lists this project as a source, with development tokens allowed to access Preview. This is a configured service-to-service trust relationship, not proof of an external human identity. Keep it under review; do not revoke it without checking whether a build or local workflow depends on it.
+- Vercel Access Group enumeration remains unavailable to the current integration (403). External user-scoped grants therefore remain unverified.
+- The current account is Hobby; Trusted IP restrictions and Vercel Passport identity are unavailable on this plan. Independent unauthenticated HTTP denial tests against all deployment hostnames and API routes remain outstanding.
+
+### Browser data boundary audit
+- `src/lib/mio/repository.ts` continues to access the `mio` schema directly from the browser, but requires `auth.getUser()` and explicitly filters rows by the authenticated `owner_id`.
+- `src/components/mio/knowledge-workspace.tsx` also performs direct browser-side Mio database operations and direct private-bucket Storage upload, signed-download, and delete operations. It listens for Auth changes, uses the dedicated `mio-private-documents` bucket, and applies a 10 MB client-side upload limit.
+- `src/app/api/mio/assist/route.ts`, `conversations/route.ts`, and `documents/extract/route.ts` remain server routes protected by Supabase Auth and owner-scoped queries.
+- The current static route test does not prove HTTP authorization behavior, and the current browser data path has not had real Storage API upload/download/delete E2E testing.
+- API request hardening review found no common explicit Origin/Fetch-Metadata enforcement, request-body byte cap, or rate limiter on the current protected routes. The assistant has a 12,000-character message limit and document extraction has a 10 MB file limit, but those do not replace a bounded HTTP request body. These are follow-up hardening items; do not introduce a new auth model until the perimeter and identity gates are resolved.
+
+### Regression test extension and validation
+- Extended `scripts/test-mio-api-auth.mjs` to guard the existing authenticated browser repository, knowledge-workspace schema/owner scope, private bucket operations, upload-size limit, and preservation of the Auth rollback path.
+- GitHub Actions push run **53199734049** (#325): completed successfully. TypeScript, all Mio/document test suites, and the Next.js production build passed.
+- Vercel Preview deployment **dpl_GKQrcYSHA1w7WuYvC1xGmWfv9RSB** for the exact commit: **READY**, target `null` (Preview only).
+- PR #16 remains open and draft; no merge or Production deployment occurred.
+- No Supabase SQL, RLS, Storage policy, Auth user, data, secret, environment variable, or production resource was changed.
+
+### Next safe sequence
+1. Close the remaining Vercel audience/bypass evidence gaps, including external grants and independent unauthenticated HTTP tests.
+2. Complete a fresh read-only owner/RLS/Storage inventory immediately before any migration.
+3. Harden the existing Auth-protected API request boundary (content type, bounded body reads, Origin/Fetch Metadata, safe rate limiting) and add HTTP-level tests.
+4. Design and validate a private server identity without a privileged credential first; do not implement until a trusted identity contract is demonstrably available.
+5. Move browser repository and knowledge-workspace CRUD/Storage operations to narrow typed server APIs only after the identity and rollback model is proven.
+6. Run real Preview E2E for Auth, data CRUD, Storage CRUD, account/session transitions, local snapshot recovery, and cross-owner denial.
+7. Keep Supabase Auth active, PR #16 draft, and Production untouched until all gates pass.
