@@ -168,3 +168,130 @@ Important limitation: Vercel Authentication is an access gate, not a signed per-
 - Add end-to-end browser tests proving localStorage recovery and no data loss during the transition.
 - Repeat the Supabase table/user/session/Storage inventory immediately before migration.
 - No Supabase Auth, RLS, Storage, schema, user, environment-secret, production, or merge changes have been made during this audit.
+
+
+## Architecture decision record — private single-owner workspace (design v1, 2027-01-01)
+
+Status: **proposed design only**. This section does not authorize implementation, secret creation, SQL changes, Auth changes, or deployment changes.
+
+### 1. Security objectives and non-goals
+
+The target is one private workspace for one controlled owner, not a multi-tenant public product. The design must:
+- deny anonymous access to every HTML page, server action, API route, file operation, and generated deployment alias;
+- preserve the current owner UUID, all records, local browser snapshots, and private document semantics;
+- keep all Supabase credentials and session-signing material server-only;
+- prevent the Mio runtime from reading or invoking Benchmark/EnterOS data and functions;
+- remain reversible until real Preview end-to-end tests pass.
+
+The design does not attempt to create a general-purpose identity provider, public registration, or a new user-management system.
+
+### 2. Proposed request and trust flow
+
+**Layer A — Vercel edge perimeter**
+- Vercel Deployment Protection remains enabled for All Deployments.
+- A request must pass Vercel Authentication before it reaches application middleware or route handlers.
+- The permitted Vercel audience must be explicitly reviewed. A single team OWNER is not enough evidence: shareable links, granted external users, automation bypasses, and deployment-specific overrides must also be inspected.
+- No app code may infer identity from an arbitrary `x-vercel-*`, forwarded, email, or username header. On the current Hobby plan there is no verified Passport identity token available to this app.
+
+**Layer B — application session**
+- A narrowly scoped bootstrap endpoint may issue an application session only after the edge perimeter has admitted the request. It must not accept an owner ID, role, email, or identity claim from the client.
+- The session is a proof that the caller reached the protected deployment and completed the bootstrap flow; it is **not** an independent proof of a human identity. This distinction must remain explicit in code comments and documentation.
+- Cookie target: opaque/versioned token, HMAC-SHA-256 signature, short absolute lifetime (initial design target 15 minutes), HttpOnly, Secure, SameSite=Strict, Path=/, no Domain attribute. Rotate the signing secret; support a short overlap window for key rotation; reject unknown versions, malformed payloads, expired/future-issued tokens, and invalid signatures using constant-time comparison.
+- The cookie must not contain Supabase credentials or sensitive user data. If it contains an owner reference, that reference is server-selected and must match the server-side configured owner; never accept it from request input.
+- The bootstrap response must be non-cacheable. Do not log cookies, signatures, secrets, or complete authorization headers.
+- Every private API route must validate the session independently. Middleware may provide early rejection but is not the only authorization control.
+- State-changing requests must additionally enforce exact same-origin checks against the configured canonical origin, reject cross-site Fetch Metadata, validate content type and payload size, and use a CSRF token if browser flows require cross-origin-compatible behavior. SameSite is defense in depth, not the only CSRF control.
+- Session issuance must be rate-limited where supported. No long-lived localStorage token, URL token, or JavaScript-readable authentication cookie is permitted.
+
+**Critical gate:** this design is viable only if Vercel's edge protection is confirmed to cover every hostname, deployment alias, and API path, and if no shareable link, external grant, or leaked bypass credential provides an unintended route. The application session must not be implemented as a way to paper over an unverified perimeter.
+
+### 3. Stable owner binding
+
+- Re-run the read-only inventory immediately before implementation.
+- Resolve the single intended existing Supabase Auth user through an authorized, read-only administrative check. Keep the UUID out of source control, client responses, documentation, logs, and chat.
+- Configure the owner binding only as a server-side environment value (for example, `MIO_OWNER_ID`) after verifying it against the current database state.
+- Reject startup/health checks if the configured owner is absent, ambiguous, malformed, or inconsistent with the existing ownership inventory.
+- Never create a replacement Auth user, fabricate `auth.uid()`, delete the existing Auth user, or rewrite owner foreign keys as part of this phase.
+- Because the current ten Mio tables and private bucket were empty at the latest inventory, there is no cloud content to migrate at that snapshot; this is not permission to clear localStorage or skip the pre-migration re-inventory.
+
+### 4. Server-only data access — unresolved implementation choice
+
+All browser-side database and Storage calls must be removed before the final no-login UI is declared complete. The browser should call typed, narrow Mio APIs only.
+
+Evaluate these backend options in order:
+
+**Option A — retain Supabase Auth as the data identity (preferred until proven otherwise).**
+Keep the existing Supabase Auth session and RLS owner checks while removing only unnecessary visible account UX where a safe, supported session bootstrap exists. This is the safest rollback-compatible path, but it may not satisfy the desired no-login experience and must not be disguised as authless access.
+
+**Option B — private server gateway with elevated Supabase credential (conditional, higher risk).**
+If the Vercel audience boundary is independently proven and no least-privilege non-bypass credential is feasible, a server-only Supabase secret may be evaluated. It must never enter a browser bundle or public environment variable. Because this credential bypasses RLS, the gateway must:
+- pin the schema to `mio` for every query;
+- use a fixed, server-configured owner binding and add `owner_id = MIO_OWNER_ID` to every read, update, and delete;
+- inject `owner_id` on inserts rather than accepting it from the client;
+- expose explicit repository methods, not a generic table/query proxy;
+- validate row IDs, relations, enums, lengths, pagination, and payload sizes;
+- deny unknown tables, columns, RPCs, schemas, and Storage buckets by construction;
+- keep Storage in a separate adapter with bucket/path/owner validation and short-lived signed URLs;
+- return sanitized errors and never reveal SQL, secrets, internal IDs, or provider details.
+A service credential is not itself an authorization design. Do not configure one until the perimeter and route tests below pass.
+
+**Option C — dedicated restricted database role or verified Supabase JWT identity.**
+Investigate whether the existing Supabase/PostgREST configuration can support a genuinely least-privilege server identity scoped to the Mio schema and fixed owner without weakening other projects. Document exact grants, RLS semantics, signing-key custody, and rollback before choosing it. Do not assume a custom database role automatically works with `auth.uid()`, or that a JWT can be minted safely without understanding the project's signing-key mode. No SQL or Auth signing configuration changes in the design phase.
+
+No option is selected for production yet. Option A remains active until an implementation proof establishes a safer and acceptable replacement.
+
+### 5. API and repository boundaries
+
+Target internal modules (names are conceptual; confirm existing project conventions before creating files):
+- `src/lib/mio/server/session.ts`: issue/verify/revoke internal session; server-only.
+- `src/lib/mio/server/owner.ts`: resolve and validate the fixed owner binding.
+- `src/lib/mio/server/data-client.ts`: server-only client factory with explicit Mio schema selection.
+- `src/lib/mio/server/repositories/*`: typed repositories for projects, work items, activity, conversations, memories, sources, dossiers, documents, and profiles.
+- `src/lib/mio/server/storage.ts`: private document operations with path and owner checks.
+- `src/app/api/mio/*`: thin route handlers that validate session, request, origin, and payload before calling repositories.
+
+Do not expose a generic `/api/query`, arbitrary table name, arbitrary RPC name, raw SQL endpoint, or client-controlled owner selector. Assistant/provider calls remain disabled unless separately approved; no paid AI provider is introduced by this migration.
+
+### 6. Frontend transition and preservation
+
+- Keep the current Auth-based frontend working while server endpoints are built in parallel.
+- Export and verify localStorage snapshots before changing the auth state machine. Preserve keys and data; do not clear storage on logout, failed bootstrap, or migration.
+- Move repository and knowledge-workspace operations to typed APIs one domain at a time. During transition, avoid dual-writing the same entity from browser and server.
+- Keep a temporary feature flag for the new private session path in Preview only. A failed bootstrap must fail closed for cloud operations while retaining a recoverable local workspace.
+- Remove password/login/signup/recovery UI only after the replacement flow is proven and a rollback path is documented. Do not remove Supabase Auth itself in this stage.
+- Connection health must report only coarse readiness states; never expose owner UUID, session contents, key presence details beyond safe booleans, or provider credentials.
+
+### 7. Required verification matrix
+
+Before enabling the private-session path:
+1. Unauthenticated request to canonical Preview HTML: denied by Vercel before application response.
+2. Unauthenticated request to each API route: denied, with no data or route-specific information leak.
+3. Repeat 1–2 for every generated deployment alias and custom domain.
+4. Confirm shareable links, external access grants, and protection-bypass configuration; record evidence. If account permissions prevent verification, this gate remains open.
+5. Session bootstrap cannot be reached outside the protected perimeter; client-supplied owner/role claims are ignored.
+6. Cookie tests: valid, missing, tampered, expired, future-issued, wrong-version, rotated-key, replay-after-expiry, and cookie-scope attributes.
+7. API tests: owner binding, cross-owner IDs, invalid methods, malformed JSON, oversized body, unsupported content type, origin mismatch, cross-site Fetch Metadata, rate-limit behavior, sanitized errors.
+8. Data tests: CRUD for each repository, no arbitrary schema/table/RPC access, and explicit proof that Benchmark/EnterOS objects are untouched and inaccessible through Mio repositories.
+9. Storage tests: upload, signed download, delete, wrong-owner path, traversal-like path, unsupported MIME, oversized file, expired URL, and private-bucket behavior.
+10. Browser E2E: local snapshot recovery, refresh, multiple tabs, expired session, bootstrap failure, network failure, and no data loss.
+11. Regression: all existing CI suites, TypeScript, production build, and the current Auth-backed rollback path.
+12. Preview-only acceptance by the owner; no Production deployment or PR merge without explicit approval.
+
+### 8. Rollback and release gates
+
+- Keep Supabase Auth, current RLS policies, current Storage policies, and current owner foreign keys intact through the entire Preview proof.
+- Keep PR #16 draft and branch `mio-logical-isolation` unmerged.
+- The new path must be disable-able by a Preview-only feature flag without changing database state.
+- On any access-boundary uncertainty, session verification failure, ownership mismatch, data discrepancy, or regression: disable the new path and return to the current Auth-backed implementation.
+- Only after all verification-matrix items pass may a separate change propose removal of visible login UX. Auth removal, schema changes, key changes, production release, and merge each require their own review and explicit approval.
+
+### 9. Open blockers — must be resolved before implementation
+
+- Vercel access-group listing returned HTTP 403 with the current integration. The absence of external grants/shareable links is therefore **not verified**.
+- An independent unauthenticated HTTP denial test has not yet been completed; generic URL-fetch failure is not evidence of an access denial.
+- The current Vercel Hobby plan does not provide Passport's verified per-user identity contract.
+- No server-only credential or session-signing secret is configured, by design.
+- A true least-privilege Supabase server identity compatible with the current owner RLS model has not yet been proven.
+- Real browser and Storage end-to-end tests remain outstanding.
+
+**Decision:** proceed with design and isolated tests only. Do not implement session issuance, configure a Supabase secret, change Auth/RLS/Storage, remove login UX, merge, or deploy to Production until every applicable blocker is closed.
