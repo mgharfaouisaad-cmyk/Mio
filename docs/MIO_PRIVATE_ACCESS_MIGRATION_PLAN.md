@@ -420,3 +420,42 @@ A second hard prerequisite is a dedicated server-only credential for the Mio Sup
 5. Re-run the read-only owner/RLS/Storage inventory, then implement the HMAC session and server-only repository behind the proven perimeter. Keep Supabase Auth as rollback until complete E2E validation.
 
 No application source behavior, Supabase SQL/schema/RLS/Storage/Auth/data, secrets, environment variables, Production deployment, PR merge, or access settings were changed by this recheck.
+
+
+## Direct browser data-access inventory — 2027-01-01 (follow-up)
+
+A source-level inventory was performed against the current `mio-logical-isolation` branch. This is a code inspection, not a runtime test.
+
+### Confirmed browser-side Supabase dependencies
+
+- `src/components/mio/knowledge-workspace.tsx` (528 lines):
+  - Reads: `projects`, `dossiers`, `memories`, `sources`, `documents`, `work_items`, `activity`.
+  - Writes: activity logging; dossier/memory/source creation; memory status update; document/source creation and recovery/cleanup; document/dossier/memory/source deletion; dossier/memory/source updates.
+  - Storage: direct upload, cleanup/remove, and signed URL creation in `mio-private-documents`.
+  - Identity: `auth.getUser()` and `onAuthStateChange()` are used to populate and clear the workspace identity.
+  - Important risk: the current component contains a dynamic table update path (`db.from(type)`). Before server migration, replace this with an explicit allowlisted operation map; never expose a generic table-name or query proxy from an API route.
+- `src/lib/mio/repository.ts` (338 lines):
+  - Identity: `auth.getUser()` supplies the current owner.
+  - Reads: `projects`, `work_items`, and existence checks on `dossiers`, `memories`, `sources`, `documents`, `activity`.
+  - Writes: project/work-item import, create, update, delete, cascading work-item deletion when deleting a project, and activity logging.
+  - Also contains local synchronization/version caches and transfer preview logic; preserve its conflict/version semantics when moving persistence behind APIs.
+- `src/app/mio/page.tsx`:
+  - Uses Auth get-user/state subscription, password sign-in, and sign-out. Keep these intact until the replacement identity boundary is independently proven and all routes have migrated.
+
+### Migration domains and dependency order
+
+1. **Identity/session boundary first**: no implementation until Vercel's trusted identity contract is confirmed. Do not treat SSO protection alone or unsigned headers as an application identity.
+2. **Typed server repository**: fixed schema `mio`, fixed internal owner identity, explicit table/column/operation allowlists, owner predicates on every read/update/delete, server-injected owner on inserts, and sanitized errors. No caller-controlled schema/table/RPC names.
+3. **Core workspace domain**: projects and work_items, preserving optimistic synchronization, transfer preview, version checks, activity ordering, and delete semantics.
+4. **Knowledge domain**: dossiers, memories, sources, and activity, preserving project-link validation, memory history/status semantics, and audit logging.
+5. **Document metadata domain**: documents and extraction metadata, preserving extraction limits, ownership/path checks, and failure recovery.
+6. **Storage adapter last**: authenticated upload/download/signed URL/delete endpoints with strict owner-prefixed path validation, MIME/size limits, and compensation/cleanup behavior. Never return arbitrary Storage paths or expose a generic bucket proxy.
+7. **UI cutover only after parity**: switch each domain to typed APIs while keeping Auth enabled; then run complete Preview E2E tests. Remove browser Supabase access and Auth UI only after all tests and rollback/recovery checks pass.
+
+### Explicitly deferred
+
+- No code or database mutation was made by this inventory.
+- No direct browser Supabase operation has yet been migrated.
+- No server-only secret or private identity mechanism is assumed to exist.
+- No RLS, Storage policies, Auth users, Production settings, or Benchmark/EnterOS objects were changed.
+- PR #16 remains a draft and must not be merged as part of this audit.
