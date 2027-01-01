@@ -22,7 +22,7 @@ const connection = await readFile(new URL("connection/route.ts", root), "utf8");
 assert.match(connection, /authenticated:\s*false/, "the public connection probe must explicitly report an unauthenticated state");
 assert.doesNotMatch(connection, /user\.id|user\.email|service_role|SUPABASE_SERVICE_ROLE_KEY/i, "the public connection probe must not expose identity or privileged credentials");
 
-const serverClient = await readFile(new URL("../../lib/supabase/server.ts", import.meta.url), "utf8");
+const serverClient = await readFile(new URL("../src/lib/supabase/server.ts", import.meta.url), "utf8");
 assert.match(serverClient, /db:\s*\{\s*schema:\s*"mio"\s*\}/, "the server client must default to the isolated Mio schema");
 assert.doesNotMatch(serverClient, /SERVICE_ROLE|service_role|SUPABASE_SERVICE_ROLE_KEY/i, "the Mio server client must not embed a service-role credential");
 
