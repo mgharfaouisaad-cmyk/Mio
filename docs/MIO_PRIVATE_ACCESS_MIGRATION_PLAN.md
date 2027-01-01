@@ -23,7 +23,7 @@ Mio is a private internal workspace for one owner. It is not a public SaaS:
 
 ## Vercel protection findings
 
-The Vercel project `genesis-benchmark` has SSO protection enabled with deployment type `all_except_custom_domains`. The project currently reports Vercel-hosted domains only; no custom domain is listed in the project response. Do not attach a custom domain or change protection settings without a separate review. Re-test access on every production/preview alias and every API route before calling the deployment private.
+The Vercel project `genesis-benchmark` initially had SSO protection set to `all_except_custom_domains`. A live domain inventory found the verified custom domain `genesis.1saz.com`; this was a real exposure gap relative to the private-workspace requirement. The project SSO protection was changed to `deploymentType: all` and then re-read successfully. The domain inventory still lists `genesis.1saz.com` and `genesis-benchmark.vercel.app`. This confirms the Vercel project setting, but not yet an external HTTP challenge test on each hostname/API route. Do not weaken this setting or add a protection bypass. Re-test access on every production/preview alias and every API route before calling the deployment fully verified.
 
 The latest preview deployment for commit `27e94d9a2ef2d3caa6a98db138cd262e03872621` reports READY. The project is not marked live and this is not a production release. GitHub Actions returned no workflow runs for that commit for either push or pull_request; CI status is therefore unverified, not passed.
 
@@ -73,3 +73,11 @@ Current Supabase documentation distinguishes publishable keys (safe for browser 
 - Do not change shared Supabase schema, RLS, Storage, Auth, Benchmark, or EnterOS objects during the preparation phase.
 - No paid project, branch, or AI provider usage.
 - No merge, custom-domain change, or production deployment.
+
+## Change log — 2027-01-01
+
+- Closed the custom-domain SSO exclusion by setting Vercel SSO protection to `all`; a subsequent project read confirmed `enabled: true` and `deploymentType: all`.
+- Re-read the Vercel domain inventory: verified `genesis.1saz.com` and `genesis-benchmark.vercel.app` remain attached.
+- Re-read Preview environment variables for branch `mio-logical-isolation`: only the three expected public Mio Supabase configuration variables are present. No server-only Supabase secret is configured there.
+- Confirmed the app still intentionally relies on Supabase Auth in the browser and server routes. This remains in place until a verified internal identity bridge and server-only data layer exist.
+- No Supabase SQL, RLS, Storage policy, Auth user, data, deployment, or merge operation was performed.
