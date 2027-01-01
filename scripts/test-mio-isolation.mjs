@@ -13,24 +13,39 @@ vm.runInNewContext(compiled, sandbox, { timeout: 1000 });
 const { resolveMioSupabaseConfig } = sandbox.module.exports;
 
 const validRef = "abcdefghijklmnopqrst";
+const sharedRef = "thrgplygafnwuntqyqoq";
 const validEnv = {
   NEXT_PUBLIC_MIO_SUPABASE_URL: `https://${validRef}.supabase.co`,
   NEXT_PUBLIC_MIO_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_test_only",
   NEXT_PUBLIC_MIO_SUPABASE_PROJECT_REF: validRef,
 };
 
-assert.equal(resolveMioSupabaseConfig(validEnv).reason, "project_not_verified", "no project is trusted by default");
-assert.equal(resolveMioSupabaseConfig(validEnv, [validRef]).ok, true, "accept a verified matching project");
-assert.equal(resolveMioSupabaseConfig({ ...validEnv, NEXT_PUBLIC_MIO_SUPABASE_PROJECT_REF: "thrgplygafnwuntqyqoq" }, ["thrgplygafnwuntqyqoq"]).reason, "shared_project_blocked");
-assert.equal(resolveMioSupabaseConfig({ ...validEnv, NEXT_PUBLIC_MIO_SUPABASE_URL: "https://otherproject.supabase.co" }, [validRef]).reason, "project_ref_mismatch");
-assert.equal(resolveMioSupabaseConfig({ ...validEnv, NEXT_PUBLIC_MIO_SUPABASE_URL: "http://abcdefghijklmnopqrst.supabase.co" }, [validRef]).reason, "insecure_url");
-assert.equal(resolveMioSupabaseConfig({ ...validEnv, NEXT_PUBLIC_MIO_SUPABASE_PROJECT_REF: "" }, [validRef]).reason, "missing_configuration");
+assert.equal(resolveMioSupabaseConfig(validEnv).reason, "project_not_verified", "unknown projects are rejected by default");
+assert.equal(resolveMioSupabaseConfig(validEnv, [validRef]).ok, true, "accept an explicitly verified project");
 assert.equal(resolveMioSupabaseConfig({
-  NEXT_PUBLIC_SUPABASE_URL: "https://thrgplygafnwuntqyqoq.supabase.co",
+  NEXT_PUBLIC_MIO_SUPABASE_URL: `https://${sharedRef}.supabase.co`,
+  NEXT_PUBLIC_MIO_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_test_only",
+  NEXT_PUBLIC_MIO_SUPABASE_PROJECT_REF: sharedRef,
+}).ok, true, "accept only the specifically audited shared project for logical isolation");
+assert.equal(resolveMioSupabaseConfig({
+  ...validEnv,
+  NEXT_PUBLIC_MIO_SUPABASE_URL: "https://otherproject.supabase.co",
+}, [validRef]).reason, "project_ref_mismatch");
+assert.equal(resolveMioSupabaseConfig({
+  ...validEnv,
+  NEXT_PUBLIC_MIO_SUPABASE_URL: "http://abcdefghijklmnopqrst.supabase.co",
+}, [validRef]).reason, "insecure_url");
+assert.equal(resolveMioSupabaseConfig({
+  ...validEnv,
+  NEXT_PUBLIC_MIO_SUPABASE_PROJECT_REF: "",
+}, [validRef]).reason, "missing_configuration");
+assert.equal(resolveMioSupabaseConfig({
+  NEXT_PUBLIC_SUPABASE_URL: `https://${sharedRef}.supabase.co`,
   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "legacy_key",
 }, [validRef]).reason, "missing_configuration", "legacy Benchmark variables must not configure Mio");
 
-console.log("Mio Supabase isolation tests passed (7 assertions).");
+console.log("Mio Supabase logical-isolation tests passed (7 assertions).");
+
 // Guard the Mio-owned source tree against accidental use of the legacy Benchmark client.
 async function assertMioSourceIsolation(directoryUrl) {
   for (const entry of await readdir(directoryUrl, { withFileTypes: true })) {
@@ -47,5 +62,4 @@ for (const path of ["../src/app/mio/", "../src/app/api/mio/", "../src/components
   await assertMioSourceIsolation(new URL(path, import.meta.url));
 }
 
-console.log("Mio source-tree isolation checks passed.");
-
+console.log("Mio source-tree logical-isolation checks passed.");
