@@ -80,4 +80,4 @@ Current Supabase documentation distinguishes publishable keys (safe for browser 
 - Re-read the Vercel domain inventory: verified `genesis.1saz.com` and `genesis-benchmark.vercel.app` remain attached.
 - Re-read Preview environment variables for branch `mio-logical-isolation`: only the three expected public Mio Supabase configuration variables are present. No server-only Supabase secret is configured there.
 - Confirmed the app still intentionally relies on Supabase Auth in the browser and server routes. This remains in place until a verified internal identity bridge and server-only data layer exist.
-- No Supabase SQL, RLS, Storage policy, Auth user, data, deployment, or merge operation was performed.
+- No Supabase SQL, RLS, Storage policy, Auth user, data, Production deployment, or merge operation was performed. GitHub commits automatically triggered Preview builds; the latest build for this documentation update is being monitored separately.
