@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { isMioSameOriginMutation, readMioJsonBody } from "../src/lib/mio/request-guards.mjs";
 
 const root = new URL("../src/app/api/mio/", import.meta.url);
 const protectedRoutes = [
@@ -11,6 +12,9 @@ const protectedRoutes = [
 for (const route of protectedRoutes) {
   const source = await readFile(new URL(route.path, root), "utf8");
   assert.match(source, /getSupabaseServerClient/, route.path + " must use the Mio server client");
+  assert.match(source, /isMioSameOriginMutation\\(request\\)/, route.path + " must reject cross-origin mutations");
+  assert.match(source, /readMioJsonBody/, route.path + " must enforce a bounded JSON body read");
+  assert.doesNotMatch(source, /request\\.json\\(\\)/, route.path + " must not parse an unbounded request body");
   assert.match(source, /supabase\.auth\.getUser\(\)/, route.path + " must validate the Supabase user on the server");
   assert.match(source, /if\s*\(authError\s*\|\|\s*!user\)[\s\S]{0,180}status:\s*401/, route.path + " must reject missing or invalid sessions before protected work");
   for (const method of route.methods) {
@@ -50,3 +54,45 @@ assert.match(workspacePage, /client\.auth\.onAuthStateChange/, "workspace accoun
 assert.match(workspacePage, /signInWithPassword/, "the existing Auth rollback path must remain available until private-session migration is proven");
 
 console.log("Mio API authentication and browser data-boundary regression tests passed.");
+
+
+const previewEnv = { NODE_ENV: "production", VERCEL_URL: "mio-preview.vercel.app", VERCEL_PROJECT_PRODUCTION_URL: "genesis.1saz.com" };
+const makeMutation = (origin, fetchSite = "same-origin") => new Request("https://mio-preview.vercel.app/api/mio/assist", {
+  method: "POST", headers: { ...(origin ? { origin } : {}), "sec-fetch-site": fetchSite, "content-type": "application/json" }, body: "{}",
+});
+assert.equal(isMioSameOriginMutation(makeMutation("https://mio-preview.vercel.app"), previewEnv), true);
+assert.equal(isMioSameOriginMutation(makeMutation("https://attacker.example", "cross-site"), previewEnv), false);
+assert.equal(isMioSameOriginMutation(makeMutation(null), previewEnv), false);
+assert.equal(isMioSameOriginMutation(makeMutation("https://genesis.1saz.com"), previewEnv), false, "Origin must match the actual request host");
+assert.equal(isMioSameOriginMutation(makeMutation("https://mio-preview.vercel.app", "cross-site"), previewEnv), false);
+
+const validBody = await readMioJsonBody(new Request("https://mio-preview.vercel.app/api/mio/conversations", {
+  method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ title: "Test" }),
+}), 1024);
+assert.equal(validBody.ok, true);
+assert.equal(validBody.value.title, "Test");
+
+const oversizedBody = await readMioJsonBody(new Request("https://mio-preview.vercel.app/api/mio/conversations", {
+  method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ title: "x".repeat(2048) }),
+}), 1024);
+assert.equal(oversizedBody.ok, false);
+assert.equal(oversizedBody.status, 413);
+
+const misleadingLength = await readMioJsonBody(new Request("https://mio-preview.vercel.app/api/mio/conversations", {
+  method: "POST", headers: { "content-type": "application/json", "content-length": "1" }, body: JSON.stringify({ title: "x".repeat(2048) }),
+}), 1024);
+assert.equal(misleadingLength.ok, false, "stream size must be enforced even when Content-Length understates it");
+assert.equal(misleadingLength.status, 413);
+
+const invalidJson = await readMioJsonBody(new Request("https://mio-preview.vercel.app/api/mio/conversations", {
+  method: "POST", headers: { "content-type": "application/json" }, body: "{",
+}), 1024);
+assert.equal(invalidJson.ok, false);
+
+const wrongContentType = await readMioJsonBody(new Request("https://mio-preview.vercel.app/api/mio/conversations", {
+  method: "POST", headers: { "content-type": "text/plain" }, body: "{}",
+}), 1024);
+assert.equal(wrongContentType.ok, false);
+assert.equal(wrongContentType.status, 415);
+
+console.log("Mio same-origin mutation and bounded JSON body regression tests passed.");
