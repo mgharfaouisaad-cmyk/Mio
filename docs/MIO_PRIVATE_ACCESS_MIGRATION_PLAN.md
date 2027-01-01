@@ -1,0 +1,68 @@
+# Mio — Private access and identity migration plan
+
+Status: audit and design only. No production deployment, Supabase DDL, RLS, Storage policy, Auth user, or data mutation is authorized by this document.
+
+## Product invariant
+
+Mio is a private internal workspace for one owner. It is not a public SaaS:
+- no public signup, password login, email confirmation, or password recovery in the final experience;
+- access is protected by Vercel SSO;
+- all Mio data and documents remain private;
+- preserve existing memories, conversations, files, IDs, and ownership;
+- do not merge Mio infrastructure, credentials, or data with Benchmark, EnterOS, EduConnect, Léo, or WA Business AI.
+
+## Verified repository state (branch: mio-logical-isolation)
+
+- `src/app/mio/page.tsx` still calls `supabase.auth.getUser()`, subscribes to `onAuthStateChange`, offers `signInWithPassword`, and signs out through Supabase Auth.
+- `src/lib/mio/repository.ts` uses the browser Supabase client, requires an authenticated user, and scopes cloud records by `owner_id = user.id`.
+- `src/app/api/mio/assist/route.ts` and `src/app/api/mio/conversations/route.ts` call `getSupabaseServerClient()`, then require `supabase.auth.getUser()`. They also scope records by the authenticated user's ID.
+- `src/lib/supabase/server.ts` currently creates a cookie-based Supabase SSR client with the publishable key. It is not a privileged server-only client.
+- `src/lib/supabase/mio-config.ts` currently reads `NEXT_PUBLIC_MIO_SUPABASE_URL`, `NEXT_PUBLIC_MIO_SUPABASE_PROJECT_REF`, and `NEXT_PUBLIC_MIO_SUPABASE_PUBLISHABLE_KEY`. The publishable key is intentionally public.
+- Earlier database audit: ten Mio tables have RLS enabled and owner-scoped policies based on `auth.uid()`; private bucket `mio-private-documents` has owner/path-based Storage policies.
+- Earlier project audit: PostgREST exposes `mio`, `public`, and `graphql_public`. Benchmark and EnterOS objects share the Supabase project and are out of scope.
+
+## Vercel protection findings
+
+The Vercel project `genesis-benchmark` has SSO protection enabled with deployment type `all_except_custom_domains`. The project currently reports Vercel-hosted domains only; no custom domain is listed in the project response. Do not attach a custom domain or change protection settings without a separate review. Re-test access on every production/preview alias and every API route before calling the deployment private.
+
+The latest preview deployment for commit `27e94d9a2ef2d3caa6a98db138cd262e03872621` reports READY. The project is not marked live and this is not a production release. GitHub Actions returned no workflow runs for that commit for either push or pull_request; CI status is therefore unverified, not passed.
+
+## Security constraints
+
+- Never place a Supabase secret/service-role key in a `NEXT_PUBLIC_*` variable, browser bundle, source control, URL, chat, or logs.
+- Vercel SSO is the outer access gate, not a substitute for server-side authorization on data operations.
+- A Supabase secret key bypasses RLS. If used, every route must authenticate the trusted Vercel identity first, reject untrusted requests, enforce CSRF/origin protections for state-changing requests, validate inputs, and access only the `mio` schema. Never use a broad admin client without those controls.
+- Do not assume a Vercel identity header is trustworthy unless its origin, signature/verification method, and deployment protection behavior are confirmed from current Vercel documentation and live tests.
+- Do not change existing `owner_id` values or RLS/Storage policies until a stable internal owner identity has been selected and a complete migration/rollback plan is reviewed.
+- Do not grant the Mio runtime access to Benchmark/EnterOS tables or public RPCs.
+
+## Migration sequence (must remain ordered)
+
+1. **Access boundary audit** — verify SSO behavior on the canonical Preview URL, generated aliases, and every route including API endpoints; establish which Vercel identity signal is securely available to server functions. No code changes until verified.
+2. **Owner identity inventory** — read-only inventory of existing Mio owner IDs across all ten tables and Storage object paths; identify the single current owner without printing sensitive values. Confirm that every dataset belongs to the intended workspace.
+3. **Server-only data layer** — design a server-only Supabase client using a secret key stored only in Vercel server environment. Add a narrow repository/service layer that pins `db.schema = 'mio'`, validates the trusted internal identity, and binds every query to the preserved owner ID. Never send the key to the browser.
+4. **Route migration** — move workspace reads/writes, conversations, assistant requests, memory, and document operations behind authenticated server routes. Add request-size limits, method checks, origin/CSRF controls for mutations, safe error handling, and rate limits where appropriate.
+5. **Storage migration** — preserve the private bucket and all objects. Replace direct browser Storage access with server-mediated signed upload/download/delete flows only after authorization and ownership checks are implemented and tested.
+6. **RLS and grants** — decide whether to retain Auth-backed RLS as defense in depth or move to a dedicated non-public server-only access model. Any SQL change requires explicit reviewed migration and rollback; do not use `service_role` as a shortcut.
+7. **UI transition** — only after the server path is proven end-to-end, remove the login state and Auth-dependent browser code. Preserve local workspace recovery and existing cloud data.
+8. **Regression and security tests** — test owner isolation, unauthorized requests, cross-origin mutations, API access without SSO, all CRUD flows, memory, conversation history, document upload/download/delete, and preview behavior. Confirm Benchmark/EnterOS data and functions remain untouched.
+9. **Release gate** — keep PR #16 draft until all checks pass. No merge or production deployment without explicit user approval.
+
+## Current blockers
+
+- No server-side Supabase secret key is configured for Mio Preview.
+- The trusted Vercel identity contract for server-side authorization has not yet been established and tested.
+- No complete owner-ID and Storage object-path inventory has been produced.
+- API, memory, and document end-to-end regression tests have not been run.
+- GitHub Actions has no run recorded for the latest commit.
+
+## Supabase key guidance
+
+Current Supabase documentation distinguishes publishable keys (safe for browser use) from secret keys (backend only, elevated access, bypass RLS). If a server-only secret key is eventually used, it must be stored as a non-public Vercel environment variable and never returned to the client. Prefer the current `sb_secret_*` key format where supported. A privileged key alone is not an authorization system.
+
+## Decision log
+
+- Keep the current Auth-backed experience until the replacement path is fully implemented and verified.
+- Do not change shared Supabase schema, RLS, Storage, Auth, Benchmark, or EnterOS objects during the preparation phase.
+- No paid project, branch, or AI provider usage.
+- No merge, custom-domain change, or production deployment.
