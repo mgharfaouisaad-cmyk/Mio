@@ -372,3 +372,51 @@ A separate draft change is being prepared on branch `fix/harden-the-existing-sup
 - Vercel Preview for corrected head `9e189b5343bc49024b7f2c7444eab41b941714ba` reached READY. This is a Preview build only, not a Production deployment or HTTP authorization test.
 - No Supabase schema, RLS, Storage policy, Auth user, data, secret, environment variable, Production deployment, or merge was changed.
 - PR #17 remains draft and is stacked on PR #16. Keep both unmerged until all checks pass.
+
+
+## Latest access and migration recheck — 2027-01-01 (current head 565d3d5)
+
+This section supersedes stale deployment/PR references in earlier historical notes; those notes are retained as an audit trail.
+
+### Current repository and deployment state
+
+- Working branch: `mio-logical-isolation`; current head: `565d3d5df194b1919a003783482bba010591e2df`.
+- PR #16 remains open, draft, and unmerged. The duplicate PR #17 was closed; its changes were consolidated into PR #16.
+- Latest Vercel Preview deployment `dpl_2XRudVxtnxBrSFCAsyZSf6L2ybkB` is READY for the exact head above. It remains Preview-only; no Production deployment was made.
+- Vercel project name remains `genesis-benchmark`, even though the source repository is Mio. Do not rename, relink, or reuse its Production environment as part of this migration.
+- Verified project domains include `genesis.1saz.com` and `genesis-benchmark.vercel.app`; the latest deployment has a generated branch alias. SSO remains enabled for All Deployments.
+
+### New read-only access findings
+
+- The Vercel team member inventory currently returns exactly one confirmed OWNER member. No other team member was listed.
+- The owner previously confirmed that Vercel's Shareable Links panel reports no active shareable links and that the prior link was revoked.
+- The current Preview environment inventory contains no `VERCEL_AUTOMATION_BYPASS_SECRET` and no `MIO_INTERNAL_SESSION_SECRET`.
+- Trusted Sources had previously been observed with development tokens allowed to access Preview. This service-to-service trust relationship still requires owner review; it is not a verified human identity and must not be treated as one.
+- Access Group enumeration still returns HTTP 403. Therefore absence of separately granted external access groups/user-scoped grants is not proven.
+- The Vercel system Firewall IP-bypass inventory returns HTTP 402 on the Hobby plan. This is a plan limitation on that separate Firewall feature; it is not evidence that deployment-protection bypasses are absent.
+- No bypass was created, no access group changed, and no security setting was weakened.
+
+### Confirmed remaining application migration scope
+
+The latest source inventory confirms direct browser data access remains in:
+- `src/lib/mio/repository.ts`: project/work-item/activity reads, inserts, updates, deletes, transfer preview and verification.
+- `src/components/mio/knowledge-workspace.tsx`: dossiers, memories, sources, documents, activity, private Storage upload, signed download, delete, and metadata updates.
+- `src/app/mio/page.tsx`: Supabase browser Auth state, password sign-in/sign-out, local snapshots, and conversation/assistant API calls.
+
+The existing API routes for assistant, conversations, and document extraction remain Supabase-Auth-backed and owner-scoped. The existing server Supabase client uses the public publishable key; it is not a privileged server-only client.
+
+### Migration gate decision
+
+The Vercel SSO configuration and single-member team are positive perimeter evidence, but they do not close the complete access proof: Access Groups cannot be enumerated by the current integration, and Trusted Sources development-token access remains to be reviewed. Do not mint the private application session or introduce a privileged database credential until those items are explicitly resolved and the unauthenticated HTTP denial test is independently completed.
+
+A second hard prerequisite is a dedicated server-only credential for the Mio Supabase project. The current Mio Preview branch has only public URL/project-ref/publishable-key variables. Production secrets visible in the Vercel project belong to a different deployment environment and must not be reused or copied into Mio Preview.
+
+### Next concrete actions
+
+1. Owner reviews Trusted Sources and confirms whether any development token can reach the Mio Preview outside the owner's control; revoke only after checking workflow dependencies.
+2. Owner verifies there are no external user-scoped grants/shareable links in the Vercel dashboard; Access Groups remain unverified by the integration.
+3. Perform independent unauthenticated HTTP checks against the canonical Preview URL, generated branch alias, custom domain, and every Mio API route.
+4. Obtain the dedicated Mio Supabase server credential from the existing Supabase project and add it only as a sensitive, Preview-only Vercel environment variable scoped to `mio-logical-isolation`. Never use the historical project's Production secret.
+5. Re-run the read-only owner/RLS/Storage inventory, then implement the HMAC session and server-only repository behind the proven perimeter. Keep Supabase Auth as rollback until complete E2E validation.
+
+No application source behavior, Supabase SQL/schema/RLS/Storage/Auth/data, secrets, environment variables, Production deployment, PR merge, or access settings were changed by this recheck.
