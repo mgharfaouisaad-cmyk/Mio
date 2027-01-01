@@ -104,3 +104,16 @@ Latest branch commit: `31f2ba707975bde2c215023cb5c979b58715a0fd` (`docs(mio): re
 - An unauthenticated external HTTP challenge test could not be completed from this execution environment. Vercel's configured SSO policy is verified, but do not represent per-host/API HTTP denial as independently tested.
 
 This validation confirms repository tests and Preview build only. It does not validate the Supabase Auth-to-private-identity migration, browser localStorage recovery, document Storage CRUD, or production access. Keep the existing Auth flow until those independent gates are passed.
+
+## API boundary regression gate — 2027-01-01
+
+A static regression suite was added at `scripts/test-mio-api-auth.mjs` and wired into `npm run test:mio-api-auth` and the `Validate application` workflow.
+
+It checks that the assistant, conversation GET/POST, and document extraction endpoints obtain the server-side Supabase client, validate the authenticated user, and reject missing/invalid sessions with HTTP 401 before protected operations. It also checks that the public connection-readiness endpoint does not expose user identity or privileged credentials, and that the Mio server client remains scoped to schema `mio` without a service-role credential.
+
+Validation for commit `f621e29a7a449d3e6a4c8d55bc9c177ae985d981`:
+- push run **53196291398**: success;
+- pull-request run **53196293369**: success;
+- Vercel Preview deployment **dpl_7yptdtYZVAHznnAUnDLN2hi4PS2G**: READY, Preview only.
+
+This is a source-level regression guard, not an HTTP penetration test or a real Supabase Auth integration test. The current browser repository still directly uses the authenticated Supabase browser client. The Auth-to-private-identity migration therefore remains blocked until a server-only identity/credential is configured and browser data access is moved behind authenticated private server routes. Do not introduce a service-role key into browser code, and do not remove Supabase Auth yet.
