@@ -2,9 +2,9 @@ name: Validate application
 
 on:
   push:
-    branches: [main]
+    branches: [main, mio-core, mio-logical-isolation]
   pull_request:
-    branches: [main]
+    branches: [main, mio-core]
 
 jobs:
   build:
