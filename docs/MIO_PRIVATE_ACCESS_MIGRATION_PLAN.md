@@ -91,3 +91,16 @@ A read-only query against the existing Supabase project inspected all ten Mio ta
 - objects in private bucket `mio-private-documents`: **0**.
 
 This means no existing cloud owner UUID or cloud document path needs migration at this snapshot. It does **not** prove that the browser's localStorage workspace is empty or that no other copies/backups exist. Preserve local browser data and do not reset or overwrite it. Repeat the inventory immediately before any future migration because data may be added after this audit.
+
+## Validation follow-up — 2027-01-01 20:33 UTC
+
+Latest branch commit: `31f2ba707975bde2c215023cb5c979b58715a0fd` (`docs(mio): record read-only owner and storage inventory`).
+
+- GitHub Actions push run **53195620772**: completed successfully. All 12 workflow steps passed, including TypeScript, all six Mio/document test suites, and the Next.js production build.
+- GitHub Actions pull-request run **53195627438**: completed successfully. The same 12 workflow steps passed.
+- Vercel Preview deployment for the exact commit: **READY**, target `null` (Preview only); no Production deployment was made.
+- Vercel project protection was re-read: SSO enabled with `deploymentType: all`; verified project domains are `genesis.1saz.com` and `genesis-benchmark.vercel.app`.
+- The PR remains open and draft, base branch `mio-core`, head `31f2ba707975bde2c215023cb5c979b58715a0fd`. It has not been merged.
+- An unauthenticated external HTTP challenge test could not be completed from this execution environment. Vercel's configured SSO policy is verified, but do not represent per-host/API HTTP denial as independently tested.
+
+This validation confirms repository tests and Preview build only. It does not validate the Supabase Auth-to-private-identity migration, browser localStorage recovery, document Storage CRUD, or production access. Keep the existing Auth flow until those independent gates are passed.
