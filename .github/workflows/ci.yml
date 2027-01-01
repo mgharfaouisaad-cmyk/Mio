@@ -22,6 +22,8 @@ jobs:
         run: npm run typecheck
       - name: Mio Supabase isolation tests
         run: npm run test:mio-isolation
+      - name: Mio API authentication boundary tests
+        run: npm run test:mio-api-auth
       - name: Document extraction smoke test
         run: npm run test:documents
       - name: Mio contextual retrieval tests
