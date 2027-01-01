@@ -357,3 +357,18 @@ Latest implementation commit: `f7ed4031d60168a1e582fa7d266a1ad7a5d2293a`.
 5. Move browser repository and knowledge-workspace CRUD/Storage operations to narrow typed server APIs only after the identity and rollback model is proven.
 6. Run real Preview E2E for Auth, data CRUD, Storage CRUD, account/session transitions, local snapshot recovery, and cross-owner denial.
 7. Keep Supabase Auth active, PR #16 draft, and Production untouched until all gates pass.
+
+
+## API request boundary hardening — 2027-01-01
+
+A separate draft change is being prepared on branch `fix/harden-the-existing-supabase-authenticated-mio`, stacked on the logical-isolation work above.
+
+- Added exact same-origin validation for Mio state-changing routes. The request Origin must match the actual request origin and an explicitly configured production, Preview, or local development origin; cross-site Fetch Metadata is rejected.
+- Added a bounded JSON stream reader that checks Content-Type, validates Content-Length when present, and independently enforces the byte ceiling while reading the stream. The stream limit is enforced even when Content-Length is absent or understated.
+- Applied request limits: 96 KiB for Mio assistant messages, 8 KiB for conversation creation, and 4 KiB for document extraction metadata. The 10 MB private document upload/storage limit remains separate and unchanged.
+- Preserved Supabase Auth, per-owner query filters, assistant request replay/idempotency behavior, browser login UI, and document extraction behavior.
+- Added regression tests for allowed same-origin requests, missing/mismatched Origin, cross-site Fetch Metadata, bounded JSON, over-limit bodies, understated Content-Length, malformed JSON, and unsupported content types.
+- First CI attempt identified a syntax issue in the initial helper implementation. The helper and test assertions were corrected in subsequent commits; a fresh CI run on the corrected head is required before this work can be considered validated.
+- Vercel Preview for corrected head `9e189b5343bc49024b7f2c7444eab41b941714ba` reached READY. This is a Preview build only, not a Production deployment or HTTP authorization test.
+- No Supabase schema, RLS, Storage policy, Auth user, data, secret, environment variable, Production deployment, or merge was changed.
+- PR #17 remains draft and is stacked on PR #16. Keep both unmerged until all checks pass.
