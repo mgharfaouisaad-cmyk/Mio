@@ -1,3 +1,19 @@
+# Direction produit validée — application interne privée
+
+Depuis le 1er janvier 2027, Mio est exclusivement un espace de travail interne privé, utilisé par son propriétaire. Il ne s'agit pas d'un SaaS multi-utilisateurs et aucune diffusion publique n'est prévue.
+
+Décision produit stable :
+- pas d'inscription publique ;
+- pas de création de compte utilisateur Mio ;
+- pas de connexion par mot de passe, confirmation e-mail ou récupération de mot de passe dans l'expérience cible ;
+- accès direct à l'espace de travail via la protection privée du déploiement Vercel (SSO / protection de déploiement) ;
+- les API, données et documents restent privés et protégés côté serveur ;
+- aucune suppression de données, mémoire ou conversation pendant cette transition.
+
+**État technique de transition :** le code actuel du workspace, du dépôt et des routes API dépend encore de Supabase Auth (auth.uid() / owner_id) pour accéder au cloud. La page d'inscription et la page de récupération de mot de passe redirigent maintenant vers /mio, mais la suppression complète de l'authentification Supabase n'est pas terminée. Ne pas retirer le formulaire de connexion ni changer les politiques RLS tant que le remplacement serveur n'est pas implémenté et testé.
+
+Architecture cible : toutes les opérations cloud passent par des routes serveur privées, utilisant une identité technique unique et des droits strictement limités au schéma mio. Aucune clé privilégiée ne doit apparaître dans le bundle navigateur. La protection Vercel doit couvrir également les routes API. Les accès directs navigateur à Supabase seront supprimés après migration et tests. Ne jamais réutiliser les privilèges ou secrets Benchmark / EnterOS.
+
 # Configuration Supabase — GENESIS CORE / Mio
 
 ## Architecture validée — 1 janvier 2027
