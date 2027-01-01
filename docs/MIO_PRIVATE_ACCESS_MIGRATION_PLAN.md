@@ -117,3 +117,54 @@ Validation for commit `f621e29a7a449d3e6a4c8d55bc9c177ae985d981`:
 - Vercel Preview deployment **dpl_7yptdtYZVAHznnAUnDLN2hi4PS2G**: READY, Preview only.
 
 This is a source-level regression guard, not an HTTP penetration test or a real Supabase Auth integration test. The current browser repository still directly uses the authenticated Supabase browser client. The Auth-to-private-identity migration therefore remains blocked until a server-only identity/credential is configured and browser data access is moved behind authenticated private server routes. Do not introduce a service-role key into browser code, and do not remove Supabase Auth yet.
+
+## Live access and frontend dependency audit — 2027-01-01
+
+### Verified account and deployment facts
+
+- Vercel team plan: **Hobby**. Vercel Passport is not available on this plan; Passport requires Enterprise.
+- Vercel Deployment Protection is enabled on the Mio-linked project for **All Deployments** (`ssoProtection.enabled = true`, `deploymentType = all`). Vercel documents that deployment protection authenticates every request, including requests reaching Routing Middleware.
+- The Vercel team currently has **one confirmed member**, with the OWNER role. This reduces the current workspace audience to one team member, but it does not by itself prove that no shareable deployment link or separately granted external access exists.
+- Preview branch environment inventory contains only the three public Mio Supabase configuration variables (`NEXT_PUBLIC_MIO_SUPABASE_URL`, `NEXT_PUBLIC_MIO_SUPABASE_PROJECT_REF`, `NEXT_PUBLIC_MIO_SUPABASE_PUBLISHABLE_KEY`). No server-only credential or internal session secret is configured for this branch.
+- The deployment's project name is still the historical `genesis-benchmark`; the repository is Mio. Do not rename or relink it as part of this security migration.
+
+### Verified Supabase identity and schema constraints
+
+A read-only query found exactly one row in `auth.users` and zero rows in `auth.sessions`. The exact user identifier was deliberately not copied into this document. The ten Mio tables remain empty at the latest read-only inventory, and all owner-bearing data tables retain foreign-key constraints to `auth.users`; the schema inventory reported 24 owner-related FK constraints. Existing RLS policies remain based on the authenticated owner identity.
+
+This existing Auth user is a possible stable owner anchor for a private internal workspace. Do not fabricate a user, delete the existing Auth user, change foreign keys, or alter RLS until the server identity mechanism and rollback are tested.
+
+### Browser data-access inventory
+
+The UI is not yet server-only:
+- `src/app/mio/page.tsx` uses browser Supabase Auth, password sign-in/sign-out, localStorage snapshots, and fetches conversation/assistant APIs.
+- `src/lib/mio/repository.ts` performs direct browser-side Mio table reads/writes/deletes for projects, work items, and activity.
+- `src/components/mio/knowledge-workspace.tsx` directly accesses all knowledge tables and the private Storage bucket for uploads, signed downloads, and deletes.
+- `src/app/api/mio/assist/route.ts`, `conversations/route.ts`, and `documents/extract/route.ts` already use a server-side Supabase SSR client and call `auth.getUser()`; these routes must be adapted without weakening their owner checks.
+- `src/app/api/mio/connection/route.ts` currently reports Supabase Auth readiness and must be updated with the new private-session health contract only after that contract is implemented.
+
+The local workspace and per-user preserved snapshots in localStorage are separate from the cloud tables. They must be exported/preserved and explicitly reconciled before changing the UI's auth state machine.
+
+### Architecture candidate — not yet implemented or approved as a final release
+
+Because Passport is unavailable, the only currently verified identity boundary is Vercel Deployment Protection (Vercel Authentication) acting as a network perimeter. A candidate for this single-owner private workspace is:
+
+1. Keep All Deployments protection enabled. Confirm and remove any unintended shareable links or external access grants before enabling the new route model.
+2. Let Vercel's edge protection authenticate access before the app's middleware/routes. Do not read or trust arbitrary visitor identity headers.
+3. Have the application mint a short-lived, HttpOnly, Secure, SameSite=Strict, HMAC-signed internal session cookie only after a request has passed the Vercel protection layer. Verify the cookie on every private API route, enforce expiry/rotation, and reject missing or invalid cookies. Never expose the signing secret to the browser.
+4. Bind the private workspace to the one already-existing Supabase Auth user as its stable `owner_id`, subject to a fresh read-only identity check. Keep the Auth user and owner foreign keys intact.
+5. Use a server-only data gateway scoped to schema `mio`. Prefer a narrowly privileged database role and explicit RLS policies if feasible. If Storage requires elevated server credentials, isolate those operations in a separate server-only adapter with strict path/owner checks and never return the credential.
+6. Migrate every direct browser table and Storage operation to server APIs, with CSRF/origin checks on mutations and strict input/size validation.
+7. Keep Supabase Auth enabled as a rollback path until all CRUD, conversation, assistant, and Storage flows pass real Preview E2E tests.
+
+Important limitation: Vercel Authentication is an access gate, not a signed per-visitor identity API. The internal-cookie proposal relies on the deployment's edge gate being applied to every path and on the deployment audience remaining controlled. It must be tested against the canonical Preview URL, generated aliases, API routes, and any protection-bypass/shareable-link configuration before any privileged backend credential is introduced. If that perimeter cannot be proven, retain Supabase Auth or use a real OIDC provider; do not implement the proposal.
+
+### Updated blockers and next checks
+
+- Inspect Vercel shareable links, granted external access, and protection-bypass settings; verify there is no unintended external path into the workspace.
+- Establish an independent unauthenticated HTTP denial test against Preview HTML and each API route.
+- Design and test the internal session cookie in isolation before wiring any database credential.
+- Audit all Storage object ownership/path semantics and define upload/download/delete API contracts.
+- Add end-to-end browser tests proving localStorage recovery and no data loss during the transition.
+- Repeat the Supabase table/user/session/Storage inventory immediately before migration.
+- No Supabase Auth, RLS, Storage, schema, user, environment-secret, production, or merge changes have been made during this audit.
