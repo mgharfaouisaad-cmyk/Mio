@@ -186,7 +186,7 @@ test("consent, evidence review, privacy and immutable artifact fingerprints are 
 test("lifecycle trigger functions use paired PostgreSQL dollar-quote delimiters", () => {
   assert.equal(migration.split("as $mio$").length - 1, 2);
   assert.equal(migration.split("$mio$;").length - 1, 2);
-  assert.doesNotMatch(migration, /as \$(?:\\s|\\r|\\n)/i);
+  assert.doesNotMatch(migration, /as \$(?!mio\$)/i);
 });
 
 test("candidate SQL has balanced strings and parentheses and one transaction", () => {
