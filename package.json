@@ -12,7 +12,17 @@
     "test:mio-retrieval": "node --test scripts/test-mio-retrieval.mjs",
     "test:mio-scope": "node --test scripts/test-mio-scope.mjs",
     "test:mio-provider": "node --test scripts/test-mio-provider.mjs",
-    "test:mio-sync-version": "node --test scripts/test-mio-sync-version.mjs"
+    "test:mio-sync-version": "node --test scripts/test-mio-sync-version.mjs",
+    "test:mio-api-auth": "node scripts/test-mio-api-auth.mjs",
+    "test:mio-benchmark": "node --test scripts/test-mio-benchmark-core.mjs",
+    "test:mio-benchmark-catalog": "node --test scripts/test-mio-benchmark-catalog.mjs",
+    "test:mio-benchmark-api": "node --test scripts/test-mio-benchmark-api.mjs",
+    "test:mio-benchmark-diagnostics": "node --test scripts/test-mio-benchmark-diagnostics.mjs",
+    "test:mio-benchmark-lifecycle": "node --test scripts/test-mio-benchmark-study-lifecycle.mjs",
+    "test:mio-benchmark-observations": "node --test scripts/test-mio-benchmark-observations.mjs",
+    "test:mio-benchmark-publication": "node --test scripts/test-mio-benchmark-publication.mjs",
+    "test:mio-benchmark-schema": "node --test scripts/test-mio-benchmark-schema-candidate.mjs",
+    "test:mio-benchmark-adapter": "node --test scripts/test-mio-benchmark-persistence-adapter.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.7.0",

@@ -20,6 +20,15 @@ jobs:
       - run: npm run test:documents
       - run: npm run test:mio-retrieval
       - run: npm run test:mio-scope
+      - run: npm run test:mio-benchmark
+      - run: npm run test:mio-benchmark-catalog
+      - run: npm run test:mio-benchmark-api
+      - run: npm run test:mio-benchmark-diagnostics
+      - run: npm run test:mio-benchmark-lifecycle
+      - run: npm run test:mio-benchmark-observations
+      - run: npm run test:mio-benchmark-publication
+      - run: npm run test:mio-benchmark-schema
+      - run: npm run test:mio-benchmark-adapter
       - run: npm run test:mio-provider
       - run: npm run test:mio-sync-version
       - run: npm run build

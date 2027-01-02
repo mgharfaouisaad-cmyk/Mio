@@ -2,9 +2,9 @@ name: Validate application
 
 on:
   push:
-    branches: [main]
+    branches: [main, mio-core, mio-logical-isolation]
   pull_request:
-    branches: [main]
+    branches: [main, mio-core]
 
 jobs:
   build:
@@ -22,15 +22,37 @@ jobs:
         run: npm run typecheck
       - name: Mio Supabase isolation tests
         run: npm run test:mio-isolation
+      - name: Mio API authentication boundary tests
+        run: npm run test:mio-api-auth
       - name: Document extraction smoke test
         run: npm run test:documents
       - name: Mio contextual retrieval tests
         run: npm run test:mio-retrieval
       - name: Mio project-scope relation tests
         run: npm run test:mio-scope
+      - name: Mio Benchmark methodology and eligibility core tests
+        run: npm run test:mio-benchmark
+      - name: Mio versioned Benchmark catalog integrity tests
+        run: npm run test:mio-benchmark-catalog
+      - name: Mio authenticated Benchmark catalog API boundary tests
+        run: npm run test:mio-benchmark-api
+      - name: Mio Benchmark comparability diagnostic tests
+        run: npm run test:mio-benchmark-diagnostics
+      - name: Mio Benchmark study lifecycle tests
+        run: npm run test:mio-benchmark-lifecycle
+      - name: Mio Benchmark observation submission and review tests
+        run: npm run test:mio-benchmark-observations
+      - name: Mio retry-safe Benchmark publication tests
+        run: npm run test:mio-benchmark-publication
+      - name: Mio isolated Benchmark schema candidate tests
+        run: npm run test:mio-benchmark-schema
+      - name: Mio Benchmark persistence adapter scope tests
+        run: npm run test:mio-benchmark-adapter
       - name: Mio dedicated AI provider guard tests
         run: npm run test:mio-provider
       - name: Mio optimistic sync version tests
         run: npm run test:mio-sync-version
+      - name: Mio HTTP route and origin-boundary smoke test
+        run: node scripts/test-mio-http-boundaries.mjs
       - name: Production build
         run: npm run build

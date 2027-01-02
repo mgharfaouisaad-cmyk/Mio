@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { isMioSameOriginMutation, readMioJsonBody } from "@/lib/mio/request-guards.mjs";
 import { Buffer } from "node:buffer";
 import { OfficeParser } from "officeparser";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
@@ -53,15 +54,17 @@ function makeChunks(value: string) {
 }
 
 export async function POST(request: Request) {
+  if (!isMioSameOriginMutation(request)) return NextResponse.json({ error: "Origine de requête non autorisée." }, { status: 403 });
+
   const supabase = await getSupabaseServerClient();
   if (!supabase) return NextResponse.json({ error: "Backend GENESIS CORE non configuré." }, { status: 503 });
 
   const { data: { user }, error: authError } = await supabase.auth.getUser();
   if (authError || !user) return NextResponse.json({ error: "Authentification requise." }, { status: 401 });
 
-  let body: { documentId?: unknown; ocr?: unknown };
-  try { body = await request.json() as { documentId?: unknown; ocr?: unknown }; }
-  catch { return NextResponse.json({ error: "Corps JSON invalide." }, { status: 400 }); }
+  const parsedBody = await readMioJsonBody<{ documentId?: unknown; ocr?: unknown }>(request, 4 * 1024);
+  if (!parsedBody.ok) return NextResponse.json({ error: parsedBody.error }, { status: parsedBody.status });
+  const body = parsedBody.value;
   if (typeof body.documentId !== "string" || !/^[0-9a-f-]{36}$/i.test(body.documentId)) {
     return NextResponse.json({ error: "Identifiant de document invalide." }, { status: 400 });
   }
@@ -74,7 +77,13 @@ export async function POST(request: Request) {
   if (!document) return NextResponse.json({ error: "Document introuvable pour ce compte." }, { status: 404 });
 
   const path = typeof document.storage_path === "string" ? document.storage_path : "";
-  if (!path.startsWith(user.id + "/") || path.includes("..") || path.startsWith("/")) {
+  const pathParts = path.split("/");
+  const expectedFolder = document.project_id || "unassigned";
+  if (
+    path.length > 512 || path.startsWith("/") || path.includes("..") || pathParts.length !== 3
+    || pathParts[0] !== user.id || pathParts[1] !== expectedFolder
+    || !/^[0-9a-f-]{36}-[A-Za-z0-9._-]{1,140}$/.test(pathParts[2])
+  ) {
     return NextResponse.json({ error: "Chemin de stockage non autorisé." }, { status: 403 });
   }
   const size = Number(document.size_bytes ?? 0);
@@ -97,6 +106,9 @@ export async function POST(request: Request) {
   const { data: blob, error: downloadError } = await supabase.storage.from(BUCKET).download(path);
   if (downloadError || !blob) return NextResponse.json({ error: "Téléchargement privé du document impossible." }, { status: 502 });
   if (blob.size > MAX_FILE_SIZE) return NextResponse.json({ error: "Le fichier stocké dépasse la limite autorisée." }, { status: 413 });
+  if (blob.size !== size) return NextResponse.json({ error: "La taille réelle du fichier ne correspond pas à sa fiche documentaire." }, { status: 409 });
+  const expectedMime = MIME_BY_EXTENSION[extension];
+  if (blob.type && blob.type !== expectedMime) return NextResponse.json({ error: "Le type MIME réel du fichier ne correspond pas à sa fiche documentaire." }, { status: 415 });
 
   try {
     const bytes = Buffer.from(await blob.arrayBuffer());
@@ -143,7 +155,7 @@ export async function POST(request: Request) {
       }
     }
 
-    await db.from("activity").insert({
+    const { error: activityError } = await db.from("activity").insert({
       owner_id: user.id,
       project_id: document.project_id ?? null,
       entity_type: "document",
@@ -157,15 +169,19 @@ export async function POST(request: Request) {
       status: extraction.status,
       characterCount: text.length,
       chunkCount: chunks.length,
+      activityLogged: !activityError,
       message: text ? "Contenu extrait et indexé dans la mémoire documentaire Mio." : "Aucun texte détecté. Un PDF composé d'images nécessite une étape OCR.",
-    });
+    }, { status: activityError ? 207 : 200 });
   } catch (error) {
     const previousMetadata = document.metadata && typeof document.metadata === "object" && !Array.isArray(document.metadata)
       ? document.metadata as Record<string, unknown> : {};
     const reason = error instanceof Error ? error.message.slice(0, 300) : "Erreur de lecture du document.";
-    await db.from("documents").update({
+    const { error: failureStateError } = await db.from("documents").update({
       metadata: { ...previousMetadata, extraction: { status: "failed", parser: useOcr ? "officeparser@8.9.1+ocr(fra+ara+eng)" : "officeparser@8.9.1", attempted_at: new Date().toISOString(), error: reason } },
     }).eq("id", document.id).eq("owner_id", user.id);
-    return NextResponse.json({ error: "Lecture du fichier impossible : " + reason }, { status: 422 });
+    if (failureStateError) {
+      return NextResponse.json({ error: "Lecture du fichier impossible et état d'échec non enregistré ; rechargez le document avant toute nouvelle tentative." }, { status: 503 });
+    }
+    return NextResponse.json({ error: "Lecture du fichier impossible : " + reason, failureStatePersisted: true }, { status: 422 });
   }
 }

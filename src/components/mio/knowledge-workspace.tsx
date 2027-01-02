@@ -16,7 +16,6 @@ type ActivityRow = { id: number; project_id: string | null; entity_type: string;
 type Tab = "dossiers" | "memories" | "sources" | "documents";
 
 const BUCKET = "mio-private-documents";
-const MAX_FILE_SIZE = 10 * 1024 * 1024;
 const MIME_BY_EXT: Record<string, string> = {
   pdf: "application/pdf", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg",
   webp: "image/webp", txt: "text/plain",
@@ -24,7 +23,7 @@ const MIME_BY_EXT: Record<string, string> = {
   xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
   pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
 };
-const DOSSIER_STATUSES = ["open", "in_progress", "blocked", "completed", "archived"];
+
 
 export default function MioKnowledgeWorkspace() {
   const client = getSupabaseBrowserClient();
@@ -57,8 +56,6 @@ export default function MioKnowledgeWorkspace() {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
-  const db = client?.schema("mio");
-
   const clearPrivateData = useCallback(() => {
     // Invalidate any in-flight request before clearing the previous account's private data.
     loadGenerationRef.current += 1;
@@ -68,27 +65,20 @@ export default function MioKnowledgeWorkspace() {
   }, []);
 
   const load = useCallback(async () => {
-    if (!client || !userId) return;
-    const db = client.schema("mio");
+    if (!userId) return;
     const generation = ++loadGenerationRef.current;
     setBusy(true); setError("");
     try {
-      const [p, d, m, s, f, w, a] = await Promise.all([
-        db.from("projects").select("id,name").eq("owner_id", userId).order("created_at"),
-        db.from("dossiers").select("id,title,description,status,project_id,content").eq("owner_id", userId).order("updated_at", { ascending: false }),
-        db.from("memories").select("id,title,content,category,confidence,status,project_id,source_id").eq("owner_id", userId).order("updated_at", { ascending: false }),
-        db.from("sources").select("id,title,source_type,source_uri,excerpt,project_id,dossier_id").eq("owner_id", userId).order("captured_at", { ascending: false }),
-        db.from("documents").select("id,filename,mime_type,size_bytes,storage_path,project_id,dossier_id,source_id,metadata").eq("owner_id", userId).order("created_at", { ascending: false }),
-        db.from("work_items").select("id,title,content,kind,status,project_id,dossier_id,source_id,created_at,metadata").eq("owner_id", userId).order("created_at", { ascending: false }),
-        db.from("activity").select("id,project_id,entity_type,entity_id,action,details,created_at").eq("owner_id", userId).order("created_at", { ascending: false }).limit(40)
-      ]);
+      const response = await fetch("/api/mio/knowledge", { method: "GET", credentials: "same-origin", cache: "no-store" });
+      const result = await response.json() as { error?: string; userId?: string; projects?: Project[]; dossiers?: Dossier[]; memories?: Memory[]; sources?: Source[]; documents?: DocumentRow[]; workItems?: WorkItem[]; activity?: ActivityRow[] };
+      if (!response.ok) throw new Error(result.error || "Lecture de la mémoire impossible.");
       if (generation !== loadGenerationRef.current) return;
-      for (const result of [p, d, m, s, f, w, a]) if (result.error) throw result.error;
-      const nextDossiers = (d.data ?? []) as Dossier[];
-      setProjects((p.data ?? []) as Project[]); setDossiers(nextDossiers);
-      setMemories((m.data ?? []) as Memory[]); setSources((s.data ?? []) as Source[]);
-      setDocuments((f.data ?? []) as DocumentRow[]); setWorkItems((w.data ?? []) as WorkItem[]); setActivity((a.data ?? []) as ActivityRow[]);
-      if (!projectId && p.data?.length) setProjectId(p.data[0].id);
+      if (result.userId !== userId) throw new Error("La session a changé. Recharge l’espace Mio.");
+      const nextDossiers = result.dossiers ?? [];
+      setProjects(result.projects ?? []); setDossiers(nextDossiers);
+      setMemories(result.memories ?? []); setSources(result.sources ?? []);
+      setDocuments(result.documents ?? []); setWorkItems(result.workItems ?? []); setActivity(result.activity ?? []);
+      if (!projectId && result.projects?.length) setProjectId(result.projects[0].id);
       if (selectedDossierId && !nextDossiers.some(row => row.id === selectedDossierId)) setSelectedDossierId("");
       setMessage("Mémoire Mio actualisée.");
     } catch (e) {
@@ -96,7 +86,7 @@ export default function MioKnowledgeWorkspace() {
     } finally {
       if (generation === loadGenerationRef.current) setBusy(false);
     }
-  }, [client, userId, projectId, selectedDossierId]);
+  }, [userId, projectId, selectedDossierId]);
 
   useEffect(() => {
     if (!client) { setError("Configuration Supabase absente."); return; }
@@ -110,19 +100,19 @@ export default function MioKnowledgeWorkspace() {
       if (!nextId) setError("Connecte-toi depuis Mio Workspace pour ouvrir la mémoire persistante.");
       else setError("");
     };
-    void client.auth.getUser().then((result: { data: { user: { id: string; email?: string } | null }; error: unknown }) => {
-      if (active) applySession(result.error ? null : result.data.user);
-    });
+    // INITIAL_SESSION is the sole initial identity authority; do not race it with getUser().
     const { data: listener } = client.auth.onAuthStateChange((_event: AuthChangeEvent, session: Session | null) => applySession(session?.user ?? null));
     return () => { active = false; listener.subscription.unsubscribe(); };
   }, [client, clearPrivateData]);
 
   useEffect(() => { if (userId) void load(); }, [userId, load]);
 
-  async function logActivity(entityType: string, entityId: string | null, action: string, details: Record<string, unknown> = {}) {
-    if (!db || !userId) return;
-    const { error: logError } = await db.from("activity").insert({ owner_id: userId, project_id: projectId || null, entity_type: entityType, entity_id: entityId, action, details });
-    if (logError) console.warn("Mio activity log:", logError.message);
+  async function mutateKnowledge(payload: Record<string, unknown>) {
+    const response = await fetch("/api/mio/knowledge", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+    const result = await response.json() as { error?: string; id?: string; activityLogged?: boolean };
+    if (!response.ok) throw new Error(result.error || "Opération sur la mémoire impossible.");
+    if (result.activityLogged === false) setMessage("Modification enregistrée ; journal d’activité à vérifier.");
+    return result;
   }
 
   function resetForm() {
@@ -131,169 +121,98 @@ export default function MioKnowledgeWorkspace() {
   }
 
   async function addDossier() {
-    if (!db || !userId || !projectId || !title.trim()) return;
+    if (!userId || !projectId || !title.trim()) return;
     setBusy(true); setError("");
-    try {
-      const { data, error: insertError } = await db.from("dossiers").insert({
-        owner_id: userId, project_id: projectId, title: title.trim(), description: description.trim() || null
-      }).select("id").single();
-      if (insertError) throw insertError;
-      setSelectedDossierId(data.id);
-      await logActivity("dossier", data.id, "create", { title: title.trim() });
-      resetForm(); await load();
-    } catch (e) { setError(e instanceof Error ? e.message : "Création du dossier impossible."); }
-    finally { setBusy(false); }
+    try { const result = await mutateKnowledge({ action: "create_dossier", projectId, title: title.trim(), description: description.trim() }); setSelectedDossierId(result.id || ""); resetForm(); await load(); }
+    catch (e) { setError(e instanceof Error ? e.message : "Création du dossier impossible."); } finally { setBusy(false); }
   }
 
   async function addMemory() {
-    if (!db || !userId || !title.trim() || !content.trim()) return;
+    if (!userId || !title.trim() || !content.trim()) return;
     const selectedSource = memorySourceId ? sources.find(row => row.id === memorySourceId) : null;
-    if (memorySourceId && (!selectedSource || !isMioSourceLinkAllowed(selectedSource.project_id, projectId || null))) {
-      setError("La source sélectionnée appartient à un autre périmètre de projet."); return;
-    }
+    if (memorySourceId && (!selectedSource || !isMioSourceLinkAllowed(selectedSource.project_id, projectId || null))) { setError("La source sélectionnée appartient à un autre périmètre de projet."); return; }
     setBusy(true); setError("");
-    try {
-      const { data, error: insertError } = await db.from("memories").insert({
-        owner_id: userId, project_id: projectId || null, source_id: memorySourceId || null,
-        title: title.trim(), content: content.trim(), category, confidence,
-        verified_at: confidence === "confirmed" ? new Date().toISOString() : null
-      }).select("id").single();
-      if (insertError) throw insertError;
-      await logActivity("memory", data.id, "create", { title: title.trim(), category, source_id: memorySourceId || null });
-      resetForm(); await load();
-    } catch (e) { setError(e instanceof Error ? e.message : "Enregistrement de la mémoire impossible."); }
-    finally { setBusy(false); }
+    try { await mutateKnowledge({ action: "create_memory", projectId: projectId || null, sourceId: memorySourceId || null, title: title.trim(), content: content.trim(), category, confidence }); resetForm(); await load(); }
+    catch (e) { setError(e instanceof Error ? e.message : "Enregistrement de la mémoire impossible."); } finally { setBusy(false); }
   }
 
   async function supersedeMemory(memory: Memory) {
-    if (!db || !userId || memory.status !== "active") return;
-    if (!window.confirm("Marquer cette mémoire comme remplacée ? Elle restera consultable dans l’historique.")) return;
+    if (memory.status !== "active" || !window.confirm("Marquer cette mémoire comme remplacée ? Elle restera consultable dans l’historique.")) return;
     setBusy(true); setError(""); setMessage("");
-    try {
-      const result = await db.from("memories").update({ status: "superseded" }).eq("id", memory.id).eq("owner_id", userId).eq("status", "active");
-      if (result.error) throw result.error;
-      await logActivity("memory", memory.id, "supersede", { title: memory.title, previous_status: "active" });
-      setMessage("Mémoire marquée comme remplacée ; son contenu est conservé dans l’historique.");
-      await load();
-    } catch (e) { setError(e instanceof Error ? e.message : "Impossible de mettre à jour le statut de la mémoire."); }
-    finally { setBusy(false); }
+    try { await mutateKnowledge({ action: "supersede_memory", id: memory.id, projectId: projectId || null }); setMessage("Mémoire marquée comme remplacée ; son contenu est conservé dans l’historique."); await load(); }
+    catch (e) { setError(e instanceof Error ? e.message : "Impossible de mettre à jour le statut de la mémoire."); } finally { setBusy(false); }
   }
 
   async function addSource() {
-    if (!db || !userId || !title.trim()) return;
+    if (!userId || !title.trim()) return;
     const selectedDossier = dossierId ? dossiers.find(row => row.id === dossierId) : null;
-    if (dossierId && (!selectedDossier || !isMioDossierLinkAllowed(selectedDossier.project_id, projectId || null))) {
-      setError("Le dossier sélectionné doit appartenir au projet actif."); return;
-    }
+    if (dossierId && (!selectedDossier || !isMioDossierLinkAllowed(selectedDossier.project_id, projectId || null))) { setError("Le dossier sélectionné doit appartenir au projet actif."); return; }
     if (sourceUri.trim() && !/^https?:\/\//i.test(sourceUri.trim())) { setError("L’URL doit commencer par http:// ou https://."); return; }
     setBusy(true); setError("");
-    try {
-      const { data, error: insertError } = await db.from("sources").insert({
-        owner_id: userId, project_id: projectId || null, dossier_id: dossierId || null,
-        source_type: sourceType, title: title.trim(), source_uri: sourceUri.trim() || null,
-        excerpt: excerpt.trim() || null
-      }).select("id").single();
-      if (insertError) throw insertError;
-      await logActivity("source", data.id, "capture", { title: title.trim() });
-      resetForm(); await load();
-    } catch (e) { setError(e instanceof Error ? e.message : "Enregistrement de la source impossible."); }
-    finally { setBusy(false); }
+    try { await mutateKnowledge({ action: "create_source", projectId: projectId || null, dossierId: dossierId || null, sourceType, title: title.trim(), sourceUri: sourceUri.trim(), excerpt: excerpt.trim() }); resetForm(); await load(); }
+    catch (e) { setError(e instanceof Error ? e.message : "Enregistrement de la source impossible."); } finally { setBusy(false); }
   }
 
   async function uploadDocument(file?: File) {
-    if (!file || !client || !db || !userId) return;
+    if (!file || !client || !userId) return;
     const selectedDossier = dossierId ? dossiers.find(row => row.id === dossierId) : null;
     if (dossierId && (!selectedDossier || !isMioDossierLinkAllowed(selectedDossier.project_id, projectId || null))) {
       setError("Le dossier sélectionné doit appartenir au projet actif avant l'import du document."); return;
     }
     const extension = file.name.split(".").pop()?.toLowerCase() ?? "";
-    const expectedMime = MIME_BY_EXT[extension] || "";
-    const mime = file.type || expectedMime;
-    if (file.size > MAX_FILE_SIZE) { setError("Fichier trop volumineux : limite Mio fixée à 10 Mo."); return; }
-    if (!expectedMime || !mime || mime !== expectedMime) {
-      setError("Le format du fichier ne correspond pas à son extension. Utilise PDF, PNG, JPEG, WebP, TXT, DOCX, XLSX ou PPTX."); return;
-    }
-    setBusy(true); setError("");
-    const safeName = file.name.normalize("NFKD").replace(/[^a-zA-Z0-9._-]+/g, "-").slice(-140) || "document";
-    const path = [userId, projectId || "unassigned", crypto.randomUUID() + "-" + safeName].join("/");
-    let sourceId: string | null = null;
-    let documentId: string | null = null;
-    let uploadedPath = false;
+    const expectedMime = MIME_BY_EXT[extension];
+    if (!expectedMime || (file.type && file.type !== expectedMime)) { setError("Format ou type MIME non autorisé."); return; }
+    setBusy(true); setError(""); setMessage("");
+    let uploadPath = "";
+    let finalizeStarted = false;
     try {
-      const uploaded = await client.storage.from(BUCKET).upload(path, file, { contentType: mime, upsert: false });
-      if (uploaded.error) throw uploaded.error;
-      uploadedPath = true;
-      const source = await db.from("sources").insert({
-        owner_id: userId, project_id: projectId || null, dossier_id: dossierId || null,
-        source_type: "uploaded_document", title: file.name, excerpt: "Document privé importé dans Mio."
-      }).select("id").single();
-      if (source.error) throw source.error;
-      sourceId = source.data.id;
-      const record = await db.from("documents").insert({
-        owner_id: userId, project_id: projectId || null, dossier_id: dossierId || null,
-        source_id: sourceId, storage_path: path, filename: file.name, mime_type: mime, size_bytes: file.size
-      }).select("id").single();
-      if (record.error) throw record.error;
-      documentId = record.data.id;
-      await logActivity("document", documentId, "upload", { filename: file.name, size_bytes: file.size, source_id: sourceId });
+      const metadata = { filename: file.name, mimeType: expectedMime, sizeBytes: file.size, projectId: projectId || null, dossierId: dossierId || null };
+      const prepareResponse = await fetch("/api/mio/documents/file", {
+        method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "prepare", ...metadata }),
+      });
+      const prepared = await prepareResponse.json() as { error?: string; path?: string; token?: string };
+      if (!prepareResponse.ok || !prepared.path || !prepared.token) throw new Error(prepared.error || "Autorisation de téléversement impossible.");
+      uploadPath = prepared.path;
+      const uploaded = await client.storage.from(BUCKET).uploadToSignedUrl(prepared.path, prepared.token, file, { contentType: expectedMime });
+      if (uploaded.error) throw new Error("Téléversement privé impossible : " + uploaded.error.message);
+
+      // Once finalization is sent, its outcome may be unknown after a network failure.
+      // Never race that in-flight server operation with an abort that deletes the Storage object.
+      finalizeStarted = true;
+      const finalizeResponse = await fetch("/api/mio/documents/file", {
+        method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "finalize", path: prepared.path, ...metadata }),
+      });
+      const finalized = await finalizeResponse.json() as { error?: string; document?: DocumentRow; activityLogged?: boolean };
+      if (!finalizeResponse.ok || !finalized.document) throw new Error(finalized.error || "Finalisation du document impossible.");
+      uploadPath = "";
       resetForm();
-      const extractable = ["pdf", "txt", "docx", "xlsx", "pptx"].includes(extension);
-      if (extractable) {
+      if (["pdf", "txt", "docx", "xlsx", "pptx"].includes(extension)) {
         try {
           const extractionResponse = await fetch("/api/mio/documents/extract", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ documentId: record.data.id }),
+            method: "POST", credentials: "same-origin",
+            headers: { "Content-Type": "application/json" }, body: JSON.stringify({ documentId: finalized.document.id }),
           });
           const extractionResult = await extractionResponse.json() as { message?: string; error?: string };
           if (!extractionResponse.ok) throw new Error(extractionResult.error || "Extraction indisponible.");
           setMessage(extractionResult.message || "Document ajouté et analysé par Mio.");
-        } catch (extractionError) {
-          setMessage("Document privé enregistré. Extraction à relancer : " + (extractionError instanceof Error ? extractionError.message : "erreur inconnue."));
+        } catch (e) {
+          setMessage("Document privé enregistré. Extraction à relancer : " + (e instanceof Error ? e.message : "erreur inconnue."));
         }
-      } else {
-        setMessage("Image privée enregistrée. L’OCR des images seules sera ajouté dans une étape dédiée.");
-      }
+      } else setMessage("Image privée enregistrée. L’OCR des images seules sera ajouté dans une étape dédiée.");
+      if (finalized.activityLogged === false) setMessage("Document enregistré ; journal d’activité à vérifier.");
       await load();
     } catch (e) {
-      // Keep the Storage object and its DB pointer in sync on every partial failure.
-      // A failure after the document row exists must not create a duplicate recovery
-      // row or leave a record pointing at an object that cleanup already removed.
-      let recoveryRecordSaved = Boolean(documentId);
-      if (uploadedPath) {
-        const cleanup = await client.storage.from(BUCKET).remove([path]);
-        if (cleanup.error) {
-          if (!documentId) {
-            const recovery = await db.from("documents").insert({
-              owner_id: userId, project_id: projectId || null, dossier_id: dossierId || null,
-              source_id: sourceId, storage_path: path, filename: file.name, mime_type: mime, size_bytes: file.size,
-              metadata: { lifecycle: { status: "cleanup_required", reason: cleanup.error.message.slice(0, 300), recorded_at: new Date().toISOString() } },
-            });
-            recoveryRecordSaved = !recovery.error;
-          }
-          setMessage(recoveryRecordSaved
-            ? "Import interrompu : le fichier privé est conservé avec sa fiche de récupération. Supprime-le après vérification pour relancer le nettoyage."
-            : "Import interrompu : le nettoyage Storage a échoué et la fiche de récupération n’a pas pu être créée. Le chemin du fichier doit être récupéré dans les journaux techniques.");
-        } else if (documentId) {
-          const recordCleanup = await db.from("documents").delete().eq("id", documentId).eq("owner_id", userId);
-          if (recordCleanup.error) {
-            recoveryRecordSaved = true;
-            await db.from("documents").update({
-              metadata: { lifecycle: { status: "storage_removed_record_cleanup_required", reason: recordCleanup.error.message.slice(0, 300), recorded_at: new Date().toISOString() } },
-            }).eq("id", documentId).eq("owner_id", userId);
-            setMessage("Fichier Storage supprimé, mais sa fiche reste présente pour terminer le nettoyage de la base. Relance la suppression après vérification.");
-          } else {
-            recoveryRecordSaved = false;
-          }
-        }
+      if (uploadPath && !finalizeStarted) {
+        const cleanup = await fetch("/api/mio/documents/file", {
+          method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "abort", path: uploadPath }),
+        });
+        if (!cleanup.ok) setMessage("Le téléversement a échoué et le nettoyage du fichier temporaire doit être vérifié.");
+      } else if (uploadPath && finalizeStarted) {
+        setMessage("Résultat de la finalisation incertain : le fichier n’a pas été supprimé. Actualisez la bibliothèque avant de réessayer.");
       }
-      if (sourceId && !recoveryRecordSaved) {
-        const sourceCleanup = await db.from("sources").delete().eq("id", sourceId).eq("owner_id", userId);
-        if (sourceCleanup.error) {
-          setMessage("La source créée pendant l’import n’a pas pu être nettoyée automatiquement : " + sourceCleanup.error.message);
-        }
-      }
-      if (recoveryRecordSaved) await load();
       setError(e instanceof Error ? e.message : "Téléversement impossible.");
     } finally { setBusy(false); }
   }
@@ -316,86 +235,66 @@ export default function MioKnowledgeWorkspace() {
   }
 
   async function openDocument(file: DocumentRow) {
-    if (!client) return;
-    const { data, error: signedError } = await client.storage.from(BUCKET).createSignedUrl(file.storage_path, 60);
-    if (signedError) { setError(signedError.message); return; }
-    window.open(data.signedUrl, "_blank", "noopener,noreferrer");
+    try {
+      const response = await fetch("/api/mio/documents/file?id=" + encodeURIComponent(file.id), { method: "GET", credentials: "same-origin", cache: "no-store" });
+      const result = await response.json() as { signedUrl?: string; error?: string };
+      if (!response.ok || !result.signedUrl) throw new Error(result.error || "Lien privé indisponible.");
+      window.open(result.signedUrl, "_blank", "noopener,noreferrer");
+    } catch (e) { setError(e instanceof Error ? e.message : "Ouverture du document impossible."); }
   }
 
   async function removeRecord(type: Tab, id: string) {
-    if (!db || !client || !userId || !confirm("Supprimer définitivement cet élément ?")) return;
+    if (!confirm("Supprimer définitivement cet élément ?")) return;
     setBusy(true); setError(""); setMessage("");
     try {
       if (type === "documents") {
-        const file = documents.find(row => row.id === id);
-        // Remove the private object first. If Storage refuses, keep its DB record
-        // so the exact storage_path remains available for a safe retry.
-        if (file) {
-          const removed = await client.storage.from(BUCKET).remove([file.storage_path]);
-          if (removed.error) throw new Error("Fichier non supprimé dans Storage ; sa fiche est conservée pour permettre une nouvelle tentative. " + removed.error.message);
-        }
-        const result = await db.from("documents").delete().eq("id", id).eq("owner_id", userId);
-        if (result.error) {
-          if (file) setMessage("Fichier Storage supprimé, mais sa fiche reste présente. Relance la suppression pour terminer le nettoyage.");
-          throw result.error;
-        }
-      } else if (type === "dossiers") {
-        const result = await db.from("dossiers").delete().eq("id", id).eq("owner_id", userId);
-        if (result.error) throw result.error;
-        if (selectedDossierId === id) setSelectedDossierId("");
-      } else if (type === "memories") {
-        const result = await db.from("memories").delete().eq("id", id).eq("owner_id", userId);
-        if (result.error) throw result.error;
+        const response = await fetch("/api/mio/documents/file", {
+          method: "DELETE", credentials: "same-origin",
+          headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id }),
+        });
+        const result = await response.json() as { error?: string; activityLogged?: boolean };
+        if (!response.ok) throw new Error(result.error || "Suppression du document impossible.");
+        if (result.activityLogged === false) setMessage("Document supprimé ; journal d’activité à vérifier.");
       } else {
-        const result = await db.from("sources").delete().eq("id", id).eq("owner_id", userId);
-        if (result.error) throw result.error;
+        await mutateKnowledge({ action: type === "dossiers" ? "delete_dossier" : type === "memories" ? "delete_memory" : "delete_source", id, projectId: projectId || null });
+        if (type === "dossiers" && selectedDossierId === id) setSelectedDossierId("");
       }
-      await logActivity(type === "dossiers" ? "dossier" : type === "memories" ? "memory" : type === "sources" ? "source" : "document", id, "delete");
       await load();
     } catch (e) { setError(e instanceof Error ? e.message : "Suppression impossible."); }
     finally { setBusy(false); }
   }
 
   async function editRecord(type: "dossiers" | "memories" | "sources", row: Dossier | Memory | Source) {
-    if (!db || !userId) return;
+    if (!userId) return;
     const nextTitle = window.prompt("Titre", row.title);
     if (nextTitle === null) return;
     if (!nextTitle.trim() || nextTitle.trim().length > 250) { setError("Le titre doit contenir entre 1 et 250 caractères."); return; }
     setBusy(true); setError("");
     try {
-      let values: Record<string, unknown> = { title: nextTitle.trim() };
+      let payload: Record<string, unknown> = { id: row.id, title: nextTitle.trim(), projectId: projectId || null };
       if (type === "dossiers") {
-        const dossier = row as Dossier;
-        const nextDescription = window.prompt("Description", dossier.description ?? "");
+        const dossier = row as Dossier, nextDescription = window.prompt("Description", dossier.description ?? "");
         if (nextDescription === null) return;
         const nextStatus = window.prompt("Statut : open, in_progress, blocked, completed, archived", dossier.status);
         if (nextStatus === null) return;
-        if (!DOSSIER_STATUSES.includes(nextStatus)) throw new Error("Statut de dossier invalide.");
-        values = { ...values, description: nextDescription.trim() || null, status: nextStatus };
+        payload = { ...payload, action: "update_dossier", description: nextDescription.trim(), status: nextStatus };
       } else if (type === "memories") {
-        const memory = row as Memory;
-        const nextContent = window.prompt("Contenu de la mémoire", memory.content);
+        const memory = row as Memory, nextContent = window.prompt("Contenu de la mémoire", memory.content);
         if (nextContent === null) return;
         if (!nextContent.trim()) throw new Error("Le contenu de la mémoire ne peut pas être vide.");
         const nextConfidence = window.prompt("Niveau : confirmed, probable, unverified ou assumption", memory.confidence);
         if (nextConfidence === null) return;
-        if (!["confirmed", "probable", "unverified", "assumption"].includes(nextConfidence)) throw new Error("Niveau de confiance invalide.");
-        values = { ...values, content: nextContent.trim(), confidence: nextConfidence, verified_at: nextConfidence === "confirmed" ? new Date().toISOString() : null };
+        payload = { ...payload, action: "update_memory", content: nextContent.trim(), confidence: nextConfidence };
       } else {
-        const source = row as Source;
-        const nextUri = window.prompt("URL (facultative)", source.source_uri ?? "");
+        const source = row as Source, nextUri = window.prompt("URL (facultative)", source.source_uri ?? "");
         if (nextUri === null) return;
         if (nextUri.trim() && !/^https?:\/\//i.test(nextUri.trim())) throw new Error("L’URL doit commencer par http:// ou https://.");
         const nextExcerpt = window.prompt("Extrait / référence", source.excerpt ?? "");
         if (nextExcerpt === null) return;
-        values = { ...values, source_uri: nextUri.trim() || null, excerpt: nextExcerpt.trim() || null };
+        payload = { ...payload, action: "update_source", sourceUri: nextUri.trim(), excerpt: nextExcerpt.trim() };
       }
-      const result = await db.from(type).update(values).eq("id", row.id).eq("owner_id", userId);
-      if (result.error) throw result.error;
-      await logActivity(type === "dossiers" ? "dossier" : type === "memories" ? "memory" : "source", row.id, "update", { title: nextTitle.trim() });
-      setMessage("Modification enregistrée."); await load();
-    } catch (e) { setError(e instanceof Error ? e.message : "Modification impossible."); }
-    finally { setBusy(false); }
+      await mutateKnowledge(payload); setMessage("Modification enregistrée."); await load();
+    } catch (e) { setError(e instanceof Error ? e.message : "Modification impossible."); } finally { setBusy(false); }
   }
 
   async function openSource(source: Source) {

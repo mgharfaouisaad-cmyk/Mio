@@ -8,6 +8,7 @@ export async function getSupabaseServerClient() {
   if (!config.ok) return null;
   const cookieStore = await cookies();
   return createServerClient(config.url, config.key, {
+    db: { schema: "mio" },
     cookies: {
       getAll() { return cookieStore.getAll(); },
       setAll(cookiesToSet) {

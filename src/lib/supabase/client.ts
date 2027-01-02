@@ -4,11 +4,13 @@ import { getMioSupabaseConfigFromEnvironment } from "@/lib/supabase/mio-config";
 let mioBrowserClient: ReturnType<typeof createBrowserClient> | null = null;
 let legacyBrowserClient: ReturnType<typeof createBrowserClient> | null = null;
 
-/** Mio-only client. It fails closed unless an explicitly identified, non-shared project is configured. */
+/** Mio-only client. It connects only to the audited project and uses the mio schema. */
 export function getSupabaseBrowserClient() {
   const config = getMioSupabaseConfigFromEnvironment();
   if (!config.ok) return null;
-  mioBrowserClient ??= createBrowserClient(config.url, config.key);
+  mioBrowserClient ??= createBrowserClient(config.url, config.key, {
+    db: { schema: "mio" },
+  });
   return mioBrowserClient;
 }
 

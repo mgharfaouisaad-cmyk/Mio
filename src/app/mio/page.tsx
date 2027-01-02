@@ -1,15 +1,38 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Activity, BrainCircuit, Check, CircleHelp, FolderKanban, Plus, Search, ShieldCheck, Sparkles, Trash2, Cloud, LogOut, LockKeyhole, PlayCircle, Clock3, ArrowRight } from "lucide-react";
+import { Activity, BrainCircuit, Check, CircleHelp, FolderKanban, Plus, Search, ShieldCheck, Sparkles, Trash2, Cloud, LogOut, LockKeyhole, PlayCircle, Clock3, ArrowRight, BarChart3 } from "lucide-react";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import type { AuthChangeEvent, Session } from "@supabase/supabase-js";
 import { loadMioCloudWorkspace, saveMioWorkspaceToCloud, previewMioWorkspaceTransfer, transferMioWorkspaceWithoutOverwrite, deleteMioCloudEntry, deleteMioCloudProject, type MioTransferPreview } from "@/lib/mio/repository";
+import { appendLegacyWorkspaceSnapshot, parseLegacyWorkspaceArchive, claimLegacyWorkspaceSnapshot, type LegacyWorkspaceSnapshot } from "@/lib/mio/local-workspace.mjs";
 
 type Project = { id: string; name: string; description: string; createdAt: string };
 type Entry = { id: string; projectId: string; kind: "task" | "note" | "decision"; title: string; body: string; done: boolean; createdAt: string; confidence?: "confirmed" | "probable" | "unverified"; source?: string; verification?: "verified" | "to_check" | "not_applicable"; decisionStatus?: "active" | "superseded" };
 const STORE = "genesis-core-mio-v1";
 const PRESERVED_LOCAL_STORE = "mio-local-preserved-before-cloud-v1";
+const LEGACY_UNASSIGNED_STORE = "mio-legacy-unassigned-workspace-v1";
+function quarantineLegacyWorkspaceSnapshot() {
+  try {
+    const currentRaw = localStorage.getItem(STORE) ?? "";
+    if (!currentRaw) return;
+    const current = JSON.parse(currentRaw) as { projects?: Project[]; entries?: Entry[] };
+    const hasUserData = (current.projects ?? []).some(project =>
+      !seedProjects.some(seed => seed.id === project.id && seed.name === project.name && seed.description === project.description)
+    ) || (current.entries ?? []).some(entry =>
+      !seedEntries.some(seed => seed.id === entry.id && seed.title === entry.title && seed.body === entry.body)
+    );
+    if (!hasUserData) return;
+    const nextArchive = appendLegacyWorkspaceSnapshot(
+      localStorage.getItem(LEGACY_UNASSIGNED_STORE),
+      currentRaw,
+      new Date().toISOString(),
+    );
+    if (nextArchive) localStorage.setItem(LEGACY_UNASSIGNED_STORE, nextArchive);
+  } catch {
+    // Quarantine is best-effort; never block authentication or delete the source draft.
+  }
+}
 const preservedLocalStoreKey = (ownerId: string) => `${PRESERVED_LOCAL_STORE}:${ownerId}`;
 
 // Initial project map and continuity notes. Stable IDs make seeding repeatable;
@@ -35,6 +58,7 @@ export default function MioWorkspace() {
   const [draftVerification, setDraftVerification] = useState<Entry["verification"]>("to_check");
   const [kind, setKind] = useState<Entry["kind"]>("note");
   const [ready, setReady] = useState(false);
+  const [authResolved, setAuthResolved] = useState(false);
   const [deletedSeedProjects, setDeletedSeedProjects] = useState<string[]>([]);
   const [deletedSeedEntries, setDeletedSeedEntries] = useState<string[]>([]);
   const [authUser, setAuthUser] = useState<{ id: string; email?: string } | null>(null);
@@ -48,6 +72,9 @@ export default function MioWorkspace() {
   const [cloudMessage, setCloudMessage] = useState("");
   const [transferPreview, setTransferPreview] = useState<MioTransferPreview | null>(null);
   const [localSnapshotAvailable, setLocalSnapshotAvailable] = useState(false);
+  const [legacyRecoverySnapshots, setLegacyRecoverySnapshots] = useState<LegacyWorkspaceSnapshot[]>([]);
+  const [legacyRecoverySource, setLegacyRecoverySource] = useState<LegacyWorkspaceSnapshot | null>(null);
+  const [selectedLegacySnapshotId, setSelectedLegacySnapshotId] = useState("");
   const skipNextCloudAutosave = useRef(false);
   const activeUserIdRef = useRef<string | null>(null);
   const [assistantDraft, setAssistantDraft] = useState("");
@@ -106,29 +133,31 @@ export default function MioWorkspace() {
   }, []);
 
   useEffect(() => {
-    if (ready) localStorage.setItem(STORE, JSON.stringify({ projects, entries, active, deletedSeedProjects, deletedSeedEntries }));
-  }, [projects, entries, active, deletedSeedProjects, deletedSeedEntries, ready]);
+    // Shared local storage is anonymous-only. Authenticated workspaces persist through
+    // the owner-scoped cloud API and must never write private data into the shared key.
+    if (ready && authResolved && !authUser) localStorage.setItem(STORE, JSON.stringify({ projects, entries, active, deletedSeedProjects, deletedSeedEntries }));
+  }, [projects, entries, active, deletedSeedProjects, deletedSeedEntries, ready, authResolved, authUser?.id]);
   useEffect(() => {
     const client = getSupabaseBrowserClient();
-    if (!client) return;
-    client.auth.getUser().then((result: { data: { user: { id: string; email?: string } | null } }) => {
-      activeUserIdRef.current = result.data.user?.id ?? null;
-      setAuthUser(result.data.user ? { id: result.data.user.id, email: result.data.user.email } : null);
-    });
-    const { data: listener } = client.auth.onAuthStateChange((_event: AuthChangeEvent, session: Session | null) => {
+    if (!client) {
+      setAuthResolved(true);
+      return;
+    }
+    // Subscribe before the fallback lookup: INITIAL_SESSION wins if it arrives first.
+    const applyIdentity = (user: { id: string; email?: string } | null) => {
       const previousUserId = activeUserIdRef.current;
-      const nextUserId = session?.user.id ?? null;
+      const nextUserId = user?.id ?? null;
       activeUserIdRef.current = nextUserId;
-      setAuthUser(session?.user ? { id: session.user.id, email: session.user.email } : null);
-      // Never expose one account's workspace while another account is loading.
-      if (previousUserId && nextUserId && previousUserId !== nextUserId) {
+      setAuthUser(user ? { id: user.id, email: user.email } : null);
+      // Never expose a previous account's workspace after logout or during another account's first load.
+      if (previousUserId !== nextUserId) {
         setProjects(seedProjects);
         setEntries(seedEntries);
         setActive(seedProjects[0]?.id ?? "");
         setCloudConnected(false);
         setCloudEmpty(false);
         setTransferPreview(null);
-        setLocalSnapshotAvailable(false);
+        setLocalSnapshotAvailable(Boolean(nextUserId && localStorage.getItem(preservedLocalStoreKey(nextUserId))));
         assistantRequestRef.current?.abort();
         assistantRequestRef.current = null;
         setAssistantBusy(false);
@@ -137,36 +166,26 @@ export default function MioWorkspace() {
         setActiveConversationId("");
         setConversationError("");
         setAssistantError("");
-        setCloudMessage("Changement de compte : espace isolé, chargement de la mémoire du nouveau compte.");
+        setCloudMessage(nextUserId ? "Changement de compte : espace isolé, chargement de la mémoire du nouveau compte." : "Déconnexion : les données privées restent dans la sauvegarde propre au compte.");
       }
-      if (!session?.user) {
-        assistantRequestRef.current?.abort();
-        assistantRequestRef.current = null;
-        setAssistantBusy(false);
-        setAssistantMessages([]);
-        setConversations([]);
-        setActiveConversationId("");
-        setConversationError("");
-        setAssistantError("");
-        setCloudConnected(false);
-        setCloudEmpty(false);
-        setTransferPreview(null);
-        try {
-          const raw = previousUserId ? localStorage.getItem(preservedLocalStoreKey(previousUserId)) : null;
-          if (raw) {
-            const snapshot = JSON.parse(raw) as { projects?: Project[]; entries?: Entry[]; active?: string };
-            if (Array.isArray(snapshot.projects) && Array.isArray(snapshot.entries)) {
-              setProjects(snapshot.projects);
-              setEntries(snapshot.entries);
-              setActive(snapshot.active && snapshot.projects.some(p => p.id === snapshot.active) ? snapshot.active : (snapshot.projects[0]?.id ?? ""));
-            }
-          }
-        } catch {
-          // Keep the preserved local snapshot untouched if it cannot be parsed.
-        }
-        setLocalSnapshotAvailable(false);
+      setAuthResolved(true);
+      if (user) {
+        quarantineLegacyWorkspaceSnapshot();
+        setLegacyRecoverySnapshots(parseLegacyWorkspaceArchive(localStorage.getItem(LEGACY_UNASSIGNED_STORE), user.id));
+        setLegacyRecoverySource(null);
+        setSelectedLegacySnapshotId("");
+      } else {
+        setLegacyRecoverySnapshots([]);
+        setLegacyRecoverySource(null);
+        setSelectedLegacySnapshotId("");
       }
+
+
+    };
+    const { data: listener } = client.auth.onAuthStateChange((_event: AuthChangeEvent, session: Session | null) => {
+      applyIdentity(session?.user ? { id: session.user.id, email: session.user.email } : null);
     });
+    // INITIAL_SESSION is the sole initial identity authority; no racing getUser fallback.
     return () => listener.subscription.unsubscribe();
   }, []);
 
@@ -222,31 +241,13 @@ export default function MioWorkspace() {
     loadMioCloudWorkspace().then(({ projects: cloudProjects, entries: cloudEntries, hasCloudData }) => {
       if (cancelled) return;
       if (hasCloudData) {
-        // Preserve the pre-login local workspace before cloud data replaces the active view.
-        const preserveKey = preservedLocalStoreKey(authUser.id);
-        const alreadyPreserved = localStorage.getItem(preserveKey);
-        if (!alreadyPreserved) {
-          // Read the persisted browser snapshot rather than relying on a stale React closure.
-          const stored = localStorage.getItem(STORE);
-          const parsed = stored ? JSON.parse(stored) as { projects?: Project[]; entries?: Entry[]; active?: string; deletedSeedProjects?: string[]; deletedSeedEntries?: string[] } : {};
-          const localSnapshot = {
-            format: "mio-preserved-local-workspace",
-            savedAt: new Date().toISOString(),
-            projects: Array.isArray(parsed.projects) ? parsed.projects : projects,
-            entries: Array.isArray(parsed.entries) ? parsed.entries : entries,
-            active: parsed.active ?? active,
-            deletedSeedProjects: parsed.deletedSeedProjects ?? deletedSeedProjects,
-            deletedSeedEntries: parsed.deletedSeedEntries ?? deletedSeedEntries,
-          };
-          if (localSnapshot.projects.length || localSnapshot.entries.length) {
-            localStorage.setItem(preserveKey, JSON.stringify(localSnapshot));
-          }
-        }
-        setLocalSnapshotAvailable(Boolean(localStorage.getItem(preserveKey)));
+        // Only an existing owner-scoped snapshot may be offered for recovery.
+        // Anonymous shared drafts are unassigned and must never be attributed to this account.
+        setLocalSnapshotAvailable(Boolean(localStorage.getItem(preservedLocalStoreKey(authUser.id))));
         skipNextCloudAutosave.current = true;
         setProjects(cloudProjects); setEntries(cloudEntries); setActive(cloudProjects[0]?.id ?? "");
         setCloudConnected(true); setCloudEmpty(false);
-        setCloudMessage("Mémoire cloud chargée. La copie locale précédente est conservée séparément.");
+        setCloudMessage("Mémoire cloud chargée. Les données de ce compte sont isolées.");
       } else {
         setCloudEmpty(true);
         setCloudMessage("La base Mio est prête. Tes données locales attendent ton transfert explicite.");
@@ -283,29 +284,24 @@ export default function MioWorkspace() {
   async function signOut() {
     const client = getSupabaseBrowserClient();
     if (!client) return;
-    const ownerId = authUser?.id ?? activeUserIdRef.current;
     const { error } = await client.auth.signOut();
     if (error) { setCloudMessage("Déconnexion impossible : " + error.message); return; }
-    try {
-      const raw = ownerId ? localStorage.getItem(preservedLocalStoreKey(ownerId)) : null;
-      if (raw) {
-        const snapshot = JSON.parse(raw) as { projects?: Project[]; entries?: Entry[]; active?: string };
-        if (Array.isArray(snapshot.projects) && Array.isArray(snapshot.entries)) {
-          setProjects(snapshot.projects);
-          setEntries(snapshot.entries);
-          setActive(snapshot.active && snapshot.projects.some(p => p.id === snapshot.active) ? snapshot.active : (snapshot.projects[0]?.id ?? ""));
-        }
-      }
-    } catch {
-      setCloudMessage("Déconnecté. La copie locale préservée existe, mais sa lecture a échoué ; elle n'a pas été supprimée.");
-    }
+    // Never load an account-scoped backup after sign-out. The SIGNED_OUT auth event
+    // resets the visible workspace to anonymous seed data; the private backup stays
+    // keyed by owner and is accessible only after that same owner signs in again.
     activeUserIdRef.current = null;
     setAuthUser(null);
+    setProjects(seedProjects);
+    setEntries(seedEntries);
+    setActive(seedProjects[0]?.id ?? "");
     setLocalSnapshotAvailable(false);
+    setLegacyRecoverySnapshots([]);
+    setLegacyRecoverySource(null);
+    setSelectedLegacySnapshotId("");
     setCloudConnected(false);
     setCloudEmpty(false);
     setTransferPreview(null);
-    setCloudMessage("Déconnecté. Les données locales restent disponibles sur cet appareil.");
+    setCloudMessage("Déconnecté. Les données privées restent isolées dans la sauvegarde de leur compte.");
   }
 
   // Legacy seed IDs belong to independent products, not to GENESIS cloud memory.
@@ -336,6 +332,9 @@ export default function MioWorkspace() {
   }
 
   function getLocalTransferSource() {
+    if (legacyRecoverySource) {
+      return { projects: legacyRecoverySource.projects, entries: legacyRecoverySource.entries };
+    }
     if (localSnapshotAvailable) {
       const ownerId = authUser?.id;
       if (!ownerId) throw new Error("Connexion requise pour accéder à la copie locale préservée.");
@@ -346,6 +345,28 @@ export default function MioWorkspace() {
       return { projects: snapshot.projects, entries: snapshot.entries };
     }
     return { projects, entries };
+  }
+
+  async function previewLegacyRecovery(snapshotId: string) {
+    const snapshot = legacyRecoverySnapshots.find(item => item.id === snapshotId);
+    if (!snapshot) {
+      setCloudMessage("L’archive sélectionnée n’est plus disponible. Actualise l’espace puis réessaie.");
+      return;
+    }
+    setCloudBusy(true); setCloudMessage(""); setTransferPreview(null);
+    setLegacyRecoverySource(snapshot);
+    try {
+      const projectsToPreview = snapshot.projects.filter(project => !excludedSeedProjectIds.has(project.id));
+      const entriesToPreview = snapshot.entries.filter(entry =>
+        !excludedSeedEntryIds.has(entry.id) && !excludedSeedProjectIds.has(entry.projectId)
+      );
+      const preview = await previewMioWorkspaceTransfer(projectsToPreview, entriesToPreview);
+      setTransferPreview(preview);
+      setCloudMessage("Archive non attribuée prévisualisée. Rien n’a été transféré ni attribué à ce compte.");
+    } catch (error) {
+      setLegacyRecoverySource(null);
+      setCloudMessage(error instanceof Error ? error.message : "Prévisualisation de l’archive impossible.");
+    } finally { setCloudBusy(false); }
   }
 
   async function compareLocalToCloud() {
@@ -384,8 +405,24 @@ export default function MioWorkspace() {
       setProjects(cloud.projects); setEntries(cloud.entries);
       setActive(cloud.projects[0]?.id ?? "");
       setCloudConnected(true); setCloudEmpty(false);
+      const recoveryComplete = result.projectConflicts === 0
+        && result.entryConflicts === 0
+        && result.entriesWithMissingProject === 0;
+      if (legacyRecoverySource && ownerId && recoveryComplete) {
+        const archiveRaw = localStorage.getItem(LEGACY_UNASSIGNED_STORE);
+        const claimedArchive = claimLegacyWorkspaceSnapshot(
+          archiveRaw, legacyRecoverySource.workspaceRaw, ownerId, new Date().toISOString(),
+        );
+        if (claimedArchive) localStorage.setItem(LEGACY_UNASSIGNED_STORE, claimedArchive);
+        setLegacyRecoverySnapshots(parseLegacyWorkspaceArchive(localStorage.getItem(LEGACY_UNASSIGNED_STORE), ownerId));
+        setLegacyRecoverySource(null);
+        setSelectedLegacySnapshotId("");
+      }
       setTransferPreview(null);
-      setCloudMessage(`Vérification cloud réussie : ${result.projectsSaved} projets et ${result.entriesSaved} éléments ajoutés ; ${result.projectsAlreadyPresent + result.entriesAlreadyPresent} déjà présents. Conflits non écrasés : ${result.projectConflicts + result.entryConflicts} ; éléments sans projet compatible : ${result.entriesWithMissingProject}.`);
+      const recoveryNote = legacyRecoverySource && !recoveryComplete
+        ? " L’archive reste conservée et non attribuée : résous les conflits ou les éléments sans projet avant de la clôturer."
+        : "";
+      setCloudMessage(`Vérification cloud réussie : ${result.projectsSaved} projets et ${result.entriesSaved} éléments ajoutés ; ${result.projectsAlreadyPresent + result.entriesAlreadyPresent} déjà présents. Conflits non écrasés : ${result.projectConflicts + result.entryConflicts} ; éléments sans projet compatible : ${result.entriesWithMissingProject}.` + recoveryNote);
     } catch (error) {
       setCloudMessage(error instanceof Error ? error.message : "Transfert interrompu. La copie locale est conservée.");
     } finally { setCloudBusy(false); }
@@ -723,12 +760,15 @@ export default function MioWorkspace() {
     }
   }
 
+  if (!authResolved) return <main className="mio-shell"><div className="mio-loading">Initialisation sécurisée de ton espace Mio…</div></main>;
+
   return <main className="mio-app">
     <aside className="mio-sidebar">
       <a className="mio-brand" href="/"><span className="mio-mark">M</span><span>MIO <small>COMPAGNON</small></span></a>
       <div className="mio-side-label">ESPACE DE TRAVAIL</div>
       <div className="mio-nav active"><BrainCircuit size={17}/> Mio · Compagnon</div>
       <a className="mio-nav" href="/mio/knowledge"><FolderKanban size={17}/> Dossiers & connaissances</a>
+      <a className="mio-nav" href="/mio/benchmark"><BarChart3 size={17}/> GENESIS Benchmark</a>
       <div className="mio-side-label mio-project-label">PROJETS <button aria-label="Ajouter un projet" onClick={() => document.getElementById("new-project")?.focus()}><Plus size={15}/></button></div>
       {projects.map(p => <button key={p.id} className={"mio-project-link " + (p.id === active ? "selected" : "")} onClick={() => setActive(p.id)}><FolderKanban size={15}/><span>{p.name}</span></button>)}
       <div className="mio-sidebar-bottom"><ShieldCheck size={15}/> Espaces cloisonnés</div>
@@ -756,13 +796,24 @@ export default function MioWorkspace() {
               <button className="mio-backup-btn" type="button" onClick={signOut}><LogOut size={14}/> Déconnexion</button>
             </div>
           </div>}
+          {authUser && legacyRecoverySnapshots.length > 0 && <div style={{marginTop:14,padding:14,border:"1px solid #e4d7bd",borderRadius:12,background:"#fffaf1"}}>
+            <strong>Anciennes données locales non attribuées</strong>
+            <p style={{margin:"6px 0 10px",fontSize:13,color:"var(--muted)"}}>Ces archives proviennent de cet appareil et ne sont associées à aucun compte. Elles peuvent avoir été créées sous un autre compte. Rien ne sera importé sans ta prévisualisation puis ta confirmation.</p>
+            <div style={{display:"flex",gap:8,flexWrap:"wrap",alignItems:"center"}}>
+              <select aria-label="Archive locale à récupérer" value={selectedLegacySnapshotId} onChange={event => setSelectedLegacySnapshotId(event.target.value)} style={{flex:1,minWidth:210}}>
+                <option value="">Choisir une archive…</option>
+                {legacyRecoverySnapshots.map(snapshot => <option key={snapshot.id} value={snapshot.id}>{snapshot.capturedAt === "legacy" ? "Archive historique" : new Date(snapshot.capturedAt).toLocaleString("fr-FR")} · {snapshot.projects.length} projets · {snapshot.entries.length} éléments</option>)}
+              </select>
+              <button className="mio-backup-btn" type="button" onClick={() => void previewLegacyRecovery(selectedLegacySnapshotId)} disabled={cloudBusy || !selectedLegacySnapshotId}><Search size={14}/> {cloudBusy ? "Analyse…" : "Prévisualiser la récupération"}</button>
+            </div>
+          </div>}
           {transferPreview && <div style={{marginTop:16,padding:14,border:"1px solid #dbe4f0",borderRadius:12,background:"#f8faff"}}>
             <strong>Résultat de la comparaison — aucune écriture effectuée</strong>
             <p style={{margin:"8px 0",fontSize:13}}>Projets à ajouter : {transferPreview.projectsToCreate.length} · déjà présents : {transferPreview.projectsAlreadyPresent.length} · conflits : {transferPreview.projectConflicts.length}</p>
             <p style={{margin:"8px 0",fontSize:13}}>Éléments à ajouter : {transferPreview.entriesToCreate.length} · déjà présents : {transferPreview.entriesAlreadyPresent.length} · conflits : {transferPreview.entryConflicts.length}</p>
             {transferPreview.entriesWithMissingProject.length > 0 && <p style={{margin:"8px 0",fontSize:13,color:"#9a5b13"}}>Éléments sans projet compatible : {transferPreview.entriesWithMissingProject.length}</p>}
             {(transferPreview.projectConflicts.length > 0 || transferPreview.entryConflicts.length > 0) && <p style={{margin:"8px 0",fontSize:13,color:"#9a5b13"}}>Les identifiants en conflit seront ignorés. Les contenus cloud ne seront jamais remplacés.</p>}
-            <button className="mio-primary" type="button" onClick={transferToCloud} disabled={cloudBusy || (transferPreview.projectsToCreate.length === 0 && transferPreview.entriesToCreate.length === 0)}><Cloud size={14}/> Confirmer l’ajout sans écrasement</button>
+            <button className="mio-primary" type="button" onClick={transferToCloud} disabled={cloudBusy || (!legacyRecoverySource && transferPreview.projectsToCreate.length === 0 && transferPreview.entriesToCreate.length === 0)}><Cloud size={14}/> Confirmer l’ajout sans écrasement</button>
           </div>}
         </section>
         <div className="mio-welcome"><div><div className="mio-eyebrow"><Sparkles size={14}/> INTELLIGENCE DE TRAVAIL</div><h1>Bonjour. Je suis <em>Mio.</em></h1><p>Un centre de continuité pour organiser les projets, conserver les décisions et transformer les idées en travail vérifiable.</p></div><div className="mio-orb"><BrainCircuit size={43}/></div></div>
