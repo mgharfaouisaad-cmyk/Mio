@@ -13,10 +13,11 @@ test("real catalogue diagnostic explains pending methodology and missing dimensi
   const diagnostic = diagnoseBenchmarkComparability(catalog, "activity_auto_parts");
   assert.equal(diagnostic.available, true);
   assert.ok(diagnostic.metrics.length > 0);
-  assert.equal(diagnostic.summary.readyForComparison, 0);
+  assert.equal(diagnostic.summary.definitionReady, 0);
   assert.equal(diagnostic.summary.methodologyBlocked, diagnostic.metrics.length);
   assert.ok(diagnostic.summary.missingDimensions > 0);
   assert.equal(diagnostic.scoringEnabledInMio, false);
+  assert.ok(diagnostic.limitations.some(item => item.includes("aucune cohorte réelle")));
   assert.ok(diagnostic.metrics.every(metric => metric.privacyThreshold >= 10));
   assert.ok(diagnostic.metrics.some(metric => metric.methodologyBlockers.includes("denominator_missing")));
   assert.ok(diagnostic.metrics.some(metric => metric.recommendedActions.some(action => action.includes("dénominateur"))));
@@ -32,7 +33,7 @@ test("providing dimensions does not bypass pending methodology approval", () => 
     15,
   );
   assert.equal(diagnostic.summary.missingDimensions, 0);
-  assert.equal(diagnostic.summary.readyForComparison, 0);
+  assert.equal(diagnostic.summary.definitionReady, 0);
   assert.ok(diagnostic.metrics.every(metric => metric.privacyThreshold >= 15));
 });
 
@@ -73,7 +74,7 @@ test("approved methodology and supplied dimensions can pass readiness without co
   );
   const result = diagnostic.metrics.find(metric => metric.code === selected.metric.code);
   assert.ok(result);
-  assert.equal(result.readyForComparison, true);
+  assert.equal(result.definitionReady, true);
   assert.equal(result.privacyThreshold, 12);
   assert.equal(diagnostic.scoringEnabledInMio, false);
 });
@@ -85,7 +86,7 @@ test("unknown taxonomy code returns a bounded not-available diagnostic", () => {
     industryCode: "unknown-industry",
     blockers: ["industry_not_found"],
     metrics: [],
-    summary: { totalMetrics: 0, readyForComparison: 0, methodologyBlocked: 0, missingDimensions: 0 },
+    summary: { totalMetrics: 0, definitionReady: 0, methodologyBlocked: 0, missingDimensions: 0 },
     scoringEnabledInMio: false,
   });
 });
