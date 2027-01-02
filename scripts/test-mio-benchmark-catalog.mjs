@@ -109,7 +109,7 @@ test("Benchmark assistant context is relevant, bounded and explicit about review
   assert.ok(context);
   assert.equal(context.scoringEnabledInMio, false);
   assert.ok(context.relevantMetrics.some(metric => metric.code === "education_attendance_rate"));
-  assert.ok(context.relevantMetrics.every(metric => metric.availableForComparison === false));
+  assert.ok(context.relevantMetrics.every(metric => metric.methodologyReady === false && metric.cohortVerified === false));
   assert.ok(context.limitations.some(item => item.includes("aucun score")));
 });
 
