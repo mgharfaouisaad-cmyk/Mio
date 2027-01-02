@@ -415,3 +415,12 @@ La candidate n'a pas été appliquée. La séquence locale des migrations demeur
 ## 14. Réutilisation du trigger `updated_at` — lecture seule
 
 La fonction existante `mio.set_updated_at()` a été inspectée : elle est `SECURITY INVOKER`, avec `search_path` vide, et ne fait que mettre `NEW.updated_at = pg_catalog.now()`. Le candidat de migration l'utilise sur les six tables mutables qui possèdent `updated_at`. Aucune nouvelle fonction privilégiée n'est créée.
+
+
+## 15. Fonctions PostgreSQL déjà présentes dans `mio` — lecture seule
+
+Inventaire de `pg_proc` dans le schéma `mio` :
+- `mio.set_updated_at()` et `mio.touch_conversation_updated_at()` uniquement ;
+- les deux sont des fonctions trigger invoker, aucune RPC métier ou fonction SECURITY DEFINER de mutation n'a été relevée.
+
+Conséquence : les transitions d'étude, soumissions/revues, runs, agrégations et publications ne peuvent pas s'appuyer sur une infrastructure transactionnelle métier déjà présente. Il faut la concevoir et l'auditer avant d'accorder des droits d'écriture. Le candidat 0006 reste donc SELECT-only.
