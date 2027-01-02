@@ -165,6 +165,15 @@ test("analysis, aggregate, report and publication adapters preserve immutable ha
     checksum: CHECKSUM, error_code: null, created_at: NOW, updated_at: NOW,
   }, { ownerId: OWNER, studyId: STUDY });
   assert.equal(report.checksum, CHECKSUM);
+  assert.throws(
+    () => mapBenchmarkReportRow({
+      id: REPORT, owner_id: OWNER, study_id: STUDY, analysis_run_id: RUN,
+      input_fingerprint: FINGERPRINT, status: "completed",
+      storage_path: SUBJECT + "/" + STUDY + "/" + RUN + "/report.pdf",
+      checksum: CHECKSUM, error_code: null, created_at: NOW, updated_at: NOW,
+    }, { ownerId: OWNER, studyId: STUDY }),
+    /benchmark_report_storage_path_scope_mismatch/,
+  );
 
   const publication = mapBenchmarkPublicationRow({
     id: PUBLICATION, owner_id: OWNER, study_id: STUDY, analysis_run_id: RUN,
