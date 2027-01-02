@@ -201,8 +201,8 @@ test("consent, evidence review, privacy and immutable artifact fingerprints are 
 
 
 test("lifecycle trigger functions use paired PostgreSQL dollar-quote delimiters", () => {
-  assert.equal(migration.split("as $mio$").length - 1, 2);
-  assert.equal(migration.split("$mio$;").length - 1, 2);
+  assert.equal(migration.split("as $mio$").length - 1, 4);
+  assert.equal(migration.split("$mio$;").length - 1, 4);
   assert.doesNotMatch(migration, /as \$(?!mio\$)/i);
 });
 
