@@ -90,6 +90,14 @@ test("project and child foreign keys preserve owner boundaries", () => {
   assert.ok(migration.includes("references mio.benchmark_analysis_runs(id, study_id, owner_id)"));
 });
 
+test("publication report must belong to the exact analysis run", () => {
+  assert.ok(migration.includes("unique (id, analysis_run_id, study_id, owner_id)"));
+  assert.match(
+    migration,
+    /foreign key \(report_id, analysis_run_id, study_id, owner_id\)\s+references mio\.benchmark_reports\(id, analysis_run_id, study_id, owner_id\)/i,
+  );
+});
+
 test("candidate grants read-only access until authenticated write paths are reviewed", () => {
   assert.match(migration, /revoke insert, update, delete on[\s\S]*?from authenticated;/i);
   assert.match(migration, /grant select on[\s\S]*?to authenticated;/i);
