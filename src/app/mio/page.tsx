@@ -10,6 +10,36 @@ type Project = { id: string; name: string; description: string; createdAt: strin
 type Entry = { id: string; projectId: string; kind: "task" | "note" | "decision"; title: string; body: string; done: boolean; createdAt: string; confidence?: "confirmed" | "probable" | "unverified"; source?: string; verification?: "verified" | "to_check" | "not_applicable"; decisionStatus?: "active" | "superseded" };
 const STORE = "genesis-core-mio-v1";
 const PRESERVED_LOCAL_STORE = "mio-local-preserved-before-cloud-v1";
+const LEGACY_UNASSIGNED_STORE = "mio-legacy-unassigned-workspace-v1";
+function quarantineLegacyWorkspaceSnapshot() {
+  try {
+    const raw = localStorage.getItem(STORE);
+    if (!raw) return;
+    const archivedRaw = localStorage.getItem(LEGACY_UNASSIGNED_STORE);
+    let snapshots: Array<{ capturedAt: string; workspace: string }> = [];
+    if (archivedRaw) {
+      try {
+        const archived = JSON.parse(archivedRaw) as { snapshots?: unknown; projects?: unknown };
+        if (Array.isArray(archived.snapshots)) {
+          snapshots = archived.snapshots.filter((item): item is { capturedAt: string; workspace: string } =>
+            Boolean(item && typeof item === "object"
+              && typeof (item as { capturedAt?: unknown }).capturedAt === "string"
+              && typeof (item as { workspace?: unknown }).workspace === "string")
+          );
+        } else if (Array.isArray(archived.projects)) {
+          // Preserve the first-format archive created by earlier versions.
+          snapshots.push({ capturedAt: "legacy", workspace: archivedRaw });
+        }
+      } catch { /* Keep an unreadable archive untouched; never overwrite it. */ return; }
+    }
+    if (snapshots.some(snapshot => snapshot.workspace === raw)) return;
+    snapshots.push({ capturedAt: new Date().toISOString(), workspace: raw });
+    // Bound localStorage growth while retaining several recoverable anonymous drafts.
+    localStorage.setItem(LEGACY_UNASSIGNED_STORE, JSON.stringify({ version: 1, snapshots: snapshots.slice(-10) }));
+  } catch {
+    // Quarantine is best-effort; never block authentication or delete the source draft.
+  }
+}
 const preservedLocalStoreKey = (ownerId: string) => `${PRESERVED_LOCAL_STORE}:${ownerId}`;
 
 // Initial project map and continuity notes. Stable IDs make seeding repeatable;
@@ -144,12 +174,7 @@ export default function MioWorkspace() {
         setCloudMessage(nextUserId ? "Changement de compte : espace isolé, chargement de la mémoire du nouveau compte." : "Déconnexion : les données privées restent dans la sauvegarde propre au compte.");
       }
       setAuthResolved(true);
-      if (session?.user) {
-        const legacy = localStorage.getItem(STORE);
-        if (legacy && !localStorage.getItem("mio-legacy-unassigned-workspace-v1")) {
-          localStorage.setItem("mio-legacy-unassigned-workspace-v1", legacy);
-        }
-      }
+      if (session?.user) quarantineLegacyWorkspaceSnapshot();
       if (!session?.user) {
         assistantRequestRef.current?.abort();
         assistantRequestRef.current = null;
