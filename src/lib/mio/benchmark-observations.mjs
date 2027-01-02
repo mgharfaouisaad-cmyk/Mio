@@ -12,7 +12,8 @@ function validHttpUrl(value) {
   if (typeof value !== "string" || value.length > 2048) return false;
   try {
     const parsed = new URL(value);
-    return parsed.protocol === "http:" || parsed.protocol === "https:";
+    return (parsed.protocol === "http:" || parsed.protocol === "https:")
+      && !parsed.username && !parsed.password;
   } catch {
     return false;
   }
@@ -52,12 +53,10 @@ export function validateBenchmarkObservationSubmission({
   }
   if (!submission || !validIsoDate(submission.periodStart) || !validIsoDate(submission.periodEnd)) {
     blockers.push("observation_period_invalid");
-  } else if (submission.periodStart > submission.periodEnd) {
-    blockers.push("observation_period_invalid");
-  } else if (study?.periodStart && submission.periodStart < study.periodStart) {
-    blockers.push("observation_starts_before_study");
-  } else if (study?.periodEnd && submission.periodEnd > study.periodEnd) {
-    blockers.push("observation_ends_after_study");
+  } else {
+    if (submission.periodStart > submission.periodEnd) blockers.push("observation_period_invalid");
+    if (study?.periodStart && submission.periodStart < study.periodStart) blockers.push("observation_starts_before_study");
+    if (study?.periodEnd && submission.periodEnd > study.periodEnd) blockers.push("observation_ends_after_study");
   }
   if (submission && (typeof submission.sourceTitle !== "string" || !submission.sourceTitle.trim()
     || submission.sourceTitle.trim().length > 200)) blockers.push("source_title_required");
@@ -85,6 +84,9 @@ export function validateBenchmarkObservationSubmission({
     const value = suppliedDimensions[dimension];
     if (value === undefined || value === null || (typeof value === "string" && !value.trim())) {
       blockers.push("dimension_missing:" + dimension);
+    } else if (!["string", "number", "boolean"].includes(typeof value)
+      || (typeof value === "number" && !Number.isFinite(value))) {
+      blockers.push("dimension_value_invalid:" + dimension);
     }
   }
   const unexpectedDimensions = Object.keys(suppliedDimensions).filter(key => !requiredDimensions.includes(key));
