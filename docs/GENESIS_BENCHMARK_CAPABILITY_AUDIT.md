@@ -339,3 +339,18 @@ Garde-fous supplémentaires du portage :
 - les données doivent être filtrées et validées en amont ; le module est un noyau déterministe de calcul, pas une couche d'accès aux données.
 
 Les versions 1.2 et 1.3 sont portées comme références de comportement observé dans Benchmark ; elles ne signifient pas que les règles métier du catalogue sont approuvées. Le blocage méthodologique observé (62 métriques bloquées) reste prioritaire et ne doit pas être contourné.
+
+
+## 20. Audit du pipeline de rapport/publication historique — 2 janvier 2027
+
+Lecture de la fonction Edge active `genesis-benchmark-publish` v2 (JWT requis) et du corps SQL de `benchmark_calculate_study` :
+- l'Edge vérifie la session et le propriétaire de l'étude, contrôle la readiness, passe l'étude en analyzing, puis appelle scoring, agrégation avec `p_publish=true`, enfin génération du rapport ;
+- `benchmark_calculate_study` prend un verrou transactionnel, supprime les agrégats précédents de la même étude/version de méthodologie avant recalcul, groupe les observations vérifiées avec consentement d'agrégation, applique `max(10, study.minimum_cohort_size)`, puis met l'étude en `published` dès qu'au moins une tranche est écrite ;
+- la fonction Edge vérifie `study.status === published` au début et refuse la relance avec `study_already_published` ;
+- si `benchmark_generate_report` échoue après la réussite de l'agrégation, l'étude est déjà publiée et l'Edge ne permet plus de relancer la génération du rapport ;
+- aucun identifiant d'idempotence ni fingerprint d'entrée n'est passé à cette orchestration ;
+- le calcul SQL n'utilise toujours pas les mappings secteur/métrique ni les profils activité/métrique, comme décrit en section 16.
+
+Conséquence : le pipeline historique couple trop tôt l'état publié à l'agrégation, avant la disponibilité du rapport. Le contrat Mio sépare analyse, rapport et publication : rapport retryable tant que l'étude reste analyzing, même run et même fingerprint, checksum obligatoire, nettoyage des artefacts partiels, puis publication finale idempotente.
+
+Aucun déploiement, aucun appel de l'Edge, aucun RPC métier, aucune suppression/recréation d'agrégat et aucune modification Supabase n'a été effectué pendant cet audit.
