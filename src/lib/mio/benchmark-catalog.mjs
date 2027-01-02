@@ -50,7 +50,6 @@ export function validateBenchmarkCatalogSnapshot(catalog) {
   uniqueBy(metricRecords, "code", "metric_code", blockers);
 
   const ruleMetricIds = new Set();
-  const taxonomyById = new Map(taxonomyRecords.map(node => [node.sourceId, node]));
   const allowedValueTypes = new Set(["numeric", "percentage", "currency", "count", "duration", "score", "text", "boolean"]);
   const allowedDirections = new Set(["higher_is_better", "lower_is_better", "target_range", "informational"]);
   for (const node of taxonomyRecords) {
