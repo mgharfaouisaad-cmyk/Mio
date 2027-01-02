@@ -14,11 +14,18 @@ const MIME_BY_EXT: Record<string, string> = {
   xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
   pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
 };
+type DocumentRequest = {
+  action?: unknown; filename?: unknown; mimeType?: unknown; sizeBytes?: unknown;
+  projectId?: unknown; dossierId?: unknown; path?: unknown;
+};
 const validId = (value: unknown): value is string => typeof value === "string" && /^[0-9a-f-]{36}$/i.test(value);
+const safeName = (value: unknown): value is string => typeof value === "string" && value.trim().length > 0 && value.length <= 255;
 
-function safeStoragePath(path: unknown, ownerId: string) {
-  return typeof path === "string" && path.startsWith(ownerId + "/") &&
-    !path.includes("..") && !path.startsWith("/") && path.length <= 512;
+function safeStoragePath(path: unknown, ownerId: string, projectId?: string | null) {
+  if (typeof path !== "string" || path.length > 512 || path.includes("..") || path.startsWith("/")) return false;
+  const parts = path.split("/");
+  if (parts.length !== 3 || parts[0] !== ownerId || !/^[0-9a-f-]{36}-[A-Za-z0-9._-]{1,140}$/.test(parts[2])) return false;
+  return projectId === undefined || parts[1] === (projectId || "unassigned");
 }
 
 async function getContext() {
@@ -29,88 +36,99 @@ async function getContext() {
   return { supabase, user, db: supabase.schema("mio") };
 }
 
+async function validateScope(db: ReturnType<NonNullable<Awaited<ReturnType<typeof getSupabaseServerClient>>>["schema"]>, ownerId: string, projectId: string | null, dossierId: string | null) {
+  if (projectId) {
+    const { data, error } = await db.from("projects").select("id").eq("id", projectId).eq("owner_id", ownerId).maybeSingle();
+    if (error) return "Vérification du projet impossible.";
+    if (!data) return "Projet inexistant ou non autorisé.";
+  }
+  if (dossierId) {
+    const { data, error } = await db.from("dossiers").select("id,project_id").eq("id", dossierId).eq("owner_id", ownerId).maybeSingle();
+    if (error) return "Vérification du dossier impossible.";
+    if (!data || data.project_id !== projectId) return "Dossier hors du projet actif.";
+  }
+  return null;
+}
+
 export async function POST(request: Request) {
   if (!isMioSameOriginMutation(request)) return NextResponse.json({ error: "Origine de requête non autorisée." }, { status: 403 });
   const context = await getContext();
   if ("error" in context) return context.error;
   const { supabase, user, db } = context;
+  const parsed = await readMioJsonBody<DocumentRequest>(request, 8 * 1024);
+  if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: parsed.status });
+  const body = parsed.value;
 
-  const declaredLength = request.headers.get("content-length");
-  if (declaredLength && (!/^\d+$/.test(declaredLength) || Number(declaredLength) > MAX_FILE_SIZE + 64 * 1024)) {
-    return NextResponse.json({ error: "Requête trop volumineuse." }, { status: 413 });
-  }
-  if (!(request.headers.get("content-type") || "").toLowerCase().startsWith("multipart/form-data;")) {
-    return NextResponse.json({ error: "Un formulaire multipart est requis." }, { status: 415 });
+  if (body.action === "prepare") {
+    if (!safeName(body.filename) || !Number.isSafeInteger(body.sizeBytes) || Number(body.sizeBytes) <= 0 || Number(body.sizeBytes) > MAX_FILE_SIZE) {
+      return NextResponse.json({ error: "Nom ou taille de fichier invalide (limite 10 Mo)." }, { status: 400 });
+    }
+    const filename = body.filename.trim();
+    const extension = filename.split(".").pop()?.toLowerCase() ?? "";
+    const expectedMime = MIME_BY_EXT[extension];
+    if (!expectedMime || body.mimeType !== expectedMime) return NextResponse.json({ error: "Format ou type MIME non autorisé." }, { status: 415 });
+    const projectId = body.projectId === null || body.projectId === "" ? null : validId(body.projectId) ? body.projectId : undefined;
+    const dossierId = body.dossierId === null || body.dossierId === "" ? null : validId(body.dossierId) ? body.dossierId : undefined;
+    if (projectId === undefined || dossierId === undefined) return NextResponse.json({ error: "Projet ou dossier invalide." }, { status: 400 });
+    if (dossierId && !projectId) return NextResponse.json({ error: "Un projet est requis pour rattacher le dossier." }, { status: 400 });
+    const scopeError = await validateScope(db, user.id, projectId, dossierId);
+    if (scopeError) return NextResponse.json({ error: scopeError }, { status: 400 });
+
+    const cleaned = filename.normalize("NFKD").replace(/[^a-zA-Z0-9._-]+/g, "-").slice(-140) || "document";
+    const path = [user.id, projectId || "unassigned", crypto.randomUUID() + "-" + cleaned].join("/");
+    const { data, error } = await supabase.storage.from(BUCKET).createSignedUploadUrl(path, { upsert: false });
+    if (error || !data?.token) return NextResponse.json({ error: "Autorisation de téléversement privé indisponible." }, { status: 502 });
+    return NextResponse.json({ path, token: data.token, expiresIn: 120 });
   }
 
-  let form: FormData;
-  try { form = await request.formData(); }
-  catch { return NextResponse.json({ error: "Formulaire de téléversement invalide." }, { status: 400 }); }
-  const file = form.get("file");
-  if (!(file instanceof File) || file.size <= 0 || file.size > MAX_FILE_SIZE) {
-    return NextResponse.json({ error: "Fichier vide ou supérieur à 10 Mo." }, { status: 413 });
+  if (body.action === "abort") {
+    if (!safeStoragePath(body.path, user.id)) return NextResponse.json({ error: "Chemin de stockage non autorisé." }, { status: 403 });
+    const { error } = await supabase.storage.from(BUCKET).remove([body.path as string]);
+    if (error) return NextResponse.json({ error: "Nettoyage du fichier temporaire impossible." }, { status: 502 });
+    return NextResponse.json({ aborted: true });
   }
 
-  const originalName = file.name.trim();
-  const extension = originalName.split(".").pop()?.toLowerCase() ?? "";
+  if (body.action !== "finalize") return NextResponse.json({ error: "Opération documentaire invalide." }, { status: 400 });
+  if (!safeName(body.filename) || !Number.isSafeInteger(body.sizeBytes) || Number(body.sizeBytes) <= 0 || Number(body.sizeBytes) > MAX_FILE_SIZE) {
+    return NextResponse.json({ error: "Nom ou taille de fichier invalide." }, { status: 400 });
+  }
+  const filename = body.filename.trim();
+  const extension = filename.split(".").pop()?.toLowerCase() ?? "";
   const expectedMime = MIME_BY_EXT[extension];
-  if (!expectedMime || file.type !== expectedMime) {
-    return NextResponse.json({ error: "Format ou type MIME non autorisé." }, { status: 415 });
-  }
-  const projectRaw = form.get("projectId");
-  const dossierRaw = form.get("dossierId");
-  const projectId = projectRaw === "" || projectRaw === null ? null : validId(projectRaw) ? projectRaw : undefined;
-  const dossierId = dossierRaw === "" || dossierRaw === null ? null : validId(dossierRaw) ? dossierRaw : undefined;
-  if (projectId === undefined || dossierId === undefined) return NextResponse.json({ error: "Projet ou dossier invalide." }, { status: 400 });
+  if (!expectedMime || body.mimeType !== expectedMime) return NextResponse.json({ error: "Format ou type MIME non autorisé." }, { status: 415 });
+  const projectId = body.projectId === null || body.projectId === "" ? null : validId(body.projectId) ? body.projectId : undefined;
+  const dossierId = body.dossierId === null || body.dossierId === "" ? null : validId(body.dossierId) ? body.dossierId : undefined;
+  if (projectId === undefined || dossierId === undefined || !safeStoragePath(body.path, user.id, projectId)) return NextResponse.json({ error: "Projet, dossier ou chemin invalide." }, { status: 400 });
   if (dossierId && !projectId) return NextResponse.json({ error: "Un projet est requis pour rattacher le dossier." }, { status: 400 });
+  const scopeError = await validateScope(db, user.id, projectId, dossierId);
+  if (scopeError) return NextResponse.json({ error: scopeError }, { status: 400 });
 
-  if (projectId) {
-    const { data, error } = await db.from("projects").select("id").eq("id", projectId).eq("owner_id", user.id).maybeSingle();
-    if (error) return NextResponse.json({ error: "Vérification du projet impossible." }, { status: 503 });
-    if (!data) return NextResponse.json({ error: "Projet inexistant ou non autorisé." }, { status: 400 });
-  }
-  if (dossierId) {
-    const { data, error } = await db.from("dossiers").select("id,project_id").eq("id", dossierId).eq("owner_id", user.id).maybeSingle();
-    if (error) return NextResponse.json({ error: "Vérification du dossier impossible." }, { status: 503 });
-    if (!data || data.project_id !== projectId) return NextResponse.json({ error: "Dossier hors du projet actif." }, { status: 400 });
-  }
+  const path = body.path as string;
+  const parts = path.split("/");
+  const { data: objects, error: listError } = await supabase.storage.from(BUCKET).list(parts.slice(0, 2).join("/"), { search: parts[2], limit: 100 });
+  const object = objects?.find(item => item.name === parts[2]);
+  if (listError) return NextResponse.json({ error: "Vérification du fichier téléversé impossible." }, { status: 502 });
+  if (!object) return NextResponse.json({ error: "Fichier temporaire introuvable ; le téléversement n'a pas abouti." }, { status: 404 });
+  const objectSize = Number(object.metadata?.size ?? 0);
+  if (objectSize && objectSize !== Number(body.sizeBytes)) return NextResponse.json({ error: "La taille du fichier téléversé ne correspond pas à la déclaration." }, { status: 400 });
 
-  const safeName = originalName.normalize("NFKD").replace(/[^a-zA-Z0-9._-]+/g, "-").slice(-140) || "document";
-  const path = [user.id, projectId || "unassigned", crypto.randomUUID() + "-" + safeName].join("/");
   const { data: source, error: sourceError } = await db.from("sources").insert({
     owner_id: user.id, project_id: projectId, dossier_id: dossierId,
-    source_type: "uploaded_document", title: originalName, excerpt: "Document privé importé dans Mio.",
+    source_type: "uploaded_document", title: filename, excerpt: "Document privé importé dans Mio.",
   }).select("id").single();
   if (sourceError || !source) return NextResponse.json({ error: "Création de la source documentaire impossible." }, { status: 503 });
 
-  const { error: uploadError } = await supabase.storage.from(BUCKET).upload(path, file, { contentType: expectedMime, upsert: false });
-  if (uploadError) {
-    await db.from("sources").delete().eq("id", source.id).eq("owner_id", user.id);
-    return NextResponse.json({ error: "Téléversement du fichier privé impossible." }, { status: 502 });
-  }
-
   const { data: document, error: documentError } = await db.from("documents").insert({
     owner_id: user.id, project_id: projectId, dossier_id: dossierId, source_id: source.id,
-    storage_path: path, filename: originalName, mime_type: expectedMime, size_bytes: file.size,
+    storage_path: path, filename, mime_type: expectedMime, size_bytes: Number(body.sizeBytes),
   }).select("id,filename,mime_type,size_bytes,storage_path,project_id,dossier_id,source_id,metadata").single();
-
   if (documentError || !document) {
-    const { error: cleanupError } = await supabase.storage.from(BUCKET).remove([path]);
-    if (cleanupError) {
-      await db.from("documents").insert({
-        owner_id: user.id, project_id: projectId, dossier_id: dossierId, source_id: source.id,
-        storage_path: path, filename: originalName, mime_type: expectedMime, size_bytes: file.size,
-        metadata: { lifecycle: { status: "cleanup_required", recorded_at: new Date().toISOString() } },
-      });
-      return NextResponse.json({ error: "Fichier conservé en récupération après échec de création de sa fiche." }, { status: 503 });
-    }
     await db.from("sources").delete().eq("id", source.id).eq("owner_id", user.id);
-    return NextResponse.json({ error: "Enregistrement du document impossible." }, { status: 503 });
+    return NextResponse.json({ error: "Enregistrement du document impossible. Le fichier reste temporaire et peut être nettoyé." }, { status: 503 });
   }
-
   const { error: activityError } = await db.from("activity").insert({
     owner_id: user.id, project_id: projectId, entity_type: "document", entity_id: document.id,
-    action: "upload", details: { filename: originalName, size_bytes: file.size, source_id: source.id },
+    action: "upload", details: { filename, size_bytes: Number(body.sizeBytes), source_id: source.id },
   });
   return NextResponse.json({ document, activityLogged: !activityError }, { status: 201 });
 }
@@ -121,8 +139,8 @@ export async function GET(request: Request) {
   const { supabase, user, db } = context;
   const id = new URL(request.url).searchParams.get("id");
   if (!validId(id)) return NextResponse.json({ error: "Identifiant de document invalide." }, { status: 400 });
-  const { data: document, error } = await db.from("documents")
-    .select("id,storage_path").eq("id", id).eq("owner_id", user.id).maybeSingle();
+  const { data: document, error } = await db.from("documents").select("id,storage_path")
+    .eq("id", id).eq("owner_id", user.id).maybeSingle();
   if (error) return NextResponse.json({ error: "Lecture du document impossible." }, { status: 503 });
   if (!document || !safeStoragePath(document.storage_path, user.id)) return NextResponse.json({ error: "Document introuvable." }, { status: 404 });
   const { data, error: signedError } = await supabase.storage.from(BUCKET).createSignedUrl(document.storage_path, 60);
@@ -138,12 +156,11 @@ export async function DELETE(request: Request) {
   const parsed = await readMioJsonBody<{ id?: unknown }>(request, 2 * 1024);
   if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: parsed.status });
   if (!validId(parsed.value.id)) return NextResponse.json({ error: "Identifiant de document invalide." }, { status: 400 });
-  const { data: document, error } = await db.from("documents")
-    .select("id,storage_path,project_id").eq("id", parsed.value.id).eq("owner_id", user.id).maybeSingle();
+  const { data: document, error } = await db.from("documents").select("id,storage_path,project_id")
+    .eq("id", parsed.value.id).eq("owner_id", user.id).maybeSingle();
   if (error) return NextResponse.json({ error: "Lecture du document impossible." }, { status: 503 });
   if (!document) return NextResponse.json({ error: "Document introuvable." }, { status: 404 });
   if (!safeStoragePath(document.storage_path, user.id)) return NextResponse.json({ error: "Chemin de stockage non autorisé." }, { status: 403 });
-
   const { error: storageError } = await supabase.storage.from(BUCKET).remove([document.storage_path]);
   if (storageError) return NextResponse.json({ error: "Fichier privé non supprimé ; sa fiche est conservée." }, { status: 502 });
   const { error: rowError } = await db.from("documents").delete().eq("id", document.id).eq("owner_id", user.id);
