@@ -7,6 +7,42 @@ const migration = await readFile(
   "utf8",
 );
 
+
+function hasBalancedSqlDelimiters(sql) {
+  let inString = false;
+  let inLineComment = false;
+  let depth = 0;
+  for (let index = 0; index < sql.length; index += 1) {
+    const char = sql[index];
+    const next = sql[index + 1];
+    if (char === "\\n") {
+      inLineComment = false;
+      continue;
+    }
+    if (inLineComment) continue;
+    if (!inString && char === "-" && next === "-") {
+      inLineComment = true;
+      index += 1;
+      continue;
+    }
+    if (char === "'") {
+      if (inString && next === "'") {
+        index += 1;
+        continue;
+      }
+      inString = !inString;
+      continue;
+    }
+    if (inString) continue;
+    if (char === "(") depth += 1;
+    if (char === ")") {
+      depth -= 1;
+      if (depth < 0) return false;
+    }
+  }
+  return !inString && depth === 0;
+}
+
 const tables = [
   "benchmark_studies",
   "benchmark_subjects",
@@ -71,4 +107,29 @@ test("consent, evidence review, privacy and immutable artifact fingerprints are 
   assert.ok(migration.includes("input_fingerprint ~ '^[0-9a-f]{64}$'"));
   assert.ok(migration.includes("checksum ~ '^[0-9a-f]{64}$'"));
   assert.ok(migration.includes("unique (owner_id, study_id, idempotency_key_hash)"));
+});
+
+
+test("candidate SQL has balanced strings and parentheses and one transaction", () => {
+  assert.equal(hasBalancedSqlDelimiters(migration), true);
+  assert.equal((migration.match(/\\bbegin;/gi) ?? []).length, 1);
+  assert.equal((migration.match(/\\bcommit;/gi) ?? []).length, 1);
+  assert.equal((migration.match(/create table mio\\./gi) ?? []).length, 9);
+  assert.equal((migration.match(/enable row level security/gi) ?? []).length, 9);
+  assert.equal((migration.match(/create policy mio_benchmark_/gi) ?? []).length, 9);
+});
+
+test("mutable tables maintain updated_at using the existing Mio trigger function", () => {
+  for (const table of [
+    "benchmark_studies",
+    "benchmark_subjects",
+    "benchmark_study_subjects",
+    "benchmark_observations",
+    "benchmark_reports",
+    "benchmark_publications",
+  ]) {
+    assert.ok(migration.includes("create trigger mio_" + table + "_set_updated_at"));
+    assert.ok(migration.includes("before update on mio." + table));
+  }
+  assert.match(migration, /execute function mio\\.set_updated_at\\(\\)/i);
 });
