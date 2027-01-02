@@ -252,7 +252,9 @@ create table mio.benchmark_reports (
       status <> 'completed'
       or (
         storage_path is not null and char_length(btrim(storage_path)) > 0
-        and checksum ~ '^[0-9a-f]{64}
+        and checksum ~ '^[0-9a-f]{64}$'
+      )
+    )
 );
 
 create table mio.benchmark_publications (
