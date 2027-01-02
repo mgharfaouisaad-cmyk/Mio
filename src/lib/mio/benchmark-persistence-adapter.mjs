@@ -115,11 +115,12 @@ function validTimestamp(value, code, nullable = true) {
 }
 
 /** Maps one owner/project-scoped study row into a strict domain object. */
-export function mapBenchmarkStudyRow(row, { ownerId, projectId }) {
-  const expectedOwnerId = ownerScope(row, ownerId);
-  if (!Object.prototype.hasOwnProperty.call(arguments[1] ?? {}, "projectId")) {
+export function mapBenchmarkStudyRow(row, context) {
+  if (!isRecord(context) || !Object.prototype.hasOwnProperty.call(context, "projectId")) {
     fail("benchmark_expected_project_scope_missing");
   }
+  const { ownerId, projectId } = context;
+  const expectedOwnerId = ownerScope(row, ownerId);
   const expectedProjectId = projectId === null ? null : uuid(projectId, "benchmark_expected_project_invalid");
   if (row.project_id !== expectedProjectId) fail("benchmark_project_scope_mismatch");
   const id = uuid(row.id, "benchmark_study_id_invalid");
