@@ -113,6 +113,15 @@ assert.match(documentFileApi, /body\.action === "abort"[\s\S]*?\.from\(["\x27]do
 assert.ok(documentFileApi.indexOf('.eq("storage_path", body.path)') < documentFileApi.indexOf(".storage.from(BUCKET).remove([body.path as string])"), "registered-document lookup must happen before temporary Storage cleanup");
 assert.match(documentFileApi, /const \{ data: existingDocument, error: existingDocumentError \}[\s\S]*?\.eq\(["\x27]storage_path["\x27],\s*path\)[\s\S]*?if \(existingDocument\)[\s\S]*?alreadyFinalized: true/, "document finalization must return an existing matching document on retries");
 assert.ok(documentFileApi.indexOf(".eq(\"storage_path\", path)") < documentFileApi.indexOf('.from("sources").insert('), "idempotency lookup must happen before creating a source record");
+
+const knowledgeUpload = await readFile(new URL("../src/components/mio/knowledge-workspace.tsx", import.meta.url), "utf8");
+const uploadStart = knowledgeUpload.indexOf("async function uploadDocument(");
+const uploadEnd = knowledgeUpload.indexOf("\n  async function extractDocument(", uploadStart);
+const uploadBody = knowledgeUpload.slice(uploadStart, uploadEnd);
+assert.match(uploadBody, /let finalizeStarted = false/, "upload flow must track when finalization may be in flight");
+assert.ok(uploadBody.indexOf("finalizeStarted = true") < uploadBody.indexOf('body: JSON.stringify({ action: "finalize"'), "finalization must be marked before dispatch");
+assert.match(uploadBody, /if \(uploadPath && !finalizeStarted\)[\s\S]*action: "abort"/, "abort cleanup is allowed only before finalization starts");
+assert.match(uploadBody, /else if \(uploadPath && finalizeStarted\)[\s\S]*Résultat de la finalisation incertain/, "ambiguous finalization must preserve the object and report uncertainty");
 for (const name of ["uploadDocument", "openDocument"]) {
   const start = knowledgeComponent.indexOf("async function " + name + "(");
   const next = knowledgeComponent.indexOf("\n  async function ", start + 1);
