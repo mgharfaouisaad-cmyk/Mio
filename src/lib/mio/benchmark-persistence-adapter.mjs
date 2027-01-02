@@ -254,8 +254,10 @@ export function mapBenchmarkAggregateSliceRow(row, {
   studyId,
   studyMinimumCohortSize = 10,
   metricMinimumSampleSize = 10,
+  methodologyApproved = false,
 }) {
   const expectedOwnerId = ownerScope(row, ownerId, studyId);
+  if (methodologyApproved !== true) fail("benchmark_methodology_not_approved");
   const cohortSize = safeInteger(row.cohort_size, "benchmark_aggregate_cohort_invalid", 10);
   const studyMinimum = safeInteger(studyMinimumCohortSize, "benchmark_study_cohort_threshold_invalid", 10);
   const metricMinimum = safeInteger(metricMinimumSampleSize, "benchmark_metric_cohort_threshold_invalid", 10);
@@ -328,10 +330,11 @@ export function mapBenchmarkReportRow(row, { ownerId, studyId }) {
   };
 }
 
-export function mapBenchmarkPublicationRow(row, { ownerId, studyId }) {
+export function mapBenchmarkPublicationRow(row, { ownerId, studyId, methodologyApproved = false }) {
   const expectedOwnerId = ownerScope(row, ownerId, studyId);
   const status = enumValue(row.status, PUBLICATION_STATUSES, "benchmark_publication_status_invalid");
   const publishedAt = validTimestamp(row.published_at, "benchmark_publication_timestamp_invalid");
+  if (status === "published" && methodologyApproved !== true) fail("benchmark_methodology_not_approved");
   if (status === "published" && (!publishedAt || !row.report_id)) fail("benchmark_publication_incomplete");
   return {
     id: uuid(row.id, "benchmark_publication_id_invalid"),
@@ -346,10 +349,21 @@ export function mapBenchmarkPublicationRow(row, { ownerId, studyId }) {
   };
 }
 
-export function mapBenchmarkSubjectScoreRow(row, { ownerId, studyId, allowPrivateScores = false }) {
+export function mapBenchmarkSubjectScoreRow(row, {
+  ownerId,
+  studyId,
+  allowPrivateScores = false,
+  methodologyApproved = false,
+  studyMinimumCohortSize = 10,
+  metricMinimumSampleSize = 10,
+}) {
   if (allowPrivateScores !== true) fail("benchmark_individual_score_view_not_allowed");
+  if (methodologyApproved !== true) fail("benchmark_methodology_not_approved");
   const expectedOwnerId = ownerScope(row, ownerId, studyId);
   const peerCount = safeInteger(row.peer_count, "benchmark_score_peer_count_invalid", 10);
+  const studyMinimum = safeInteger(studyMinimumCohortSize, "benchmark_study_cohort_threshold_invalid", 10);
+  const metricMinimum = safeInteger(metricMinimumSampleSize, "benchmark_metric_cohort_threshold_invalid", 10);
+  if (peerCount < Math.max(10, studyMinimum, metricMinimum)) fail("benchmark_score_below_privacy_threshold");
   const periodStart = isoDate(row.period_start, "benchmark_score_period_invalid");
   const periodEnd = isoDate(row.period_end, "benchmark_score_period_invalid");
   if (periodStart > periodEnd) fail("benchmark_score_period_invalid");
