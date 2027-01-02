@@ -108,7 +108,7 @@ create table mio.benchmark_observations (
       (verification_status = 'unverified'
         and reviewed_by is null and reviewed_at is null and review_note is null)
       or (verification_status in ('verified', 'rejected')
-        and reviewed_by is not null and reviewed_at is not null
+        and reviewed_by is not null and reviewed_at is not null and review_note is not null
         and char_length(btrim(review_note)) between 12 and 2000)
     )
 );
