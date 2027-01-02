@@ -4,11 +4,12 @@ import { spawn } from "node:child_process";
 const port = 4317;
 const origin = "http://127.0.0.1:" + port;
 const child = spawn(process.execPath, [
-  "node_modules/next/dist/bin/next", "start", "--hostname", "127.0.0.1", "--port", String(port),
+  "node_modules/next/dist/bin/next", "dev", "--hostname", "127.0.0.1", "--port", String(port),
 ], {
   env: {
     ...process.env,
     PORT: String(port),
+    NODE_ENV: "development",
     NEXT_PUBLIC_MIO_SUPABASE_URL: "",
     NEXT_PUBLIC_MIO_SUPABASE_PUBLISHABLE_KEY: "",
     NEXT_PUBLIC_MIO_SUPABASE_PROJECT_REF: "",
@@ -35,7 +36,7 @@ try {
     } catch { /* Server is still starting. */ }
     await sleep(500);
   }
-  assert.equal(ready, true, "Next production server must start and expose the Mio API route");
+  assert.equal(ready, true, "Next development server must start and expose the Mio API route");
 
   const unauthenticatedGet = await fetch(origin + "/api/mio/conversations", { cache: "no-store" });
   assert.equal(unauthenticatedGet.status, 503, "missing Mio backend configuration must fail closed");
