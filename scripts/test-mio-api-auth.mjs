@@ -99,6 +99,7 @@ assert.match(workspacePage, /client\.auth\.onAuthStateChange/, "workspace accoun
 assert.match(workspacePage, /if \(previousUserId !== nextUserId\)/, "every account identity transition, including logout and first login, must reset the visible workspace");
 assert.match(workspacePage, /localStorage\.setItem\(STORE, JSON\.stringify\(\{\s*projects: seedProjects, entries: seedEntries/s, "logout must clear the shared local workspace snapshot");
 assert.doesNotMatch(workspacePage, /const raw = previousUserId \? localStorage\.getItem\(preservedLocalStoreKey\(previousUserId\)\)/, "logout must not restore a private account backup into the shared workspace");
+assert.doesNotMatch(workspacePage.slice(workspacePage.indexOf("async function signOut()"), workspacePage.indexOf("// Legacy seed IDs")), /localStorage\.getItem\(preservedLocalStoreKey/, "sign-out handler must never read a private account backup into anonymous UI state");
 assert.match(workspacePage, /setLocalSnapshotAvailable\(Boolean\(nextUserId && localStorage\.getItem\(preservedLocalStoreKey\(nextUserId\)\)\)\)/, "a preserved backup must be surfaced only for the matching signed-in account");
 assert.match(workspacePage, /if \(ready && authResolved && !authUser\) localStorage\.setItem\(STORE/, "shared local storage may only be written in anonymous mode after auth resolution");
 assert.match(workspacePage, /mio-legacy-unassigned-workspace-v1/, "legacy shared workspace must be quarantined when an account signs in");
