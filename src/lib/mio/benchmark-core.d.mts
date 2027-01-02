@@ -41,6 +41,12 @@ export function getBenchmarkPrivacyThreshold(
   metricMinimumSampleSize: number | null | undefined
 ): number;
 
+export function evaluateBenchmarkCohortEligibility(
+  subjectIds: Array<string | null | undefined>,
+  studyMinimumCohortSize: number | null | undefined,
+  metricMinimumSampleSize: number | null | undefined
+): { eligible: boolean; distinctSubjectCount: number; threshold: number };
+
 export function evaluateBenchmarkMetricMethodology(input: {
   metric: MioBenchmarkMetric | null | undefined;
   comparisonRule: MioBenchmarkComparisonRule | null | undefined;
