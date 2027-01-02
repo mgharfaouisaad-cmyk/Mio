@@ -153,6 +153,7 @@ export default function MioBenchmarkPage() {
 
   const categoryCount = summary ? Object.keys(summary.categories).length : 0;
   const pendingRules = summary?.ruleStatuses.pending_review ?? 0;
+  const pendingProfiles = summary?.profileStatuses.pending_review ?? 0;
 
   return (
     <main style={{ minHeight: "100vh", background: "#080d18", color: "#eef4ff", padding: "28px clamp(16px,4vw,54px) 64px" }}>
@@ -182,6 +183,7 @@ export default function MioBenchmarkPage() {
             ["Indicateurs", summary?.metrics ?? "—"],
             ["Catégories", categoryCount || "—"],
             ["Règles en revue", pendingRules || 0],
+            ["Profils en revue", pendingProfiles || 0],
           ].map(([label, value]) => (
             <div key={String(label)} style={{ border: "1px solid rgba(159,181,214,.14)", borderRadius: 14, background: "rgba(16,26,43,.8)", padding: 16 }}>
               <div style={{ color: "#8fa3bd", fontSize: 12 }}>{label}</div>
