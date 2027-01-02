@@ -615,3 +615,13 @@ Cet addendum prévaut sur les anciens états CI et les sections historiques ci-d
 - Les tests de migration candidate ont été corrigés après des erreurs de regex/attentes sur des commits intermédiaires ; le run `7cf922d9` a validé les tests Benchmark et le build sur les deux workflows.
 - Le HEAD courant au moment de cette note est `ac7ac74c79cb2bd9b520eb4904666f68f26c4a75` ; ses workflows sont encore en cours, aucun résultat n'est anticipé.
 - Aucun DDL appliqué, aucun DML, aucune route de mutation, aucune RPC, aucun bucket, aucun déploiement, aucune fusion. PR #16 toujours OPEN/DRAFT.
+
+
+### Addendum — diagnostic global et réconciliation de l'identité du dépôt, 2 janvier 2027
+- Diagnostic global effectué en lecture GitHub : dépôt `mgharfaouisaad-cmyk/Mio`, branche de travail `mio-logical-isolation`, base `mio-core`, PR #16 ouverte en brouillon et non fusionnée.
+- La visibilité du dépôt est publique (propriété GitHub `private=false`). Aucun changement de visibilité n'a été tenté : cette opération requiert une décision et des droits d'administration GitHub, et peut affecter les usages du dépôt.
+- Le README contenait des références obsolètes au dépôt `genesis-benchmark`, à la branche `mio-core` et à PR #15. Mise à jour du README pour refléter le dépôt Mio, la branche active, la PR #16, la visibilité publique constatée et les garde-fous opérationnels. Commit `7367853e9f3b841923b49a089a855b1788402165`.
+- Le document de réconciliation des migrations confirme que les migrations locales 0001/0002 ne correspondent pas au schéma distant `mio.*`, que les migrations distantes ne sont pas toutes reproductibles depuis les sources versionnées et que la candidate Benchmark est désormais isolée dans `supabase/mio/candidates/`, hors du répertoire des migrations applicables.
+- La candidate Benchmark reste non appliquée. Aucun DDL/DML Supabase, aucune modification de visibilité, aucun merge, aucun déploiement Production et aucune modification de ressources Benchmark/EnterOS.
+- Les workflows du HEAD observé après les derniers commits restent à vérifier avant de déclarer la CI verte. Les tests réels Auth/Storage multi-utilisateur restent non exécutés.
+- Prochaine étape : auditer les références historiques et dépendances des migrations Mio, reconstituer un baseline canonique reproductible sans toucher au distant, puis poursuivre l'audit systémique des API et des opérations documentaires.
