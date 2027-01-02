@@ -23,16 +23,16 @@ function isWithinStudyPeriod(observation, study) {
 }
 
 function cohortKey(observation) {
-  return [
+  return JSON.stringify([
     observation.metricId,
-    observation.companyIndustryId ?? "",
-    observation.countryCode ?? "",
-    observation.sizeBand ?? "",
-    observation.currency ?? "",
+    observation.companyIndustryId ?? null,
+    observation.countryCode ?? null,
+    observation.sizeBand ?? null,
+    observation.currency ?? null,
     observation.periodStart,
     observation.periodEnd,
-    observation.dimensionKey ?? "",
-  ].join("|");
+    observation.dimensionKey ?? null,
+  ]);
 }
 
 /**
