@@ -509,3 +509,12 @@ Cet addendum prévaut sur les anciens états CI et les sections historiques ci-d
 - Audit SQL Benchmark maintenu en lecture seule ; aucune RPC de calcul/scoring/publication appelée, aucune donnée individuelle consultée, aucune modification Supabase.
 - Aucun branchement à l'API/UI, aucun déploiement, aucune fusion ; PR #16 reste OPEN/DRAFT.
 - Prochaine étape : terminer la CI sur le noyau et les tests publication, corriger toute défaillance, puis concevoir l'adaptateur de données côté Mio avec contrats typés et contrôles owner/project avant toute connexion réelle.
+
+
+### Addendum — retry du rapport et publication Benchmark, 2 janvier 2027
+- Audit lecture seule de `genesis-benchmark-publish` v2 et `benchmark_calculate_study` : l'agrégation `p_publish=true` supprime/recrée les agrégats de la version méthodologique puis passe l'étude à published dès qu'une tranche existe ; l'Edge refuse ensuite toute relance si le statut est published.
+- Défaut de reprise confirmé : si `benchmark_generate_report` échoue après l'agrégation, l'étude est déjà published et l'Edge répond `study_already_published`; aucun idempotency key ou fingerprint d'entrée n'est transmis.
+- Contrat Mio `src/lib/mio/benchmark-publication.mjs` : analyse/rapport/publication séparés, rapport retryable en cas d'échec sans artefact partiel, même run + fingerprint, checksum obligatoire, publication idempotente après rapport complet et cohortes/méthodes validées.
+- Tests `scripts/test-mio-benchmark-publication.mjs` couvrent retry, artefact partiel, run/fingerprint mismatch, gates de méthode/privacy, private report et replay idempotent.
+- Documentation : `docs/MIO_BENCHMARK_PUBLICATION_CONTRACT.md` et section 20 de l'audit Benchmark, commit `4ce7eade6574a6bc87696bb92cfc75f66be53b5e`.
+- Aucun appel de l'Edge/RPC, aucun recalcul ou effacement d'agrégat, aucune mutation Supabase.
