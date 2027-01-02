@@ -803,3 +803,10 @@ Cet addendum prévaut sur les anciens états CI et les sections historiques ci-d
 - Ajout au candidat non appliqué : chemin Storage strictement lié à owner/study/run + filename sûr, checksum null ou SHA-256, aucun artefact partiel conservé en état not_started/failed. Tests statiques SQL associés. Commit SQL : `072692b80cc0f340272967df94fa39a44ccf458a`, tests : `34295b897144134e395980bfe83a51c74681a980` ; réparation d'une duplication de contenu causée par la substitution spéciale `$'` : `72c363e3023bff6bf116b9aa25d24c5c36d87406`.
 - Limites : fingerprint doit être recalculé côté serveur depuis snapshot canonique ; methodology_versions JSON à normaliser ; aucun test d'existence/checksum Storage ni endpoint rapport ; saga upload/checksum/finalisation/nettoyage à concevoir.
 - Rapport B6 : `5cf75e745cfc06a8de25f6eb1cd299687aafdf8e`. Aucun endpoint de mutation, aucune opération Storage, aucun DDL/DML distant, aucune migration, aucun grant, aucun déploiement ni fusion.
+
+
+### Addendum — audit B7 du périmètre projet, 2 janvier 2027
+- Le candidat a une FK composite study(project_id, owner_id) vers `mio.projects`; `mapBenchmarkStudyRow` exige le projectId attendu et refuse un mismatch. Cela ne vérifie pas le statut actif et aucune route Benchmark d'étude n'existe.
+- Réconciliation documentaire : migration Mio 0001 crée `public.gc_projects`, alors que migration 0003 référence `mio.projects`. La source canonique de `mio.projects` et son éventuel statut actif ne sont pas établis par les migrations versionnées examinées. Ne pas inventer un statut ni ajouter un trigger à l'aveugle.
+- Contrat API recommandé : owner dérivé de session vérifiée, projet actif résolu/validé côté serveur, project_id figé sur l'étude, aucune fallback cross-project, tests projet inactif/absent/autre owner/changement de scope.
+- Rapport B7 : `57045a7e351a2dbb94c28bf4cd7b1a105a735a08`. Aucun schéma/route modifié pour B7 ; aucun DDL/DML distant, aucune migration, aucun grant, aucun déploiement ni fusion.
