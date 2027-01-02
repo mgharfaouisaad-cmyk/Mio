@@ -141,7 +141,8 @@ export function getBenchmarkCatalogContext(
     comparisonRuleStatus: string;
     activityProfiles: number;
     approvedActivityProfiles: number;
-    availableForComparison: boolean;
+    methodologyReady: boolean;
+    cohortVerified: false;
     minimumPrivacyThreshold: number;
   }>;
   scoringEnabledInMio: false;
