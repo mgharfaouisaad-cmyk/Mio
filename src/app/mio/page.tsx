@@ -144,9 +144,7 @@ export default function MioWorkspace() {
       return;
     }
     // Subscribe before the fallback lookup: INITIAL_SESSION wins if it arrives first.
-    let sessionInitialized = false;
     const applyIdentity = (user: { id: string; email?: string } | null) => {
-      sessionInitialized = true;
       const previousUserId = activeUserIdRef.current;
       const nextUserId = user?.id ?? null;
       activeUserIdRef.current = nextUserId;
@@ -187,13 +185,7 @@ export default function MioWorkspace() {
     const { data: listener } = client.auth.onAuthStateChange((_event: AuthChangeEvent, session: Session | null) => {
       applyIdentity(session?.user ? { id: session.user.id, email: session.user.email } : null);
     });
-    void client.auth.getUser().then((result: { data: { user: { id: string; email?: string } | null }; error: unknown }) => {
-      // A null fallback is not authoritative: wait for INITIAL_SESSION before
-      // revealing anonymous drafts, otherwise a signed-in user could see them briefly.
-      if (!sessionInitialized && result.data.user) applyIdentity(result.data.user);
-    }).catch(() => {
-      // Keep the workspace gated until Supabase emits INITIAL_SESSION.
-    });
+    // INITIAL_SESSION is the sole initial identity authority; no racing getUser fallback.
     return () => listener.subscription.unsubscribe();
   }, []);
 
