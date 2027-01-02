@@ -39,6 +39,7 @@ export function mapBenchmarkAggregateSliceRow(
   scope: BenchmarkPersistenceScope & {
     studyMinimumCohortSize?: number;
     metricMinimumSampleSize?: number;
+    methodologyApproved?: boolean;
   }
 ): Record<string, unknown>;
 
@@ -49,10 +50,15 @@ export function mapBenchmarkReportRow(
 
 export function mapBenchmarkPublicationRow(
   row: BenchmarkPersistenceRow,
-  scope: BenchmarkPersistenceScope
+  scope: BenchmarkPersistenceScope & { methodologyApproved?: boolean }
 ): Record<string, unknown>;
 
 export function mapBenchmarkSubjectScoreRow(
   row: BenchmarkPersistenceRow,
-  scope: BenchmarkPersistenceScope & { allowPrivateScores?: boolean }
+  scope: BenchmarkPersistenceScope & {
+    allowPrivateScores?: boolean;
+    methodologyApproved?: boolean;
+    studyMinimumCohortSize?: number;
+    metricMinimumSampleSize?: number;
+  }
 ): Record<string, unknown>;
