@@ -90,3 +90,35 @@ test("unknown taxonomy code returns a bounded not-available diagnostic", () => {
     scoringEnabledInMio: false,
   });
 });
+
+
+test("diagnostic unions global and activity dimensions without dropping profile requirements", () => {
+  const synthetic = structuredClone(catalog);
+  const activity = synthetic.taxonomy.find(node =>
+    node.nodeType === "activity"
+    && synthetic.activityProfiles.some(profile => profile.activitySourceId === node.sourceId)
+  );
+  assert.ok(activity);
+  const mapped = getBenchmarkMetricsForIndustry(synthetic, activity.code);
+  const selected = mapped.find(item =>
+    synthetic.activityProfiles.some(profile =>
+      profile.activitySourceId === activity.sourceId && profile.metricSourceId === item.metric.sourceId
+    )
+  );
+  assert.ok(selected);
+  const rule = synthetic.comparisonRules.find(item => item.metricSourceId === selected.metric.sourceId);
+  const profile = synthetic.activityProfiles.find(item =>
+    item.activitySourceId === activity.sourceId && item.metricSourceId === selected.metric.sourceId
+  );
+  rule.requiredDimensions = [];
+  profile.requiredDimensions = ["pilot_dimension"];
+
+  const missing = diagnoseBenchmarkComparability(synthetic, activity.code, []);
+  const missingMetric = missing.metrics.find(item => item.code === selected.metric.code);
+  assert.deepEqual(missingMetric.requiredDimensions, ["pilot_dimension"]);
+  assert.deepEqual(missingMetric.missingDimensions, ["pilot_dimension"]);
+
+  const supplied = diagnoseBenchmarkComparability(synthetic, activity.code, ["pilot_dimension"]);
+  const suppliedMetric = supplied.metrics.find(item => item.code === selected.metric.code);
+  assert.deepEqual(suppliedMetric.missingDimensions, []);
+});
