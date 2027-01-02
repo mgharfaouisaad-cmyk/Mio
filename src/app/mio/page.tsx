@@ -14,9 +14,18 @@ const PRESERVED_LOCAL_STORE = "mio-local-preserved-before-cloud-v1";
 const LEGACY_UNASSIGNED_STORE = "mio-legacy-unassigned-workspace-v1";
 function quarantineLegacyWorkspaceSnapshot() {
   try {
+    const currentRaw = localStorage.getItem(STORE) ?? "";
+    if (!currentRaw) return;
+    const current = JSON.parse(currentRaw) as { projects?: Project[]; entries?: Entry[] };
+    const hasUserData = (current.projects ?? []).some(project =>
+      !seedProjects.some(seed => seed.id === project.id && seed.name === project.name && seed.description === project.description)
+    ) || (current.entries ?? []).some(entry =>
+      !seedEntries.some(seed => seed.id === entry.id && seed.title === entry.title && seed.body === entry.body)
+    );
+    if (!hasUserData) return;
     const nextArchive = appendLegacyWorkspaceSnapshot(
       localStorage.getItem(LEGACY_UNASSIGNED_STORE),
-      localStorage.getItem(STORE) ?? "",
+      currentRaw,
       new Date().toISOString(),
     );
     if (nextArchive) localStorage.setItem(LEGACY_UNASSIGNED_STORE, nextArchive);
