@@ -95,3 +95,16 @@ Cette revue est une inspection statique du SQL et des sources GitHub. Les tests 
 ## Addendum — correction du lien publication/rapport, 2 janvier 2027
 
 Le blocage B1 a été corrigé dans le candidat non appliqué : `benchmark_reports` expose désormais une clé unique composite `(id, analysis_run_id, study_id, owner_id)`, et la FK de `benchmark_publications` inclut `analysis_run_id`. Une publication ne peut donc plus référencer un rapport d'un autre run de la même étude, même si l'owner et l'étude sont identiques. Le test statique `publication report must belong to the exact analysis run` vérifie cette relation. Cette correction n'a pas été exécutée contre PostgreSQL ; elle doit encore être validée sur une base jetable avant toute migration réelle.
+
+
+## Addendum — première barrière de machine à états, 2 janvier 2027
+
+Le blocage B2 a reçu une première correction dans le candidat SQL non appliqué :
+- fonction invoker `mio.enforce_benchmark_lifecycle_initial_state()` et triggers BEFORE INSERT qui imposent un état initial unique pour étude, participant, observation, run, agrégat, rapport et publication ;
+- fonction invoker `mio.enforce_benchmark_lifecycle_transition()` et triggers BEFORE UPDATE qui refusent les transitions non autorisées, protègent les identifiants/propriétaires/horodatages de création, figent les snapshots d'analyse, les valeurs d'agrégats et les états terminaux ;
+- préconditions de démarrage/finalisation : étude en analyse avant démarrage d'un run, run terminé et fingerprint identique avant rapport, rapport exact et run terminé avant publication, run terminé avant publication d'un agrégat, publication existante avant passage de l'étude à published ;
+- une étude publiée ne peut être modifiée avant son archivage ; un run completed/failed est terminal ; un rapport completed et une publication published sont terminaux ; les rapports/publications failed peuvent reprendre par failed → running.
+
+La machine à états est une première barrière, pas encore une preuve d'atomicité concurrente. Les contrôles inter-tables font des lectures de précondition mais ne prennent pas encore les verrous de sérialisation nécessaires contre toutes les courses concurrentes. Les futurs points d'entrée transactionnels devront verrouiller l'étude et le run (`FOR UPDATE`), vérifier la version/état attendu et effectuer toutes les mutations en une transaction. Aucun accès DML authenticated n'est accordé par ce candidat.
+
+Les tests ajoutés sont des assertions statiques sur le candidat SQL. Aucune exécution PostgreSQL, test de course, ni application de migration n'a été effectuée. B3–B7 restent ouverts ; les règles détaillées de consentement/retrait et les seuils de cohortes ne sont pas prétendus résolus par cette étape.
