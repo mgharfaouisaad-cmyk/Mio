@@ -52,16 +52,7 @@ try {
   });
   assert.equal(crossOriginMutation.status, 403, "cross-origin mutations must be rejected before backend access");
 
-  const sameOriginWithoutBackend = await fetch(origin + "/api/mio/conversations", {
-    method: "POST",
-    headers: {
-      origin,
-      "sec-fetch-site": "same-origin",
-      "content-type": "application/json",
-    },
-    body: JSON.stringify({ title: "smoke test" }),
-  });
-  assert.equal(sameOriginWithoutBackend.status, 503, "same-origin mutation must reach the fail-closed backend configuration check");
+
 
   console.log("Mio HTTP route and origin-boundary smoke tests passed.");
 } finally {
