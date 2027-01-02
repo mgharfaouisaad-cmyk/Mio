@@ -6,6 +6,9 @@ export type MioTransferPreview = {
   entriesWithMissingProject: string[];
 };
 
+const projectVersionCache = new Map<string, string | null>();
+const entryVersionCache = new Map<string, string | null>();
+
 async function requestWorkspace<T>(method: "GET" | "POST" | "DELETE", options?: { mode?: "preview" | "transfer"; projects?: MioProjectRecord[]; entries?: MioEntryRecord[]; type?: "project" | "entry"; id?: string }): Promise<T> {
   const query = options?.mode ? "?mode=" + options.mode : options?.type && options.id ? "?type=" + options.type + "&id=" + encodeURIComponent(options.id) : "";
   const response = await fetch("/api/mio/workspace" + query, {
@@ -23,6 +26,7 @@ async function requestWorkspace<T>(method: "GET" | "POST" | "DELETE", options?: 
 /** All project and task persistence now crosses the authenticated same-origin server API. */
 export async function loadMioCloudWorkspace() {
   const result = await requestWorkspace<{ userId: string; projects: any[]; entries: any[]; hasCloudData: boolean }>("GET");
+  projectVersionCache.clear(); entryVersionCache.clear();
   const projects: MioProjectRecord[] = result.projects.map(row => ({ id: row.id, name: row.name, description: row.description ?? "", createdAt: row.created_at, updatedAt: row.updated_at ?? null }));
   const entries: MioEntryRecord[] = result.entries.filter(row => row.kind === "task" || row.kind === "note" || row.kind === "decision").map(row => {
     const metadata = (row.metadata ?? {}) as Record<string, unknown>;
@@ -35,6 +39,8 @@ export async function loadMioCloudWorkspace() {
       decisionStatus: metadata.decisionStatus === "superseded" ? "superseded" : "active", updatedAt: row.updated_at ?? null,
     };
   });
+  for (const row of projects) projectVersionCache.set(row.id, row.updatedAt ?? null);
+  for (const row of entries) entryVersionCache.set(row.id, row.updatedAt ?? null);
   return { projects, entries, userId: result.userId, hasCloudData: result.hasCloudData };
 }
 
@@ -53,7 +59,14 @@ let workspaceSaveQueue: Promise<unknown> = Promise.resolve();
 
 /** Server-side owner checks and compare-and-set updates prevent stale browser snapshots from overwriting newer rows. */
 export function saveMioWorkspaceToCloud(projects: MioProjectRecord[], entries: MioEntryRecord[]) {
-  const save = () => requestWorkspace<{ projectsSaved: number; entriesSaved: number; activityLogged: boolean; concurrency: "server_compare_and_set" }>("POST", { projects, entries });
+  const save = async () => {
+    const payloadProjects = projects.map(row => ({ ...row, updatedAt: projectVersionCache.get(row.id) ?? row.updatedAt ?? null }));
+    const payloadEntries = entries.map(row => ({ ...row, updatedAt: entryVersionCache.get(row.id) ?? row.updatedAt ?? null }));
+    const result = await requestWorkspace<{ projectsSaved: number; entriesSaved: number; activityLogged: boolean; concurrency: "server_compare_and_set"; projectVersions: Record<string, string | null>; entryVersions: Record<string, string | null> }>("POST", { projects: payloadProjects, entries: payloadEntries });
+    for (const [id, version] of Object.entries(result.projectVersions)) projectVersionCache.set(id, version);
+    for (const [id, version] of Object.entries(result.entryVersions)) entryVersionCache.set(id, version);
+    return result;
+  };
   const queued = workspaceSaveQueue.then(save, save);
   workspaceSaveQueue = queued.then(() => undefined, () => undefined);
   return queued;
