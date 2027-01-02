@@ -45,6 +45,11 @@ export function validateBenchmarkObservationSubmission({
   if (submission && (typeof submission.numericValue !== "number" || !Number.isFinite(submission.numericValue))) {
     blockers.push("numeric_value_required");
   }
+  if ((study?.periodStart && !validIsoDate(study.periodStart))
+    || (study?.periodEnd && !validIsoDate(study.periodEnd))
+    || (study?.periodStart && study?.periodEnd && study.periodStart > study.periodEnd)) {
+    blockers.push("study_period_invalid");
+  }
   if (!submission || !validIsoDate(submission.periodStart) || !validIsoDate(submission.periodEnd)) {
     blockers.push("observation_period_invalid");
   } else if (submission.periodStart > submission.periodEnd) {
@@ -78,7 +83,9 @@ export function validateBenchmarkObservationSubmission({
     && !Array.isArray(submission.dimensions) ? submission.dimensions : {};
   for (const dimension of requiredDimensions) {
     const value = suppliedDimensions[dimension];
-    if (value === undefined || value === null || value === "") blockers.push("dimension_missing:" + dimension);
+    if (value === undefined || value === null || (typeof value === "string" && !value.trim())) {
+      blockers.push("dimension_missing:" + dimension);
+    }
   }
   const unexpectedDimensions = Object.keys(suppliedDimensions).filter(key => !requiredDimensions.includes(key));
   if (unexpectedDimensions.length > 0) blockers.push("unexpected_dimensions:" + unexpectedDimensions.join(","));
