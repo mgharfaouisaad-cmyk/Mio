@@ -121,8 +121,13 @@ assert.doesNotMatch(workspacePage.slice(workspacePage.indexOf("async function si
 assert.match(workspacePage, /setLocalSnapshotAvailable\(Boolean\(nextUserId && localStorage\.getItem\(preservedLocalStoreKey\(nextUserId\)\)\)\)/, "a preserved backup must be surfaced only for the matching signed-in account");
 assert.match(workspacePage, /if \(ready && authResolved && !authUser\) localStorage\.setItem\(STORE/, "shared local storage may only be written in anonymous mode after auth resolution");
 assert.match(workspacePage, /mio-legacy-unassigned-workspace-v1/, "legacy shared workspace must be quarantined when an account signs in");
-assert.match(workspacePage, /snapshots\.slice\(-10\)/, "repeated anonymous drafts must be retained in a bounded recovery archive");
-assert.match(workspacePage, /snapshot\.workspace === raw/, "identical legacy snapshots must not be duplicated in the recovery archive");
+const localWorkspaceHelper = await readFile(new URL("../src/lib/mio/local-workspace.mjs", import.meta.url), "utf8");
+assert.match(localWorkspaceHelper, /snapshots\.slice\(-10\)/, "repeated anonymous drafts must be retained in a bounded recovery archive");
+assert.match(localWorkspaceHelper, /snapshot\.workspace === workspaceRaw/, "identical legacy snapshots must not be duplicated in the recovery archive");
+assert.match(workspacePage, /previewLegacyRecovery\(/, "legacy data must require an explicit preview before recovery");
+assert.match(workspacePage, /claimLegacyWorkspaceSnapshot\(/, "recovered legacy data must be claimed by the authenticated account after transfer");
+
+
 assert.match(workspacePage, /if \(!authResolved\) return <main className="mio-shell">/, "workspace UI must remain hidden until authentication has resolved");
 assert.doesNotMatch(workspacePage, /localStorage\.getItem\(STORE\)[\s\S]{0,300}preserveKey/, "anonymous shared drafts must never be copied into an account backup");
 
