@@ -133,6 +133,18 @@ test("submission validates study state, country, dates, source and dimensions", 
   });
   assert.ok(badSource.blockers.includes("source_url_must_be_http_or_https"));
 
+  const credentialSource = validateBenchmarkObservationSubmission({
+    ...validInput,
+    submission: { ...validInput.submission, sourceUrl: "https://user:password@example.org/evidence" },
+  });
+  assert.ok(credentialSource.blockers.includes("source_url_must_be_http_or_https"));
+
+  const invalidDimension = validateBenchmarkObservationSubmission({
+    ...validInput,
+    submission: { ...validInput.submission, dimensions: { ...validInput.submission.dimensions, period: { unsafe: true } } },
+  });
+  assert.ok(invalidDimension.blockers.includes("dimension_value_invalid:period"));
+
   const missingDimension = validateBenchmarkObservationSubmission({
     ...validInput,
     submission: { ...validInput.submission, dimensions: { country_code: "MA" } },
