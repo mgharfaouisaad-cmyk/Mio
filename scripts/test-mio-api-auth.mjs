@@ -69,6 +69,25 @@ for (const name of knowledgeWrites) {
   if (name !== "removeRecord") assert.doesNotMatch(body, /\.from\(/, name + " must not write directly to Supabase from the browser");
 }
 
+const documentFileApi = await readFile(new URL("../src/app/api/mio/documents/file/route.ts", import.meta.url), "utf8");
+assert.match(documentFileApi, /export async function POST\\(request: Request\\)/, "document uploads must use a server API");
+assert.match(documentFileApi, /request\\.formData\\(\\)/, "document uploads must parse multipart data server-side");
+assert.match(documentFileApi, /file\\.size > MAX_FILE_SIZE/, "document uploads must enforce the file size ceiling");
+assert.match(documentFileApi, /file\\.type !== expectedMime/, "document uploads must validate the MIME type");
+assert.match(documentFileApi, /safeStoragePath\\(document\\.storage_path, user\\.id\\)/, "signed URL and delete operations must enforce owner-prefixed paths");
+assert.match(documentFileApi, /createSignedUrl\\(document\\.storage_path, 60\\)/, "signed URLs must be short-lived and server-issued");
+assert.match(documentFileApi, /export async function DELETE\\(request: Request\\)/, "document deletion must use a server API");
+assert.match(documentFileApi, /\\.eq\\(["']owner_id["'],\\s*user\\.id\\)/, "document operations must scope metadata to the authenticated owner");
+for (const name of ["uploadDocument", "openDocument"]) {
+  const start = knowledgeComponent.indexOf("async function " + name + "(");
+  const next = knowledgeComponent.indexOf("\\n  async function ", start + 1);
+  const body = knowledgeComponent.slice(start, next);
+  assert.doesNotMatch(body, /storage\\.from\\(/, name + " must not access Storage directly in the browser");
+}
+const removeStart = knowledgeComponent.indexOf("async function removeRecord(");
+const removeEnd = knowledgeComponent.indexOf("\\n  async function ", removeStart + 1);
+assert.doesNotMatch(knowledgeComponent.slice(removeStart, removeEnd), /storage\\.from\\(|db\\.from\\(["']documents/, "document deletion must use the server API");
+
 const workspacePage = await readFile(new URL("../src/app/mio/page.tsx", import.meta.url), "utf8");
 assert.match(workspacePage, /client\.auth\.onAuthStateChange/, "workspace account changes must invalidate previous private state");
 assert.match(workspacePage, /signInWithPassword/, "the existing Auth rollback path must remain available until private-session migration is proven");
