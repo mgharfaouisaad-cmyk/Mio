@@ -36,8 +36,8 @@ PR #16 : ouverte en brouillon, non fusionnée.
 - Aucun parcours authentifié E2E ni restauration réelle après redémarrage n'est prouvé.
 
 ## Travaux restants — ordre strict
-1. **Bloquant :** disposer d'un projet Supabase exclusivement Mio, coût nul ou approuvé. Ne pas créer de projet ni engager de coût sans validation requise.
-2. Vérifier physiquement ce projet et ajouter son ref à l'allowlist uniquement après preuve d'exclusivité.
+1. **Terminé — Option B :** utiliser le projet Supabase partagé audité avec le schéma logique dédié mio. Ne pas créer de projet physique séparé sans décision explicite.
+2. **Terminé — vérification du backend :** le projet partagé et son project ref sont vérifiés ; l'allowlist Mio n'autorise que ce ref et les clients fixent le schéma mio.
 3. Reconstituer et versionner les migrations exactes de fondation Mio manquantes ; comparer au schéma attendu avant application.
 4. Configurer les trois variables `NEXT_PUBLIC_MIO_SUPABASE_*` dans Preview.
 5. Ajouter des tests d'intégration RLS avec deux comptes de test dédiés.
