@@ -34,11 +34,10 @@ export function diagnoseBenchmarkComparability(catalog, industryCode, availableD
       minimumSampleSize: storedProfile.minimumSampleSize,
     } : null;
     const methodology = evaluateBenchmarkMetricMethodology({ metric, comparisonRule, activityProfile });
-    const requiredDimensions = Array.isArray(comparisonRule?.requiredDimensions)
-      ? comparisonRule.requiredDimensions.filter(value => typeof value === "string")
-      : Array.isArray(storedProfile?.requiredDimensions)
-        ? storedProfile.requiredDimensions.filter(value => typeof value === "string")
-        : [];
+    const requiredDimensions = [...new Set([
+      ...(Array.isArray(comparisonRule?.requiredDimensions) ? comparisonRule.requiredDimensions : []),
+      ...(Array.isArray(storedProfile?.requiredDimensions) ? storedProfile.requiredDimensions : []),
+    ].filter(value => typeof value === "string" && value.trim()))];
     const missingDimensions = requiredDimensions.filter(dimension => !available.has(dimension));
     const privacyThreshold = getBenchmarkPrivacyThreshold(
       studyMinimumCohortSize,
