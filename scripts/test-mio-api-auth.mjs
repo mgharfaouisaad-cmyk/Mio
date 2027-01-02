@@ -109,6 +109,8 @@ assert.match(documentFileApi, /safeStoragePath\(body\.path, user\.id, projectId\
 assert.match(documentFileApi, /createSignedUrl\(document\.storage_path, 60\)/, "signed download URLs must be short-lived and server-issued");
 assert.match(documentFileApi, /export async function DELETE\(request: Request\)/, "document deletion must use a server API");
 assert.match(documentFileApi, /\.eq\(["\x27]owner_id["\x27],\s*user\.id\)/, "document operations must scope metadata to the authenticated owner");
+assert.match(documentFileApi, /body\.action === "abort"[\s\S]*?\.from\(["\x27]documents["\x27]\)[\s\S]*?\.eq\(["\x27]storage_path["\x27],\s*body\.path\)[\s\S]*?if \(registeredDocument\)[\s\S]*?\.storage\.from\(BUCKET\)\.remove/, "abort cleanup must refuse to remove a Storage object already registered to a Mio document");
+assert.ok(documentFileApi.indexOf('.eq("storage_path", body.path)') < documentFileApi.indexOf(".storage.from(BUCKET).remove([body.path as string])"), "registered-document lookup must happen before temporary Storage cleanup");
 for (const name of ["uploadDocument", "openDocument"]) {
   const start = knowledgeComponent.indexOf("async function " + name + "(");
   const next = knowledgeComponent.indexOf("\n  async function ", start + 1);
