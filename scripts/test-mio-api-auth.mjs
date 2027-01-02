@@ -103,7 +103,7 @@ assert.match(workspacePage, /setLocalSnapshotAvailable\(Boolean\(nextUserId && l
 assert.match(workspacePage, /if \(ready && authResolved && !authUser\) localStorage\.setItem\(STORE/, "shared local storage may only be written in anonymous mode after auth resolution");
 assert.match(workspacePage, /mio-legacy-unassigned-workspace-v1/, "legacy shared workspace must be quarantined when an account signs in");
 assert.match(workspacePage, /if \(!authResolved\) return <main className="mio-shell">/, "workspace UI must remain hidden until authentication has resolved");
-assert.match(workspacePage, /const stored = null; \/\/ Shared anonymous drafts are never attributed to a signed-in owner\./, "anonymous shared drafts must not be copied into an account backup");
+assert.doesNotMatch(workspacePage, /localStorage\.getItem\(STORE\)[\s\S]{0,300}preserveKey/, "anonymous shared drafts must never be copied into an account backup");
 
 assert.match(workspacePage, /signInWithPassword/, "the existing Auth rollback path must remain available until private-session migration is proven");
 
