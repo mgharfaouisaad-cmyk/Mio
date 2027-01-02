@@ -59,6 +59,18 @@ export function getBenchmarkPrivacyThreshold(studyMinimumCohortSize, metricMinim
   return Math.max(10, studyMinimum, metricMinimum);
 }
 
+/** Count distinct non-empty subject IDs; duplicate observations never increase cohort size. */
+export function evaluateBenchmarkCohortEligibility(subjectIds, studyMinimumCohortSize, metricMinimumSampleSize) {
+  if (!Array.isArray(subjectIds)) throw new TypeError("subjectIds must be an array");
+  const threshold = getBenchmarkPrivacyThreshold(studyMinimumCohortSize, metricMinimumSampleSize);
+  const distinctSubjectCount = new Set(subjectIds.filter(nonEmpty)).size;
+  return {
+    eligible: distinctSubjectCount >= threshold,
+    distinctSubjectCount,
+    threshold,
+  };
+}
+
 /**
  * A metric is not comparable until both the global comparison rule and the
  * activity-specific profile have passed human review and define the required
