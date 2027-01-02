@@ -165,101 +165,39 @@ export default function MioKnowledgeWorkspace() {
   }
 
   async function uploadDocument(file?: File) {
-    if (!file || !client || !db || !userId) return;
+    if (!file || !userId) return;
     const selectedDossier = dossierId ? dossiers.find(row => row.id === dossierId) : null;
     if (dossierId && (!selectedDossier || !isMioDossierLinkAllowed(selectedDossier.project_id, projectId || null))) {
       setError("Le dossier sélectionné doit appartenir au projet actif avant l'import du document."); return;
     }
-    const extension = file.name.split(".").pop()?.toLowerCase() ?? "";
-    const expectedMime = MIME_BY_EXT[extension] || "";
-    const mime = file.type || expectedMime;
-    if (file.size > MAX_FILE_SIZE) { setError("Fichier trop volumineux : limite Mio fixée à 10 Mo."); return; }
-    if (!expectedMime || !mime || mime !== expectedMime) {
-      setError("Le format du fichier ne correspond pas à son extension. Utilise PDF, PNG, JPEG, WebP, TXT, DOCX, XLSX ou PPTX."); return;
-    }
-    setBusy(true); setError("");
-    const safeName = file.name.normalize("NFKD").replace(/[^a-zA-Z0-9._-]+/g, "-").slice(-140) || "document";
-    const path = [userId, projectId || "unassigned", crypto.randomUUID() + "-" + safeName].join("/");
-    let sourceId: string | null = null;
-    let documentId: string | null = null;
-    let uploadedPath = false;
+    setBusy(true); setError(""); setMessage("");
     try {
-      const uploaded = await client.storage.from(BUCKET).upload(path, file, { contentType: mime, upsert: false });
-      if (uploaded.error) throw uploaded.error;
-      uploadedPath = true;
-      const source = await db.from("sources").insert({
-        owner_id: userId, project_id: projectId || null, dossier_id: dossierId || null,
-        source_type: "uploaded_document", title: file.name, excerpt: "Document privé importé dans Mio."
-      }).select("id").single();
-      if (source.error) throw source.error;
-      sourceId = source.data.id;
-      const record = await db.from("documents").insert({
-        owner_id: userId, project_id: projectId || null, dossier_id: dossierId || null,
-        source_id: sourceId, storage_path: path, filename: file.name, mime_type: mime, size_bytes: file.size
-      }).select("id").single();
-      if (record.error) throw record.error;
-      documentId = record.data.id;
-      await logActivity("document", documentId, "upload", { filename: file.name, size_bytes: file.size, source_id: sourceId });
+      const form = new FormData();
+      form.set("file", file);
+      form.set("projectId", projectId || "");
+      form.set("dossierId", dossierId || "");
+      const response = await fetch("/api/mio/documents/file", { method: "POST", credentials: "same-origin", body: form });
+      const result = await response.json() as { error?: string; document?: DocumentRow; activityLogged?: boolean };
+      if (!response.ok || !result.document) throw new Error(result.error || "Téléversement impossible.");
       resetForm();
-      const extractable = ["pdf", "txt", "docx", "xlsx", "pptx"].includes(extension);
-      if (extractable) {
+      const extension = file.name.split(".").pop()?.toLowerCase() ?? "";
+      if (["pdf", "txt", "docx", "xlsx", "pptx"].includes(extension)) {
         try {
           const extractionResponse = await fetch("/api/mio/documents/extract", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ documentId: record.data.id }),
+            method: "POST", credentials: "same-origin",
+            headers: { "Content-Type": "application/json" }, body: JSON.stringify({ documentId: result.document.id }),
           });
           const extractionResult = await extractionResponse.json() as { message?: string; error?: string };
           if (!extractionResponse.ok) throw new Error(extractionResult.error || "Extraction indisponible.");
           setMessage(extractionResult.message || "Document ajouté et analysé par Mio.");
-        } catch (extractionError) {
-          setMessage("Document privé enregistré. Extraction à relancer : " + (extractionError instanceof Error ? extractionError.message : "erreur inconnue."));
+        } catch (e) {
+          setMessage("Document privé enregistré. Extraction à relancer : " + (e instanceof Error ? e.message : "erreur inconnue."));
         }
-      } else {
-        setMessage("Image privée enregistrée. L’OCR des images seules sera ajouté dans une étape dédiée.");
-      }
+      } else setMessage("Image privée enregistrée. L’OCR des images seules sera ajouté dans une étape dédiée.");
+      if (result.activityLogged === false) setMessage("Document enregistré ; journal d’activité à vérifier.");
       await load();
-    } catch (e) {
-      // Keep the Storage object and its DB pointer in sync on every partial failure.
-      // A failure after the document row exists must not create a duplicate recovery
-      // row or leave a record pointing at an object that cleanup already removed.
-      let recoveryRecordSaved = Boolean(documentId);
-      if (uploadedPath) {
-        const cleanup = await client.storage.from(BUCKET).remove([path]);
-        if (cleanup.error) {
-          if (!documentId) {
-            const recovery = await db.from("documents").insert({
-              owner_id: userId, project_id: projectId || null, dossier_id: dossierId || null,
-              source_id: sourceId, storage_path: path, filename: file.name, mime_type: mime, size_bytes: file.size,
-              metadata: { lifecycle: { status: "cleanup_required", reason: cleanup.error.message.slice(0, 300), recorded_at: new Date().toISOString() } },
-            });
-            recoveryRecordSaved = !recovery.error;
-          }
-          setMessage(recoveryRecordSaved
-            ? "Import interrompu : le fichier privé est conservé avec sa fiche de récupération. Supprime-le après vérification pour relancer le nettoyage."
-            : "Import interrompu : le nettoyage Storage a échoué et la fiche de récupération n’a pas pu être créée. Le chemin du fichier doit être récupéré dans les journaux techniques.");
-        } else if (documentId) {
-          const recordCleanup = await db.from("documents").delete().eq("id", documentId).eq("owner_id", userId);
-          if (recordCleanup.error) {
-            recoveryRecordSaved = true;
-            await db.from("documents").update({
-              metadata: { lifecycle: { status: "storage_removed_record_cleanup_required", reason: recordCleanup.error.message.slice(0, 300), recorded_at: new Date().toISOString() } },
-            }).eq("id", documentId).eq("owner_id", userId);
-            setMessage("Fichier Storage supprimé, mais sa fiche reste présente pour terminer le nettoyage de la base. Relance la suppression après vérification.");
-          } else {
-            recoveryRecordSaved = false;
-          }
-        }
-      }
-      if (sourceId && !recoveryRecordSaved) {
-        const sourceCleanup = await db.from("sources").delete().eq("id", sourceId).eq("owner_id", userId);
-        if (sourceCleanup.error) {
-          setMessage("La source créée pendant l’import n’a pas pu être nettoyée automatiquement : " + sourceCleanup.error.message);
-        }
-      }
-      if (recoveryRecordSaved) await load();
-      setError(e instanceof Error ? e.message : "Téléversement impossible.");
-    } finally { setBusy(false); }
+    } catch (e) { setError(e instanceof Error ? e.message : "Téléversement impossible."); }
+    finally { setBusy(false); }
   }
 
   async function extractDocument(file: DocumentRow, useOcr = false) {
@@ -280,10 +218,12 @@ export default function MioKnowledgeWorkspace() {
   }
 
   async function openDocument(file: DocumentRow) {
-    if (!client) return;
-    const { data, error: signedError } = await client.storage.from(BUCKET).createSignedUrl(file.storage_path, 60);
-    if (signedError) { setError(signedError.message); return; }
-    window.open(data.signedUrl, "_blank", "noopener,noreferrer");
+    try {
+      const response = await fetch("/api/mio/documents/file?id=" + encodeURIComponent(file.id), { method: "GET", credentials: "same-origin", cache: "no-store" });
+      const result = await response.json() as { signedUrl?: string; error?: string };
+      if (!response.ok || !result.signedUrl) throw new Error(result.error || "Lien privé indisponible.");
+      window.open(result.signedUrl, "_blank", "noopener,noreferrer");
+    } catch (e) { setError(e instanceof Error ? e.message : "Ouverture du document impossible."); }
   }
 
   async function removeRecord(type: Tab, id: string) {
@@ -291,17 +231,20 @@ export default function MioKnowledgeWorkspace() {
     setBusy(true); setError(""); setMessage("");
     try {
       if (type === "documents") {
-        if (!client || !db || !userId) throw new Error("Session Mio indisponible.");
-        const file = documents.find(row => row.id === id);
-        if (file) { const removed = await client.storage.from(BUCKET).remove([file.storage_path]); if (removed.error) throw new Error("Fichier Storage non supprimé ; sa fiche est conservée. " + removed.error.message); }
-        const result = await db.from("documents").delete().eq("id", id).eq("owner_id", userId);
-        if (result.error) throw new Error("Fichier Storage supprimé, mais nettoyage de la fiche à terminer.");
+        const response = await fetch("/api/mio/documents/file", {
+          method: "DELETE", credentials: "same-origin",
+          headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id }),
+        });
+        const result = await response.json() as { error?: string; activityLogged?: boolean };
+        if (!response.ok) throw new Error(result.error || "Suppression du document impossible.");
+        if (result.activityLogged === false) setMessage("Document supprimé ; journal d’activité à vérifier.");
       } else {
         await mutateKnowledge({ action: type === "dossiers" ? "delete_dossier" : type === "memories" ? "delete_memory" : "delete_source", id, projectId: projectId || null });
         if (type === "dossiers" && selectedDossierId === id) setSelectedDossierId("");
       }
       await load();
-    } catch (e) { setError(e instanceof Error ? e.message : "Suppression impossible."); } finally { setBusy(false); }
+    } catch (e) { setError(e instanceof Error ? e.message : "Suppression impossible."); }
+    finally { setBusy(false); }
   }
 
   async function editRecord(type: "dossiers" | "memories" | "sources", row: Dossier | Memory | Source) {
