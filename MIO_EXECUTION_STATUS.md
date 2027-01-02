@@ -464,3 +464,15 @@ Cet addendum prévaut sur les anciens états CI et les sections historiques ci-d
 - Conséquence : le mapping et les profils du catalogue ne sont pas appliqués comme garde-fous dans le moteur historique. Mio appliquera ses propres gates strictes : métrique mappée, règle globale approuvée et profil activité/métrique approuvé.
 - Aucun correctif historique, aucune modification Supabase, aucun appel de RPC métier et aucune donnée individuelle consultée. Détails consignés dans `docs/GENESIS_BENCHMARK_CAPABILITY_AUDIT.md`, commit `d4b574925cf8fa6fccf679170ddb21f1675e066d`.
 - Prochaine étape : formaliser le workflow étude/cohorte/consentement de Mio comme machine à états pure et testée, puis définir les contrats de données avant toute persistance.
+
+
+### Addendum — cycle de vie d'étude/cohorte Benchmark dans Mio, 2 janvier 2027
+- Module pur `src/lib/mio/benchmark-study-lifecycle.mjs` et contrat de types ajoutés ; aucun I/O, aucune mutation, aucune dépendance au schéma public Benchmark.
+- Transitions contrôlées : draft → collecting → analyzing → published, archivage terminal.
+- Invariants : consentement participation accepté, consentement agrégation séparé, observations vérifiées, mapping secteur/métrique, règle globale et profil activité/métrique approuvés, période/pays/scope cohérents, cohorte distincte par organisation, seuil minimum 10, rapport prêt avant publication.
+- Étude privée : observations vérifiées et consentement participation, sans obligation d'agrégation. Étude agrégée : consentement agrégation, méthode approuvée, mapping et seuil privacy requis.
+- Tests `scripts/test-mio-benchmark-study-lifecycle.mjs` intégrés aux deux workflows CI ; cas couvrant les transitions, consentements, observations en attente/rejetées, doublons, méthode, mapping, privacy, rapport privé/agrégé et archivage.
+- CI sur HEAD `160c0812bb1b874058cdb28eea3ac4287cb78b54` : runs `53291124527` et `53291130880` réussis, typecheck, tous tests Mio/Benchmark et build Production.
+- Contrat documenté dans `docs/MIO_BENCHMARK_STUDY_LIFECYCLE.md` et `docs/GENESIS_BENCHMARK_CAPABILITY_AUDIT.md`, commit `92f56309051ab609f90b23c60c9319f463dfff92`.
+- Aucun endpoint de mutation, aucune table, aucune observation, aucune étude, aucun rapport, aucun agrégat créé ; aucune mutation Supabase.
+- Prochaine étape : concevoir les contrats de cohorte et de revue d'observation persistables, puis tests API isolés avant toute migration.
