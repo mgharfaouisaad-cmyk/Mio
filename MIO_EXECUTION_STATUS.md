@@ -18,13 +18,13 @@ PR #16 : ouverte en brouillon, non fusionnée.
 
 > Les sections historiques ci-dessous décrivent l'état antérieur au basculement vers le dépôt `Mio`, la branche `mio-logical-isolation` et le backend logique partagé. En cas de contradiction, le présent bloc et l'addendum du 2 janvier 2027 font foi.
 
-## Lot 1 — barrière de sécurité
-- Client navigateur et client serveur Mio distincts du client de compatibilité Benchmark.
-- Validation des trois variables Mio, de l'URL HTTPS et de la concordance host/ref.
-- Refus explicite du projet partagé connu.
-- Allowlist de projets physiquement vérifiés volontairement vide : aucun project ref ne peut se connecter avant une inspection dédiée et un ajout explicite au code.
-- Health et connection endpoints signalent le blocage sans révéler de secret.
-- Test local sans réseau couvrant sept assertions ; CI du commit précédent a réussi typecheck, test d'isolation, smoke test documentaire et build.
+## Lot 1 — barrière de sécurité (état actuel)
+- Client navigateur et client serveur Mio séparés du client de compatibilité Benchmark ; aucun fallback vers le client historique.
+- Les trois variables `NEXT_PUBLIC_MIO_SUPABASE_URL`, `NEXT_PUBLIC_MIO_SUPABASE_PUBLISHABLE_KEY` et `NEXT_PUBLIC_MIO_SUPABASE_PROJECT_REF` sont validées, avec URL HTTPS et concordance host/ref.
+- L'allowlist contient uniquement le projet audité `thrgplygafnwuntqyqoq`, explicitement autorisé pour l'isolation logique dans le schéma PostgreSQL `mio`.
+- Ce n'est pas une isolation physique : le projet Supabase est partagé, mais Mio utilise `db.schema = "mio"`, RLS owner-scoped et aucune lecture/écriture des objets Benchmark/EnterOS.
+- Le schéma `mio` n'est pas accessible à `anon` (pas de USAGE) ; les utilisateurs authentifiés utilisent une session et une clé publishable, sans clé service-role dans le navigateur.
+- Les endpoints health/connection signalent les blocages sans révéler de secret ; les tests d'isolation et de configuration sont inclus dans CI.
 
 ## État prouvé
 - Dépôt et branche de travail vérifiés.
