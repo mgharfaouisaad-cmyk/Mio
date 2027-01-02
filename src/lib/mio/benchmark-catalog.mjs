@@ -94,7 +94,7 @@ export function getBenchmarkMetricsForIndustry(catalog, industryCodeOrId) {
       const activityProfile = catalog.activityProfiles.find(profile =>
         profile.activitySourceId === selected.sourceId && profile.metricSourceId === metric.sourceId
       ) ?? null;
-      results.push({ metric, mapping, mappedAt: node });
+      results.push({ metric, mapping, mappedAt: node, activityProfile });
     }
   }
   return results.sort((a, b) =>
