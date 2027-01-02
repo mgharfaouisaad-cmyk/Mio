@@ -124,7 +124,7 @@ Ce document n'est pas une migration SQL. Aucun objet n'a été créé dans Supab
 
 L'audit PostgreSQL a relevé un privilège par défaut `authenticated=arwd` pour les nouvelles tables du schéma `mio` (INSERT, SELECT, UPDATE, DELETE). Une simple absence de politique RLS d'écriture ne doit donc pas être considérée comme une révocation de privilèges.
 
-Le candidat `supabase/mio/migrations/0006_mio_benchmark_foundation.sql` :
+Le candidat `supabase/mio/candidates/0006_mio_benchmark_foundation.sql` :
 - active RLS et crée uniquement des politiques SELECT owner-scoped ;
 - révoque explicitement INSERT/UPDATE/DELETE de `authenticated` sur les neuf tables ;
 - accorde explicitement SELECT ;
@@ -135,7 +135,7 @@ C'est volontairement une fondation en lecture seule. Les écritures ne seront au
 
 ## 8. Candidate SQL locale — 2 janvier 2027
 
-Une candidate non appliquée existe désormais dans `supabase/mio/migrations/0006_mio_benchmark_foundation.sql`. Elle matérialise les neuf tables décrites plus haut, les FKs composites owner/study/project, les contraintes de consentement, de revue, de confidentialité, d'idempotence et de checksum, les index, RLS et les triggers updated_at réutilisant `mio.set_updated_at()`.
+Une candidate non appliquée existe désormais dans `supabase/mio/candidates/0006_mio_benchmark_foundation.sql`. Elle matérialise les neuf tables décrites plus haut, les FKs composites owner/study/project, les contraintes de consentement, de revue, de confidentialité, d'idempotence et de checksum, les index, RLS et les triggers updated_at réutilisant `mio.set_updated_at()`.
 
 Garde-fous spécifiques à cette candidate :
 - transaction SQL unique ;
