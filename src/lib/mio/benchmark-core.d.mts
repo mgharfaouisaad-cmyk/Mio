@@ -21,6 +21,7 @@ export type MioBenchmarkComparisonRule = {
 };
 
 export type MioBenchmarkActivityProfile = {
+  activityId: string;
   comparisonReviewStatus: string;
   denominator: string | null;
   normalizationMethod: string | null;
@@ -56,7 +57,7 @@ export function evaluateBenchmarkObservationEligibility(input: {
   participant: { status: string; consentToAggregate: boolean } | null | undefined;
   company: { industryId: string; countryCode: string | null } | null | undefined;
   study: {
-    industryId: string;
+    industryId: string | null;
     countryCode: string | null;
     periodStart: string | null;
     periodEnd: string | null;
