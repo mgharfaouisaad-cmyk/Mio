@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { isMioSameOriginMutation, readMioJsonBody } from "../src/lib/mio/request-guards.mjs";
+import { reconcileMioConversationHistory } from "../src/lib/mio/conversation-history.mjs";
 
 const root = new URL("../src/app/api/mio/", import.meta.url);
 const protectedRoutes = [
@@ -238,4 +239,21 @@ const docLifecycleFinalizeRequestIndex = docLifecycleUploadFlow.indexOf('fetch("
 assert.ok(docLifecycleFinalizeFlagIndex >= 0 && docLifecycleFinalizeRequestIndex > docLifecycleFinalizeFlagIndex, "the client must mark finalization before sending the finalize request");
 assert.match(docLifecycleUploadFlow, /if \(uploadPath && !finalizeStarted\)/, "the client must not race a possibly successful finalization with abort cleanup");
 
+
+const idempotencyMigration = await readFile(new URL("../supabase/mio/migrations/0004_mio_request_idempotency.sql", import.meta.url), "utf8");
+assert.match(idempotencyMigration, /create unique index if not exists mio_conversation_messages_request_id_uidx[\\s\\S]*on mio\\.conversation_messages \\(owner_id, \\(metadata ->> 'request_id'\\)\\)[\\s\\S]*where role = 'user' and metadata \\? 'request_id'/, "request IDs must be unique per owner at the database boundary");
+
+const historyFixture = [
+  { id: "u1", role: "user", created_at: "2027-01-02T10:00:00.000Z", metadata: { request_id: "r1", delivery_status: "awaiting_assistant" } },
+  { id: "u2", role: "user", created_at: "2027-01-02T10:01:00.000Z", metadata: { request_id: "r2", delivery_status: "awaiting_assistant" } },
+  { id: "a2", role: "assistant", created_at: "2027-01-02T10:01:01.000Z", metadata: { in_reply_to_message_id: "u2" } },
+];
+const reconciled = reconcileMioConversationHistory([...historyFixture].reverse(), Date.parse("2027-01-02T10:04:00.000Z"));
+assert.equal(reconciled[0].metadata.delivery_status, "failed", "an interrupted user turn must be marked failed in the reconstructed view");
+assert.equal(reconciled[1].metadata.delivery_status, "completed", "a durable assistant reply must reconcile its user turn as completed");
+assert.equal(reconciled[2].id, "a2", "history must be restored to chronological order");
+const unchangedRecent = reconcileMioConversationHistory([{ id: "u3", role: "user", created_at: "2027-01-02T10:03:30.000Z", metadata: { delivery_status: "awaiting_assistant" } }], Date.parse("2027-01-02T10:04:00.000Z"));
+assert.equal(unchangedRecent[0].metadata.delivery_status, "awaiting_assistant", "recent in-flight turns must not be prematurely marked failed");
+
+console.log("Mio conversation idempotency and recovery regression tests passed.");
 console.log("Mio document lifecycle boundary regression tests passed.");
