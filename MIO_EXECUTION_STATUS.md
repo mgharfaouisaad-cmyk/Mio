@@ -656,3 +656,17 @@ Cet addendum prévaut sur les anciens états CI et les sections historiques ci-d
 - Durcissement supplémentaire du chemin Storage et exigence explicite de contexte projet : commits ultérieurs `408692022b81fcd1fa253a43ccfc1aa2c93f20b8`, `fcf67f9d2a447cfe7cea2960a03fd4124e74bae7`, `e4748010845828e61ccb8b2cd30158ff61da0d27`, tests CI encore en cours.
 - Contrat documenté dans `docs/MIO_BENCHMARK_API_CONTRACT.md`. Les adaptateurs ne sont pas encore utilisés par une route ; la migration reste SELECT-only.
 - Aucun accès aux lignes Benchmark réelles, aucune écriture Supabase, aucune migration appliquée, aucun endpoint de mutation, aucun déploiement, aucune fusion.
+
+
+
+### Addendum — audit des suppressions documentaires et de la synchronisation workspace, 2 janvier 2027
+- Relecture des routes `src/app/api/mio/documents/file/route.ts` et `src/app/api/mio/workspace/route.ts`, ainsi que des utilitaires de workspace local et de version.
+- Inspection PostgreSQL strictement read-only de `pg_constraint` sur le projet Supabase Mio : la FK `documents(source_id, owner_id)` vers `sources(id, owner_id)` utilise `ON DELETE SET NULL (source_id)`. Les tables `memories` et `work_items` ont également des références vers `sources`. Une suppression automatique de la source à la suppression d'un document pourrait donc casser des références métier ; aucune suppression de source n'a été ajoutée.
+- Le parcours DELETE Storage puis ligne document puis activité peut laisser un état partiel si la suppression DB ou la journalisation échoue ; le code retourne des erreurs distinctes mais n'offre pas de transaction commune Storage/DB.
+- Les actions abort/finalize sont idempotentes sur les cas ordinaires mais leurs lectures et écritures séparées ne garantissent pas l'absence de course concurrente.
+- Le workspace utilise un compare-and-set par ligne via `updated_at`, mais sauvegarde les projets et éléments séquentiellement sans transaction englobant le lot. Un conflit au milieu peut donc laisser des écritures partielles. Le compare-and-set évite l'écrasement concurrent par ligne, pas l'atomicité globale.
+- Rapport détaillé : `docs/MIO_DOCUMENT_AND_WORKSPACE_LIFECYCLE_AUDIT.md`, commit `d4a112428bdc9b9e6ee9ddf909fc65e925c90ef1`.
+- CI du HEAD précédent `52e9759ee23654aeb9ee4092fa4a2cb62b0722ff` : runs push `53293904157` et PR `53293909101` terminés avec succès, tests Benchmark/persistance, typecheck et build Production inclus.
+- Après ajout du présent audit, le HEAD est `d4a112428bdc9b9e6ee9ddf909fc65e925c90ef1`; ses runs `53294140534` (push) et `53294145723` (PR) sont respectivement en cours et en attente au moment de cette note. Aucun succès n'est anticipé.
+- PR #16 vérifiée OPEN/DRAFT/non fusionnée. Aucun DDL/DML, aucune opération Storage, aucun changement de privilège, aucune migration appliquée, aucun déploiement ni merge.
+- Prochaine étape : terminer les runs CI du HEAD documentaire, puis auditer les changements récents des adaptateurs Benchmark et les nouveaux garde-fous de méthode/privacy avant de concevoir toute API transactionnelle.
