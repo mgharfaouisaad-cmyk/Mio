@@ -309,53 +309,6 @@ create index mio_benchmark_publications_owner_study_status_idx
   on mio.benchmark_publications(owner_id, study_id, status);
 
 
--- Count only distinct subjects with current aggregation consent and verified evidence.
-create function mio.count_benchmark_eligible_cohort(
-  p_owner_id uuid,
-  p_study_id uuid,
-  p_metric_code text,
-  p_catalog_version text,
-  p_metric_definition_version integer,
-  p_period_start date,
-  p_period_end date,
-  p_dimension_key text,
-  p_industry_code text,
-  p_country_code text,
-  p_size_band text,
-  p_currency text
-)
-returns integer
-language sql
-stable
-set search_path = pg_catalog, mio
-as $mio$
-  select count(distinct ss.subject_id)::integer
-  from mio.benchmark_observations o
-  join mio.benchmark_study_subjects ss
-    on ss.id = o.study_subject_id
-    and ss.study_id = o.study_id
-    and ss.owner_id = o.owner_id
-  join mio.benchmark_subjects subject
-    on subject.id = ss.subject_id
-    and subject.owner_id = ss.owner_id
-  where o.owner_id = p_owner_id
-    and o.study_id = p_study_id
-    and o.metric_code = p_metric_code
-    and o.catalog_version = p_catalog_version
-    and o.metric_definition_version = p_metric_definition_version
-    and o.period_start = p_period_start
-    and o.period_end = p_period_end
-    and o.dimension_key = p_dimension_key
-    and o.verification_status = 'verified'
-    and ss.participation_status in ('active', 'completed')
-    and ss.participation_consent_status = 'accepted'
-    and ss.consent_to_aggregate is true
-    and (p_industry_code is null or subject.industry_code = p_industry_code)
-    and (p_country_code is null or subject.country_code = p_country_code)
-    and (p_size_band is null or subject.size_band = p_size_band)
-    and (p_currency is null or subject.currency = p_currency);
-$mio$;
-
 -- Recompute cohort_size from eligible source rows; never trust the submitted count.
 create function mio.enforce_benchmark_aggregate_cohort()
 returns trigger
@@ -375,11 +328,32 @@ begin
     raise exception using errcode = '23503', message = 'benchmark_cohort_study_missing';
   end if;
 
-  actual_cohort := mio.count_benchmark_eligible_cohort(
-    new.owner_id, new.study_id, new.metric_code, new.catalog_version,
-    new.metric_definition_version, new.period_start, new.period_end,
-    new.dimension_key, new.industry_code, new.country_code, new.size_band, new.currency
-  );
+  select count(distinct ss.subject_id)::integer
+    into actual_cohort
+  from mio.benchmark_observations o
+  join mio.benchmark_study_subjects ss
+    on ss.id = o.study_subject_id
+    and ss.study_id = o.study_id
+    and ss.owner_id = o.owner_id
+  join mio.benchmark_subjects subject
+    on subject.id = ss.subject_id
+    and subject.owner_id = ss.owner_id
+  where o.owner_id = new.owner_id
+    and o.study_id = new.study_id
+    and o.metric_code = new.metric_code
+    and o.catalog_version = new.catalog_version
+    and o.metric_definition_version = new.metric_definition_version
+    and o.period_start = new.period_start
+    and o.period_end = new.period_end
+    and o.dimension_key = new.dimension_key
+    and o.verification_status = 'verified'
+    and ss.participation_status in ('active', 'completed')
+    and ss.participation_consent_status = 'accepted'
+    and ss.consent_to_aggregate is true
+    and (new.industry_code is null or subject.industry_code = new.industry_code)
+    and (new.country_code is null or subject.country_code = new.country_code)
+    and (new.size_band is null or subject.size_band = new.size_band)
+    and (new.currency is null or subject.currency = new.currency);
 
   if actual_cohort < greatest(10, study_minimum) then
     raise exception using errcode = '23514', message = 'benchmark_aggregate_cohort_below_privacy_threshold';
@@ -665,21 +639,40 @@ begin
       from mio.benchmark_aggregate_slices a
       join mio.benchmark_studies s
         on s.id = a.study_id and s.owner_id = a.owner_id
+      cross join lateral (
+        select count(distinct ss.subject_id)::integer as actual_cohort
+        from mio.benchmark_observations o
+        join mio.benchmark_study_subjects ss
+          on ss.id = o.study_subject_id
+          and ss.study_id = o.study_id
+          and ss.owner_id = o.owner_id
+        join mio.benchmark_subjects subject
+          on subject.id = ss.subject_id
+          and subject.owner_id = ss.owner_id
+        where o.owner_id = a.owner_id
+          and o.study_id = a.study_id
+          and o.metric_code = a.metric_code
+          and o.catalog_version = a.catalog_version
+          and o.metric_definition_version = a.metric_definition_version
+          and o.period_start = a.period_start
+          and o.period_end = a.period_end
+          and o.dimension_key = a.dimension_key
+          and o.verification_status = 'verified'
+          and ss.participation_status in ('active', 'completed')
+          and ss.participation_consent_status = 'accepted'
+          and ss.consent_to_aggregate is true
+          and (a.industry_code is null or subject.industry_code = a.industry_code)
+          and (a.country_code is null or subject.country_code = a.country_code)
+          and (a.size_band is null or subject.size_band = a.size_band)
+          and (a.currency is null or subject.currency = a.currency)
+      ) cohort
       where a.analysis_run_id = (new_row ->> 'analysis_run_id')::uuid
         and a.study_id = (new_row ->> 'study_id')::uuid
         and a.owner_id = (new_row ->> 'owner_id')::uuid
         and (
           a.status <> 'published'
-          or a.cohort_size <> mio.count_benchmark_eligible_cohort(
-            a.owner_id, a.study_id, a.metric_code, a.catalog_version,
-            a.metric_definition_version, a.period_start, a.period_end,
-            a.dimension_key, a.industry_code, a.country_code, a.size_band, a.currency
-          )
-          or mio.count_benchmark_eligible_cohort(
-            a.owner_id, a.study_id, a.metric_code, a.catalog_version,
-            a.metric_definition_version, a.period_start, a.period_end,
-            a.dimension_key, a.industry_code, a.country_code, a.size_band, a.currency
-          ) < greatest(10, s.minimum_cohort_size)
+          or a.cohort_size <> cohort.actual_cohort
+          or cohort.actual_cohort < greatest(10, s.minimum_cohort_size)
         )
     ) then
       raise exception using errcode = '23514', message = 'benchmark_publication_cohort_revalidation_failed';
