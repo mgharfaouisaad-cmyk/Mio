@@ -70,6 +70,9 @@ assert.match(knowledgeApi, /from\(["\x27](?:dossiers|memories|sources|documents|
 assert.doesNotMatch(knowledgeApi, /SERVICE_ROLE|service_role/i, "knowledge API must not use a privileged service role");
 const knowledgeComponent = await readFile(new URL("../src/components/mio/knowledge-workspace.tsx", import.meta.url), "utf8");
 assert.ok(knowledgeComponent.includes('fetch("/api/mio/knowledge"'), "knowledge workspace reads must use the same-origin server API");
+assert.ok(knowledgeComponent.indexOf("client.auth.onAuthStateChange") < knowledgeComponent.indexOf("client.auth.getUser"), "knowledge workspace must subscribe to the authoritative auth event before its fallback user lookup");
+assert.match(knowledgeComponent, /let sessionInitialized = false/, "knowledge workspace must track whether the initial session event has resolved");
+assert.match(knowledgeComponent, /if \(active && !sessionInitialized\) applySession/, "a stale getUser result must never overwrite a newer auth event");
 assert.doesNotMatch(knowledgeComponent.slice(knowledgeComponent.indexOf("const load = useCallback"), knowledgeComponent.indexOf("  }, [userId, projectId, selectedDossierId]);")), /\.from\(/, "knowledge workspace load must not query Supabase tables in the browser");
 
 assert.match(knowledgeApi, /export async function POST\(request: Request\)/, "knowledge writes must be handled by an API route");
