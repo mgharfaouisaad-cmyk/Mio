@@ -31,13 +31,34 @@ export function validateBenchmarkCatalogSnapshot(catalog) {
   const metricIds = uniqueBy(catalog.metrics, "sourceId", "metric_source_id", blockers);
   uniqueBy(catalog.metrics, "code", "metric_code", blockers);
 
+  const ruleMetricIds = new Set();
   for (const node of catalog.taxonomy) {
     if (node.parentSourceId && !taxonomyIds.has(node.parentSourceId)) {
       blockers.push("taxonomy_parent_missing:" + node.code);
     }
+    if (!["sector", "subsector", "activity", "profession"].includes(node.nodeType)) {
+      blockers.push("taxonomy_node_type_invalid:" + node.code);
+    }
+    if (typeof node.active !== "boolean") blockers.push("taxonomy_active_flag_invalid:" + node.code);
+
+    const ancestry = new Set();
+    let cursor = node;
+    while (cursor) {
+      if (ancestry.has(cursor.sourceId)) {
+        blockers.push("taxonomy_cycle:" + node.code);
+        break;
+      }
+      ancestry.add(cursor.sourceId);
+      cursor = cursor.parentSourceId ? catalog.taxonomy.find(parent => parent.sourceId === cursor.parentSourceId) : null;
+    }
   }
   for (const rule of catalog.comparisonRules) {
     if (!metricIds.has(rule.metricSourceId)) blockers.push("comparison_rule_metric_missing");
+    if (ruleMetricIds.has(rule.metricSourceId)) blockers.push("comparison_rule_duplicate:" + rule.metricSourceId);
+    ruleMetricIds.add(rule.metricSourceId);
+  }
+  for (const metricId of metricIds) {
+    if (!ruleMetricIds.has(metricId)) blockers.push("comparison_rule_missing:" + metricId);
   }
   for (const mapping of catalog.industryMetricMappings) {
     if (!taxonomyIds.has(mapping.industrySourceId)) blockers.push("mapping_industry_missing");
