@@ -401,7 +401,7 @@ Cette décision maintient les nouvelles données Benchmark en lecture seule jusq
 
 ## 22. Candidate de persistance Benchmark isolée — 2 janvier 2027
 
-La candidate `supabase/mio/migrations/0006_mio_benchmark_foundation.sql` définit neuf tables dans le schéma Mio : études, sujets, participations/consentements, observations, runs, agrégats, scores privés, rapports et publications idempotentes.
+La candidate `supabase/mio/candidates/0006_mio_benchmark_foundation.sql` définit neuf tables dans le schéma Mio : études, sujets, participations/consentements, observations, runs, agrégats, scores privés, rapports et publications idempotentes.
 
 Le contrôle des default privileges distants a révélé `authenticated=arwd` par défaut pour les nouvelles tables du schéma `mio`. La candidate révoque explicitement INSERT/UPDATE/DELETE pour authenticated et n'accorde que SELECT ; cela empêche l'auto-vérification des observations ou l'auto-publication via DML direct avant que les routes serveur transactionnelles et les contrôles de cycle de vie soient implémentés.
 
