@@ -410,3 +410,8 @@ La candidate ajoute les FK composites de propriétaire, les contraintes de conse
 Le test statique couvre les neuf tables, leurs RLS/policies, les relations owner, les droits read-only, les invariants critiques, l'équilibre des chaînes/parenthèses et le nombre de blocs transactionnels. Il ne prouve pas que le SQL a été exécuté par PostgreSQL.
 
 La candidate n'a pas été appliquée. La séquence locale des migrations demeure en divergence avec l'historique distant ; reconstruire le baseline reste obligatoire avant toute exécution, même sur Preview. Aucun objet Benchmark n'a été créé dans Supabase.
+
+
+## 14. Réutilisation du trigger `updated_at` — lecture seule
+
+La fonction existante `mio.set_updated_at()` a été inspectée : elle est `SECURITY INVOKER`, avec `search_path` vide, et ne fait que mettre `NEW.updated_at = pg_catalog.now()`. Le candidat de migration l'utilise sur les six tables mutables qui possèdent `updated_at`. Aucune nouvelle fonction privilégiée n'est créée.
