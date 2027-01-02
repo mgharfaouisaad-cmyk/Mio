@@ -142,3 +142,15 @@ Lecture agrégée et lecture des définitions du catalogue global actif, sans ac
 - Le RPC `benchmark_metric_methodology_audit()` retourne : 62 métriques totales, 0 approuvée, 62 bloquées, 0 prête pour revue humaine. Bloqueurs : `denominator_missing` 62, `methodology_not_approved` 62, `normalization_not_defined_or_not_required` 62.
 - Les 119 profils activité/métrique sont également tous `pending_review`.
 - Interprétation : les définitions de KPI constituent une bonne base de catalogue, mais le moteur comparatif ne doit pas traiter ces métriques comme validées. Les dénominateurs, méthodes de normalisation, dimensions, périodes et règles d'approbation doivent être complétés/revus avant publication ou scoring exploitable.
+
+
+## 10. Couverture réelle des mappings — 2 janvier 2027
+
+Comptages agrégés en lecture seule :
+- 59 mappings actifs couvrent 34 nœuds du référentiel ; les 34 nœuds sont des sous-secteurs.
+- 52 des 62 métriques globales actives ont au moins un mapping ; 10 n'ont aucun mapping actif.
+- 119 profils activité/métrique concernent 59 nœuds : 34 sous-secteurs (59 profils) et 25 activités (60 profils).
+- Sur les 31 activités actives du référentiel, 25 ont au moins un profil ; 6 n'en ont pas encore.
+- Tous les 119 identifiants de profil correspondent à un nœud existant du référentiel (aucun orphelin dans ce contrôle).
+
+Conséquence : la taxonomie est plus riche que sa couverture opérationnelle actuelle. L'intégration Mio doit distinguer « référencé », « mappé », « profil méthodologique présent » et « méthode approuvée » ; ne jamais déduire qu'une activité est benchmarkable simplement parce qu'elle figure dans la taxonomie.
