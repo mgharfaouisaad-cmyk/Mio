@@ -36,6 +36,8 @@ jobs:
         run: npm run test:mio-benchmark-catalog
       - name: Mio authenticated Benchmark catalog API boundary tests
         run: npm run test:mio-benchmark-api
+      - name: Mio Benchmark comparability diagnostic tests
+        run: npm run test:mio-benchmark-diagnostics
       - name: Mio dedicated AI provider guard tests
         run: npm run test:mio-provider
       - name: Mio optimistic sync version tests
