@@ -209,9 +209,19 @@ test("private publication requires a private report and archived studies are ter
   const privateResult = evaluateBenchmarkStudyTransition({
     study: { ...study, status: "analyzing", visibility: "private" },
     targetStatus: "published",
+    participants: makeParticipants(1, { consentToAggregate: false }),
+    observations: makeObservations(1),
+    industryNodes,
     privateReportReady: true,
   });
   assert.equal(privateResult.allowed, true);
+
+  const privateWithoutEvidence = evaluateBenchmarkStudyTransition({
+    study: { ...study, status: "analyzing", visibility: "private" },
+    targetStatus: "published",
+    privateReportReady: true,
+  });
+  assert.ok(privateWithoutEvidence.blockers.includes("private_report_requires_verified_observations"));
 
   const archived = evaluateBenchmarkStudyTransition({
     study: { ...study, status: "archived" },
