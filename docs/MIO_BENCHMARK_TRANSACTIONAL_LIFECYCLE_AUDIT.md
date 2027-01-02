@@ -90,3 +90,8 @@ La FK étude/projet vérifie le propriétaire, mais le projet actif est une règ
 ## Limites de la vérification
 
 Cette revue est une inspection statique du SQL et des sources GitHub. Les tests PostgreSQL réels, les courses concurrentes, RLS multi-utilisateur et Storage n'ont pas été exécutés. Les tests statiques existants ne prouvent ni la syntaxe PostgreSQL complète ni l'application effective des contraintes.
+
+
+## Addendum — correction du lien publication/rapport, 2 janvier 2027
+
+Le blocage B1 a été corrigé dans le candidat non appliqué : `benchmark_reports` expose désormais une clé unique composite `(id, analysis_run_id, study_id, owner_id)`, et la FK de `benchmark_publications` inclut `analysis_run_id`. Une publication ne peut donc plus référencer un rapport d'un autre run de la même étude, même si l'owner et l'étude sont identiques. Le test statique `publication report must belong to the exact analysis run` vérifie cette relation. Cette correction n'a pas été exécutée contre PostgreSQL ; elle doit encore être validée sur une base jetable avant toute migration réelle.
