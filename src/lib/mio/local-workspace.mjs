@@ -51,7 +51,7 @@ export function parseLegacyWorkspaceArchive(archiveRaw, ownerId) {
   const snapshots = readArchive(archiveRaw);
   if (!snapshots) return [];
   return snapshots.flatMap((snapshot, index) => {
-    if (typeof snapshot.claimedBy === "string" && snapshot.claimedBy !== ownerId) return [];
+    if (typeof snapshot.claimedBy === "string") return [];
     const workspace = readWorkspace(snapshot.workspace);
     if (!workspace) return [];
     return [{
@@ -72,7 +72,7 @@ export function claimLegacyWorkspaceSnapshot(archiveRaw, workspaceRaw, ownerId, 
   const index = snapshots.findIndex(snapshot => snapshot.workspace === workspaceRaw);
   if (index < 0) return null;
   const currentClaim = snapshots[index].claimedBy;
-  if (typeof currentClaim === "string" && currentClaim !== ownerId) return null;
+  if (typeof currentClaim === "string") return null;
   snapshots[index] = { ...snapshots[index], claimedBy: ownerId, claimedAt };
   return JSON.stringify({ version: 1, snapshots });
 }
