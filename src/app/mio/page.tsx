@@ -188,9 +188,11 @@ export default function MioWorkspace() {
       applyIdentity(session?.user ? { id: session.user.id, email: session.user.email } : null);
     });
     void client.auth.getUser().then((result: { data: { user: { id: string; email?: string } | null }; error: unknown }) => {
-      if (!sessionInitialized) applyIdentity(result.error ? null : result.data.user);
+      // A null fallback is not authoritative: wait for INITIAL_SESSION before
+      // revealing anonymous drafts, otherwise a signed-in user could see them briefly.
+      if (!sessionInitialized && result.data.user) applyIdentity(result.data.user);
     }).catch(() => {
-      if (!sessionInitialized) applyIdentity(null);
+      // Keep the workspace gated until Supabase emits INITIAL_SESSION.
     });
     return () => listener.subscription.unsubscribe();
   }, []);
