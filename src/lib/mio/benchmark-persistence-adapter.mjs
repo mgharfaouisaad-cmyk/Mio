@@ -313,13 +313,21 @@ export function mapBenchmarkReportRow(row, { ownerId, studyId }) {
   const status = enumValue(row.status, REPORT_STATUSES, "benchmark_report_status_invalid");
   const inputFingerprint = validFingerprint(row.input_fingerprint, "benchmark_report_fingerprint_invalid");
   const storagePath = nullableString(row.storage_path, "benchmark_report_path_invalid");
+  const analysisRunId = uuid(row.analysis_run_id, "benchmark_analysis_id_invalid");
   const checksum = row.checksum === null ? null : validFingerprint(row.checksum, "benchmark_report_checksum_invalid");
+  if (storagePath !== null) {
+    const segments = storagePath.split("/");
+    if (segments.length !== 4 || segments[0] !== expectedOwnerId || segments[1] !== studyId
+      || segments[2] !== analysisRunId || segments.some(segment => !segment || segment === "." || segment === "..")) {
+      fail("benchmark_report_storage_path_scope_mismatch");
+    }
+  }
   if (status === "completed" && (!storagePath || !storagePath.trim() || !checksum)) fail("benchmark_completed_report_incomplete");
   return {
     id: uuid(row.id, "benchmark_report_id_invalid"),
     ownerId: expectedOwnerId,
     studyId: uuid(row.study_id, "benchmark_study_id_invalid"),
-    analysisRunId: uuid(row.analysis_run_id, "benchmark_analysis_id_invalid"),
+    analysisRunId,
     inputFingerprint,
     status,
     storagePath,
