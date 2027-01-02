@@ -207,3 +207,14 @@ La donnée est un snapshot daté, pas une synchronisation automatique. Toute mis
 - Tests statiques de frontière API : authentification obligatoire, absence de client/service-role/lecture du schéma public, usage du snapshot local, validation des codes de taxonomie et lien de navigation.
 - CI sur le HEAD `82b05289f9f728b8548a3bb5e0b595eaaa0e6fda` : runs `53289695146` et `53289699769` réussis, incluant typecheck, noyau, catalogue, tests de frontière API, tests Mio existants et build Production.
 - Limite : l'API et la page sont couvertes par tests statiques, typecheck et build ; aucun parcours navigateur authentifié réel n'a encore été exécuté. Aucun score, rapport, étude, observation ou agrégat n'a été créé.
+
+
+## 14. Contexte Benchmark dans l'assistant Mio — 2 janvier 2027
+
+- `getBenchmarkCatalogContext` construit un contexte court et pertinent à partir de la requête : indicateurs correspondants, secteurs, formules, unités, sens, statuts des règles et profils, seuils de confidentialité et limites.
+- Aucun contexte Benchmark n'est ajouté pour une requête sans rapport avec le catalogue ; une demande explicite de Benchmark reçoit un résumé borné.
+- `src/app/api/mio/assist/route.ts` injecte ce contexte local dans `benchmark_reference` et rappelle au modèle que les statuts non approuvés ne sont pas validés, qu'aucun score/percentile/classement ne doit être calculé et qu'il ne faut jamais prétendre à une comparaison disponible sans preuve.
+- Le code ne fait aucun appel aux RPC Benchmark. Le fournisseur IA reste désactivé par défaut ; aucune requête payante n'a été lancée pendant cette intégration.
+- Tests : pertinence du contexte (métrique éducation), absence de contexte hors sujet, limites de taille, statut non approuvé, absence de calcul et frontière locale dans la route assistant.
+- CI sur le HEAD `116a30d31ed5636fe57cae556ec8e8e5f08e071e` : runs `53290047834` et `53290054861` réussis, typecheck, tests de noyau, catalogue, API, routes Mio et build Production.
+- Aucun appel du modèle IA, aucune mutation Supabase, aucune publication Benchmark. L'intégration assistant est préparée et testée statiquement ; un test navigateur authentifié réel reste à faire.
