@@ -175,7 +175,7 @@ export default function MioKnowledgeWorkspace() {
       const prepared = await prepareResponse.json() as { error?: string; path?: string; token?: string };
       if (!prepareResponse.ok || !prepared.path || !prepared.token) throw new Error(prepared.error || "Autorisation de téléversement impossible.");
       uploadPath = prepared.path;
-      const uploaded = await client.storage.from(BUCKET).uploadToSignedUrl(prepared.path, prepared.token, file, { contentType: file.type });
+      const uploaded = await client.storage.from(BUCKET).uploadToSignedUrl(prepared.path, prepared.token, file, { contentType: expectedMime });
       if (uploaded.error) throw new Error("Téléversement privé impossible : " + uploaded.error.message);
 
       const finalizeResponse = await fetch("/api/mio/documents/file", {
