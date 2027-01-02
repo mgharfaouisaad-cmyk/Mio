@@ -70,9 +70,8 @@ assert.match(knowledgeApi, /from\(["\x27](?:dossiers|memories|sources|documents|
 assert.doesNotMatch(knowledgeApi, /SERVICE_ROLE|service_role/i, "knowledge API must not use a privileged service role");
 const knowledgeComponent = await readFile(new URL("../src/components/mio/knowledge-workspace.tsx", import.meta.url), "utf8");
 assert.ok(knowledgeComponent.includes('fetch("/api/mio/knowledge"'), "knowledge workspace reads must use the same-origin server API");
-assert.ok(knowledgeComponent.indexOf("client.auth.onAuthStateChange") < knowledgeComponent.indexOf("client.auth.getUser"), "knowledge workspace must subscribe to the authoritative auth event before its fallback user lookup");
-assert.match(knowledgeComponent, /let sessionInitialized = false/, "knowledge workspace must track whether the initial session event has resolved");
-assert.match(knowledgeComponent, /if \(active && !sessionInitialized\) applySession/, "a stale getUser result must never overwrite a newer auth event");
+assert.match(knowledgeComponent, /client\.auth\.onAuthStateChange/, "knowledge workspace must use Supabase's initial session event");
+assert.doesNotMatch(knowledgeComponent, /client\.auth\.getUser\(/, "knowledge workspace must not race INITIAL_SESSION with a separate user lookup");
 assert.doesNotMatch(knowledgeComponent.slice(knowledgeComponent.indexOf("const load = useCallback"), knowledgeComponent.indexOf("  }, [userId, projectId, selectedDossierId]);")), /\.from\(/, "knowledge workspace load must not query Supabase tables in the browser");
 const clearPrivateStart = knowledgeComponent.indexOf("const clearPrivateData = useCallback");
 const clearPrivateEnd = knowledgeComponent.indexOf("const load = useCallback", clearPrivateStart);
@@ -123,9 +122,8 @@ assert.doesNotMatch(knowledgeComponent.slice(removeStart, removeEnd), /storage\.
 
 const workspacePage = await readFile(new URL("../src/app/mio/page.tsx", import.meta.url), "utf8");
 assert.match(workspacePage, /client\.auth\.onAuthStateChange/, "workspace account changes must invalidate previous private state");
-assert.ok(workspacePage.indexOf("client.auth.onAuthStateChange") < workspacePage.indexOf("client.auth.getUser"), "workspace must subscribe to the initial auth event before fallback identity lookup");
-assert.match(workspacePage, /let sessionInitialized = false/, "workspace must guard initial session resolution against stale auth lookups");
-assert.match(workspacePage, /if \(!sessionInitialized && result\.data\.user\) applyIdentity\(result\.data\.user\)/, "only a positive user lookup may resolve before INITIAL_SESSION; a null fallback must not reveal anonymous drafts");
+assert.doesNotMatch(workspacePage, /client\.auth\.getUser\(/, "workspace must not race INITIAL_SESSION with a separate user lookup");
+assert.match(workspacePage, /INITIAL_SESSION is the sole initial identity authority/, "workspace must wait for the authoritative initial session event before revealing local data");
 assert.match(workspacePage, /if \(previousUserId !== nextUserId\)/, "every account identity transition, including logout and first login, must reset the visible workspace");
 const identityHandlerStart = workspacePage.indexOf("const applyIdentity =");
 const identityHandlerEnd = workspacePage.indexOf("const { data: listener }", identityHandlerStart);
