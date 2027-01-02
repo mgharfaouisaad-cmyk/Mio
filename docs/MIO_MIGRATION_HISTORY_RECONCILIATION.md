@@ -31,3 +31,23 @@ Les fichiers 0003_mio_durable_conversations.sql et 0004_mio_request_idempotency.
 - Étape préalable : reconstruire un baseline canonique à partir des migrations distantes identifiées et de l'état réel mio, documenter les différences, puis faire vérifier les scripts statiques. Toute application distante restera une action séparée soumise à autorisation explicite.
 
 Aucune ligne métier n'a été lue ou modifiée. Aucune table, policy, extension, bucket ou migration n'a été créée ou appliquée. Aucun objet Benchmark ou EnterOS n'a été touché.
+
+## Inventaire structurel complémentaire
+
+Le relevé PostgreSQL des contraintes confirme :
+- clés primaires sur les dix tables ;
+- FK owner vers auth.users ;
+- FK composites owner/project pour activity, conversations, documents, dossiers, memories, sources et work_items ;
+- FK composites owner/source ou owner/dossier sur les objets concernés ;
+- FK composite conversation_messages → conversations avec cascade ;
+- contraintes CHECK sur statuts, types, tailles, protocoles d'URL, priorité et valeurs non vides ;
+- index uniques composites (id, owner_id) là où ils sont requis pour les FK d'appartenance, et index de lecture owner/project/status/updated_at ;
+- index unique partiel d'idempotence des messages utilisateur sur owner_id + metadata.request_id.
+
+Les triggers observés sont : mise à jour updated_at sur projects/dossiers/memories/profiles/work_items via mio.set_updated_at(), et mise à jour de conversations après insertion d'un message via mio.touch_conversation_updated_at(). Le journal activity est alimenté par les routes applicatives, pas par un trigger universel constaté dans cet inventaire.
+
+Les dix politiques RLS restent owner-scoped pour authenticated. Les tables conversations et conversation_messages ont leurs politiques dédiées ; activity distingue insert et select. Aucun rôle anon n'est inclus.
+
+## Limite de reconstruction
+
+Les relevés décrivent l'état actuel, mais ne prouvent pas l'historique de chaque contrainte ni les définitions exactes des migrations distantes. La reconstruction doit préserver l'état observé et être testée sur une base de test isolée avant toute application. Les fonctions/trigger, privilèges de schéma et grants doivent être comparés séparément ; ne pas inférer leur définition à partir du seul nom.
