@@ -42,20 +42,22 @@ export async function GET(request: Request) {
   const industryCode = new URL(request.url).searchParams.get("industry");
   if (!industryCode) {
     const summary = getBenchmarkCatalogSummary(catalog);
-    const sectors = catalog.taxonomy
-      .filter(node => node.active && node.nodeType === "sector")
+    const nodes = catalog.taxonomy
+      .filter(node => node.active)
       .sort((a, b) => a.sortOrder - b.sortOrder || a.code.localeCompare(b.code))
       .map(node => ({
         code: node.code,
         name: node.name,
+        nodeType: node.nodeType,
+        parentCode: catalog.taxonomy.find(parent => parent.sourceId === node.parentSourceId)?.code ?? null,
         localizedNames: node.localizedNames,
-        description: node.description,
+        mappedMetricCount: getBenchmarkMetricsForIndustry(catalog, node.code).length,
       }));
     return NextResponse.json({
       catalogVersion: catalog.catalogVersion,
       capturedAt: catalog.capturedAt,
       summary,
-      sectors,
+      nodes,
       methodologyApproved: (summary.ruleStatuses.approved ?? 0) > 0,
     }, { headers: privateHeaders });
   }
