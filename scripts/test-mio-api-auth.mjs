@@ -138,6 +138,8 @@ assert.match(localWorkspaceHelper, /snapshots\.slice\(-10\)/, "repeated anonymou
 assert.match(localWorkspaceHelper, /snapshot\.workspace === workspaceRaw/, "identical legacy snapshots must not be duplicated in the recovery archive");
 assert.match(workspacePage, /previewLegacyRecovery\(/, "legacy data must require an explicit preview before recovery");
 assert.match(workspacePage, /claimLegacyWorkspaceSnapshot\(/, "recovered legacy data must be claimed by the authenticated account after transfer");
+assert.match(workspacePage, /const recoveryComplete = result\.projectConflicts === 0[\s\S]*result\.entryConflicts === 0[\s\S]*result\.entriesWithMissingProject === 0/, "legacy archive can only be claimed after a conflict-free transfer");
+assert.match(workspacePage, /if \(legacyRecoverySource && ownerId && recoveryComplete\)/, "unresolved recovery conflicts must keep the archive available");
 
 
 assert.match(workspacePage, /if \(!authResolved\) return <main className="mio-shell">/, "workspace UI must remain hidden until authentication has resolved");
