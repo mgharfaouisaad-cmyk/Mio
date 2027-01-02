@@ -101,6 +101,7 @@ export function validateBenchmarkObservationSubmission({
   const dimensions = Object.fromEntries(
     Object.entries(suppliedDimensions)
       .filter(([key]) => requiredDimensions.includes(key))
+      .map(([key, value]) => [key, typeof value === "string" ? value.trim() : value])
       .sort(([a], [b]) => a.localeCompare(b)),
   );
 
@@ -114,7 +115,7 @@ export function validateBenchmarkObservationSubmission({
       sourceTitle: submission.sourceTitle.trim(),
       sourceUrl: submission.sourceUrl.trim(),
       dimensions,
-      dimensionKey: Object.entries(dimensions).map(([key, value]) => key + "=" + String(value).trim()).join("|"),
+      dimensionKey: JSON.stringify(dimensions),
       methodologyPending,
       aggregationConsent: participant.consentToAggregate === true,
       privacyThreshold,
