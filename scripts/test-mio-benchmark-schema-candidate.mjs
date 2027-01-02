@@ -11,10 +11,20 @@ const migration = await readFile(
 function hasBalancedSqlDelimiters(sql) {
   let inString = false;
   let inLineComment = false;
+  let dollarTag = null;
   let depth = 0;
   for (let index = 0; index < sql.length; index += 1) {
     const char = sql[index];
     const next = sql[index + 1];
+
+    if (dollarTag) {
+      if (sql.startsWith(dollarTag, index)) {
+        index += dollarTag.length - 1;
+        dollarTag = null;
+      }
+      continue;
+    }
+
     if (char === "\n") {
       inLineComment = false;
       continue;
@@ -24,6 +34,14 @@ function hasBalancedSqlDelimiters(sql) {
       inLineComment = true;
       index += 1;
       continue;
+    }
+    if (!inString && char === "$") {
+      const tag = sql.slice(index).match(/^\$(?:[A-Za-z_][A-Za-z0-9_]*)?\$/);
+      if (tag) {
+        dollarTag = tag[0];
+        index += dollarTag.length - 1;
+        continue;
+      }
     }
     if (char === "'") {
       if (inString && next === "'") {
@@ -40,7 +58,7 @@ function hasBalancedSqlDelimiters(sql) {
       if (depth < 0) return false;
     }
   }
-  return !inString && depth === 0;
+  return !inString && dollarTag === null && depth === 0;
 }
 
 const tables = [
