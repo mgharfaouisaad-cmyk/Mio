@@ -174,6 +174,9 @@ test("benchmark lifecycle state machines are enforced by invoker triggers", () =
   assert.match(migration, /benchmark_publication_artifact_not_ready/);
   assert.match(migration, /benchmark_study_publication_missing/);
   assert.match(migration, /benchmark_published_study_immutable/);
+  assert.match(migration, /mio_benchmark_reports_storage_path_ck/);
+  assert.match(migration, /owner_id::text \|\| '\/' \|\| study_id::text \|\| '\/' \|\| analysis_run_id::text/);
+  assert.match(migration, /mio_benchmark_reports_failed_cleanup_ck/);
 });
 
 test("aggregate cohort counts require distinct verified and consented subjects", () => {
