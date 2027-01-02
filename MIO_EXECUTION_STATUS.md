@@ -333,3 +333,13 @@ Cet addendum prévaut sur les anciens états CI et les sections historiques ci-d
 - Commit 1ab309b : alignement de la feuille de route avec l'Option B et correction de l'exemple .env ; deux workflows CI encore en cours au dernier contrôle, compilation de production en cours.
 - Le test authentifié réel avec deux sessions et le cycle Storage réel restent non exécutés. Aucun compte de test, fichier, enregistrement, DDL ou politique distante n'a été créé/modifié.
 - Aucun déploiement Production, aucune fusion, aucun appel IA payant. PR #16 toujours ouverte en brouillon.
+
+
+### Addendum — continuité automatique, 2 janvier 2027
+- Audit du parcours Mémoire/Dossier/Source : toutes les lectures et mutations passent par `/api/mio/knowledge`; le navigateur ne réalise pas de CRUD direct sur les tables. L'API vérifie l'origine, l'identité de session, les limites JSON, les propriétaires et les projets avant mutation.
+- Défaut corrigé : l'API acceptait une mémoire créée avec un contenu vide ou composé d'espaces, car le validateur commun autorisait les champs facultatifs vides. La création d'une mémoire exige désormais un contenu non vide côté serveur.
+- Tests ajoutés : contenu mémoire obligatoire, source liée appartenant au compte, respect du périmètre projet, mises à jour/suppressions filtrées par propriétaire.
+- Commits `aac57cf` et `7bf3749` : les deux workflows CI sont réussis sur les deux commits ; le build de production passe également.
+- HEAD actuel après vérification CI : `7bf3749fe377ed13ba6834cdfc7fb85288027707`. PR #16 toujours ouverte, brouillon et non fusionnée.
+- Les tests d'intégration avec deux sessions authentifiées distinctes ne peuvent pas être déclarés exécutés : aucun compte de test autorisé n'est disponible dans l'environnement courant. Aucun identifiant, mot de passe ou secret n'a été demandé ni ajouté.
+- Les migrations `0005` et le reste du schéma restent non appliqués à distance ; aucune modification des données ou Storage Supabase.
