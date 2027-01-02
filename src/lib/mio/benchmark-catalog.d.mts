@@ -113,3 +113,37 @@ export function getBenchmarkCatalogSummary(catalog: MioBenchmarkCatalogSnapshot)
   ruleStatuses: Record<string, number>;
   profileStatuses: Record<string, number>;
 };
+
+
+export function getBenchmarkCatalogContext(
+  catalog: MioBenchmarkCatalogSnapshot,
+  query: string,
+  metricLimit?: number,
+  industryLimit?: number
+): {
+  catalogVersion: string;
+  capturedAt: string;
+  summary: {
+    taxonomyNodes: number;
+    metrics: number;
+    categories: Record<string, number>;
+    ruleStatuses: Record<string, number>;
+    profileStatuses: Record<string, number>;
+  };
+  relevantIndustries: Array<{ code: string; name: string; nodeType: string }>;
+  relevantMetrics: Array<{
+    code: string;
+    name: string;
+    category: string;
+    formula: string | null;
+    unit: string;
+    direction: string;
+    comparisonRuleStatus: string;
+    activityProfiles: number;
+    approvedActivityProfiles: number;
+    availableForComparison: boolean;
+    minimumPrivacyThreshold: number;
+  }>;
+  scoringEnabledInMio: false;
+  limitations: string[];
+} | null;
