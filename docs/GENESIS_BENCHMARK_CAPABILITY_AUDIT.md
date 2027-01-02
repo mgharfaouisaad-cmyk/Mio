@@ -230,3 +230,31 @@ La donnée est un snapshot daté, pas une synchronisation automatique. Toute mis
 - Test synthétique isolé : une règle/profil entièrement approuvés et des dimensions fournies passent uniquement le contrôle de définition, sans calculer de score ni prétendre qu'une cohorte réelle existe.
 - CI sur le HEAD `3fe85b9f68ccd2bcf510600f4c4e067916f379c8` : runs `53290587285` et `53290593245` réussis, typecheck, tous tests Mio/Benchmark et build Production.
 - Aucun score, percentile, agrégat, rapport ou donnée d'entreprise créé ; aucune mutation Supabase et aucun appel au moteur Benchmark historique.
+
+
+## 16. Workflow de consentement, collecte et écart entre catalogue et moteur — 2 janvier 2027
+
+### Contrôles participant confirmés
+- La réponse à une invitation est à usage unique : jeton d'invitation haché SHA-256, expiration, révocation et contrôle de réponse antérieure.
+- Participation et consentement à l'agrégation sont deux choix distincts. Le trigger `pilot_capture_invitation_consent` crée un enregistrement versionné dans `pilot_consent_records` (version, acceptation de participation, consentement agrégé, date).
+- Le jeton d'accès portail est aléatoire, stocké sous forme de hash, révocable et expirant après 30 jours.
+- Le contexte et la soumission portail exigent invitation acceptée, participant actif/terminé, étude en collecte et jeton valide.
+- La soumission exige une valeur numérique, une période valide, un titre de source et une URL HTTP(S) ; l'observation est créée en `unverified`.
+- La revue exige une décision verified/rejected et une note d'au moins 12 caractères ; la vérification positive exige un titre et une URL de source.
+
+### Écart majeur : mappings/profils non appliqués par le moteur historique
+Lecture des corps SQL des fonctions dans le backend :
+- `benchmark_calculate_study`, `benchmark_score_study`, `benchmark_study_comparison_eligibility` et `benchmark_study_readiness` ne référencent ni `benchmark_industry_metric_map` ni `benchmark_activity_metric_profile`.
+- `benchmark_participant_portal_context` retourne tous les indicateurs numériques actifs ; `benchmark_submit_participant_observation` accepte tout indicateur numérique actif admissible. Aucun des deux ne filtre selon le mapping sectoriel ou le profil activité/métrique.
+- Le calcul utilise bien le matching hiérarchique pour le périmètre des entreprises, mais agrège par métrique soumise sans vérifier que cette métrique est mappée à l'activité du participant.
+- La garde de publication vérifie l'approbation d'une règle globale par métrique ; elle ne vérifie pas le profil méthodologique activité/métrique.
+- Ainsi, le référentiel de mapping et les profils d'activité sont présents dans la base et l'interface, mais ne sont pas des garde-fous effectifs du pipeline historique. Une métrique non mappée peut entrer dans la collecte et être calculée si sa règle globale satisfait la garde de publication.
+- `benchmark_study_readiness` conserve en plus l'égalité stricte secteur/activité déjà signalée, contrairement au matching hiérarchique des fonctions de calcul et d'éligibilité.
+
+### Décision d'architecture pour Mio
+- Le noyau Mio n'héritera pas de cette incohérence : seules les métriques mappées au nœud sectoriel sélectionné seront proposées.
+- L'éligibilité exigera à la fois une règle globale approuvée et un profil activité/métrique approuvé, avec dénominateur, normalisation, unité et période définis.
+- Le matching hiérarchique sera une fonction canonique commune au catalogue, au diagnostic et aux futurs calculs.
+- Le portail devra filtrer les métriques par étude/activité ; les consentements participation/agrégation resteront distincts et versionnés.
+- Les observations resteront non vérifiées jusqu'à revue ; aucune observation non vérifiée ou non consentie ne pourra alimenter une cohorte agrégée.
+- Aucun correctif n'a été appliqué au moteur historique ; les constats sont destinés à éviter leur reproduction dans Mio.
