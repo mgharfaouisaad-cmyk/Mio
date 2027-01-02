@@ -1,0 +1,120 @@
+# Mio — modèle de données Benchmark isolé
+
+Date : 2 janvier 2027  
+Statut : proposition de conception seulement ; aucune migration n'est appliquée.
+
+## 1. Périmètre
+
+Le catalogue Benchmark reste un snapshot public versionné embarqué dans Mio. Les études, invitations, entreprises participantes, observations, revues, agrégats, scores privés et rapports doivent être stockés uniquement dans le schéma `mio`, jamais dans les tables `public.benchmark_*` du projet partagé.
+
+Le modèle doit respecter les frontières actuelles de Mio :
+- chaque ligne métier porte `owner_id` ;
+- chaque ressource liée à un projet porte `project_id` nullable ;
+- les références de projet utilisent une FK composite `(project_id, owner_id) -> mio.projects(id, owner_id)` ;
+- RLS authentifié par propriétaire, avec contrôle explicite du projet dans les API ;
+- aucun accès direct au schéma `public` Benchmark, aucun service-role dans le navigateur.
+
+Audit du backend existant : 10 tables dans `mio`, toutes avec `owner_id`, 8 avec `project_id`, RLS activé sur les 10 ; les FK composites projet/propriétaire sont déjà le modèle de référence. Aucune table Benchmark n'existe encore dans `mio`.
+
+## 2. Entités proposées
+
+### `mio.benchmark_studies`
+- identité : `id`, `owner_id`, `project_id` nullable ;
+- définition : `name`, `description`, `catalog_version`, `industry_code`, `country_code`, `visibility` (`private|aggregated`) ;
+- période : `period_start`, `period_end`, `minimum_cohort_size` ;
+- cycle : `status` (`draft|collecting|analyzing|published|archived`), timestamps ;
+- invariants : dates valides, seuil non inférieur à 10 à l'exécution, transitions contrôlées par le service de domaine.
+
+### `mio.benchmark_subjects`
+- organisation participante gérée par le propriétaire de l'étude : `id`, `owner_id`, `name`, `industry_code`, `country_code`, `size_band`, `currency` ;
+- ne pas stocker de contact personnel dans cette table ;
+- conserver les informations d'identité séparées des agrégats et des rapports publics.
+
+### `mio.benchmark_study_subjects`
+- lien étude/organisation : `id`, `owner_id`, `study_id`, `subject_id` ;
+- statut : `invited|active|completed|withdrawn` ;
+- consentements distincts : `participation_consent_status`, `consent_to_aggregate`, `consent_version`, timestamps ;
+- invitation : hash du jeton, expiration, utilisation et révocation ; jamais le jeton brut en base ;
+- unicité `(study_id, subject_id)` et FKs composites portant `owner_id`.
+
+### `mio.benchmark_observations`
+- rattachement : `owner_id`, `study_id`, `study_subject_id`, `metric_code`, `catalog_version`, `metric_definition_version` ;
+- mesure : `numeric_value`, `period_start`, `period_end`, `dimensions jsonb`, `dimension_key` canonique ;
+- preuve : `source_title`, `source_url` (URL déclarative, jamais récupérée automatiquement) ;
+- revue : `verification_status` (`unverified|verified|rejected`), note, reviewer, date ;
+- unicité logique par étude/participant/métrique/période/dimension ; empêcher les doublons de mesure ;
+- toute modification après vérification doit invalider la revue ou être interdite.
+
+### `mio.benchmark_analysis_runs`
+- une analyse immuable par tentative : `owner_id`, `study_id`, `run_id`, `input_fingerprint`, `status`, `methodology_versions jsonb`, compteurs ;
+- le fingerprint couvre les observations éligibles, consentements, définitions et versions de méthodes ;
+- une nouvelle entrée de données ou revue crée un nouveau run, ne réécrit pas l'ancien.
+
+### `mio.benchmark_aggregate_slices`
+- sorties uniquement agrégées : métrique, période, dimensions, secteur/pays/taille/devise, cohorte distincte, moyenne, médiane, P25/P75/P90, écart-type ;
+- stocker la version d'agrégation, l'état draft/published et le run source ;
+- refuser la publication si la règle globale et le profil activité/métrique ne sont pas approuvés ou si le seuil distinct n'est pas atteint ;
+- ne jamais inclure noms, emails, IDs de sujets, URLs de preuve ou valeurs individuelles.
+
+### `mio.benchmark_subject_scores`
+- scores individuels strictement privés, visibles uniquement par le propriétaire de l'étude ;
+- FK vers le run et le sujet, versions de scoring et de catalogue ;
+- jamais exposés dans les agrégats ou dans une API publique ;
+- ne pas activer avant validation de la méthode de score.
+
+### `mio.benchmark_reports`
+- un rapport par run : `owner_id`, `study_id`, `run_id`, `input_fingerprint`, `status`, `storage_path`, `checksum`, erreurs expurgées ;
+- bucket privé dédié, chemin incluant owner/study/run, taille/MIME limités ;
+- un rapport completed doit avoir artefact et checksum ; un artefact partiel doit être réconcilié avant retry.
+
+### `mio.benchmark_publications`
+- journal d'idempotence : `owner_id`, `study_id`, `run_id`, `input_fingerprint`, `idempotency_key_hash`, état, rapport et agrégats associés ;
+- contrainte unique sur propriétaire/étude/clé ;
+- finalisation publication et changement de statut dans une transaction atomique ;
+- replay de même clé + fingerprint renvoie le résultat déjà publié ; autre fingerprint = conflit.
+
+## 3. Sécurité et isolation
+
+- RLS activé sur chaque table, politiques `authenticated` owner-scoped ; aucune policy `anon`.
+- FKs composites avec `owner_id` sur toutes les relations métier afin qu'une ligne ne puisse référencer l'étude ou le sujet d'un autre propriétaire.
+- `project_id` est nullable, mais s'il est renseigné, le projet doit appartenir au même propriétaire.
+- Les routes utilisent la session Supabase serveur, récupèrent `auth.getUser()`, imposent l'origine sur POST/PATCH/DELETE, vérifient le propriétaire et le projet dans chaque requête.
+- Les utilisateurs ne choisissent jamais `owner_id` ; il est dérivé de l'identité authentifiée.
+- Les jetons d'invitation sont générés aléatoirement, hachés avant stockage, à usage unique, expirables et révocables.
+- Aucun email personnel, token, source URL ou valeur individuelle ne figure dans les réponses agrégées.
+- Pas de RPC `SECURITY DEFINER` pour contourner RLS ; toute fonction privilégiée éventuelle devra faire l'objet d'un audit séparé.
+
+## 4. Transactions et concurrence
+
+1. Invitation : création participant + hash de jeton dans une transaction.
+2. Soumission : vérification statut/consentement/métrique/période, insertion idempotente de l'observation, audit.
+3. Revue : verrouiller l'observation, vérifier reviewer/état courant, écrire décision et note dans la même transaction.
+4. Analyse : figer l'input fingerprint et les versions ; calculer uniquement sur observations vérifiées et consentements valides.
+5. Agrégation : créer les slices en draft, vérifier les seuils distincts et approbations ; pas de publication partielle.
+6. Rapport : génération retryable par run/fingerprint, checksum obligatoire.
+7. Publication : verrouiller l'étude et la clé d'idempotence ; vérifier rapport + agrégats ; passer à published atomiquement.
+
+Les retries ne doivent jamais recalculer silencieusement un run déjà publié. Les erreurs doivent laisser l'étude dans un état reprenable.
+
+## 5. Index à prévoir
+
+- `benchmark_studies(owner_id, project_id, status, updated_at desc)` ;
+- `benchmark_study_subjects(owner_id, study_id, participation_status)` ;
+- `benchmark_observations(owner_id, study_id, metric_code, period_start, period_end)` ;
+- index unique observation par participant/métrique/période/dimension ;
+- `benchmark_analysis_runs(owner_id, study_id, run_id)` unique ;
+- `benchmark_aggregate_slices(owner_id, study_id, run_id, status)` ;
+- `benchmark_reports(owner_id, study_id, run_id)` unique ;
+- `benchmark_publications(owner_id, study_id, idempotency_key_hash)` unique.
+
+## 6. Décisions à maintenir ouvertes
+
+- Les invitations et la saisie externe doivent-elles être accessibles via un portail sans compte Mio, ou exiger un compte participant ? Aucun choix n'est codé.
+- Le propriétaire d'étude reste-t-il seul reviewer, ou faut-il un rôle d'administrateur plateforme avec audit et séparation des tâches ?
+- La durée de conservation des observations et preuves doit être fixée avant collecte réelle.
+- La portée des projets Mio (étude personnelle ou étude partagée par une équipe) doit être tranchée avant d'ajouter un rôle collaborateur.
+- La méthode de normalisation de chaque métrique doit être approuvée par la gouvernance Benchmark ; aucune formule n'est inventée par Mio.
+
+## 7. État
+
+Ce document n'est pas une migration SQL. Aucun objet n'a été créé dans Supabase, aucune donnée n'a été écrite, aucun bucket n'a été créé. La suite sûre est de transformer ce modèle en migration locale candidate et en tests statiques RLS/FK, puis de faire relire les contrats avant toute demande d'autorisation d'application distante.
