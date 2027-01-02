@@ -73,3 +73,72 @@ export function evaluateBenchmarkObservationEligibility(input: {
   activityProfile: MioBenchmarkActivityProfile | null | undefined;
   industryNodes: MioBenchmarkIndustryNode[];
 }): { eligible: boolean; blockers: string[] };
+
+
+export type MioBenchmarkAggregateObservation = {
+  subjectId: string;
+  metricId: string;
+  periodStart: string;
+  periodEnd: string;
+  dimensionKey?: string | null;
+  industryId?: string | null;
+  countryCode?: string | null;
+  sizeBand?: string | null;
+  currency?: string | null;
+  numericValue: number;
+};
+
+export function benchmarkAggregateSlices(
+  observations: MioBenchmarkAggregateObservation[],
+  studyMinimumCohortSize: number | null | undefined,
+  metricMinimumSampleSize: number | null | undefined
+): {
+  privacyThreshold: number;
+  slicesWritten: number;
+  slicesBelowThreshold: number;
+  slices: Array<{
+    metricId: string;
+    periodStart: string;
+    periodEnd: string;
+    dimensionKey: string | null;
+    industryId: string | null;
+    countryCode: string | null;
+    sizeBand: string | null;
+    currency: string | null;
+    cohortSize: number;
+    mean: number;
+    median: number;
+    percentile25: number;
+    percentile75: number;
+    percentile90: number;
+    standardDeviation: number | null;
+    percentileMethod: "continuous";
+    methodologyVersion: "1.3";
+  }>;
+};
+
+export function benchmarkScorePeers(
+  observations: Array<{ subjectId: string; numericValue: number }>,
+  direction: "higher_is_better" | "lower_is_better" | "target_range",
+  options?: {
+    minimumCohortSize?: number;
+    metricMinimumSampleSize?: number;
+    targetMin?: number;
+    targetMax?: number;
+  }
+): {
+  eligible: boolean;
+  peerCount: number;
+  privacyThreshold: number;
+  scores: Array<{
+    subjectId: string;
+    observedValue: number;
+    peerCount: number;
+    percentileRank: number;
+    performanceScore: number | null;
+    comparisonMedian: number;
+    gapFromMedianPct: number | null;
+    metricDirection: "higher_is_better" | "lower_is_better" | "target_range";
+    methodologyVersion: "1.2";
+  }>;
+};
