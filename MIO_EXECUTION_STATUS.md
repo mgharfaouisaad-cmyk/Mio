@@ -583,3 +583,16 @@ Cet addendum prévaut sur les anciens états CI et les sections historiques ci-d
 - Contrat API documenté dans `docs/MIO_BENCHMARK_API_CONTRACT.md` : seul GET catalogue existe ; les routes de mutation restent absentes, les exigences owner/project, same-origin, idempotence et transactions sont définies.
 - Le modèle et les limites de la candidate sont documentés dans `docs/MIO_BENCHMARK_DATA_MODEL.md` et `docs/GENESIS_BENCHMARK_CAPABILITY_AUDIT.md`.
 - La candidate 0006 reste non appliquée ; l'historique de migrations local/distant reste à réconcilier avant toute application. Aucun objet ou donnée Benchmark/EnterOS modifié dans Supabase.
+
+
+### Addendum — fondation de persistance Benchmark en lecture seule, 2 janvier 2027
+- Migration candidate locale `supabase/mio/migrations/0006_mio_benchmark_foundation.sql` ajoutée : 9 tables owner-scoped (études, sujets, participants/consentements, observations, runs, agrégats, scores privés, rapports, publications).
+- FKs composites owner/project et owner/étude/sujet/run, RLS SELECT owner-scoped, contrainte cohortes >=10, SHA-256 hex pour fingerprints/checksums/jetons hachés, consentements distincts, revue des preuves, publication idempotente.
+- Audit de `pg_default_acl` : les nouvelles tables `mio` héritent de `authenticated=arwd`. Le candidat révoque explicitement INSERT/UPDATE/DELETE et accorde SELECT seulement. Aucun droit `anon`.
+- Réutilisation des triggers `mio.set_updated_at()` existants sur six tables mutables ; fonction vérifiée en lecture seule, SECURITY INVOKER et search_path vide.
+- Le candidat n'est pas production-ready : aucun chemin d'écriture transactionnel ni garde-fou DB complet pour les transitions/revues/publications. Il est marqué CANDIDATE ONLY et ne doit pas être appliqué.
+- Tests statiques `scripts/test-mio-benchmark-schema-candidate.mjs` ajoutés aux deux workflows CI. Les commits `7cf922d9e2fb1f5650f141229ad7586f80ed9eb5` (runs `53293355647`, `53293351592`) ont réussi les tests Benchmark et le build Production.
+- Le run suivant sur le HEAD documentaire `6b58917e5ae71c378bd1a9f0b553b6474271fbda` est encore en cours ; aucune validation n'est revendiquée pour ce HEAD.
+- Contrats API futurs documentés dans `docs/MIO_BENCHMARK_API_CONTRACT.md` : seule la route GET du catalogue est active ; toutes les mutations restent absentes.
+- Aucun objet de migration appliqué, aucune table créée, aucun DML, aucun bucket, aucune route mutation, aucun RPC Benchmark historique, aucun déploiement et aucune fusion.
+- Prochaine étape : terminer CI du HEAD courant, puis auditer et concevoir les mécanismes transactionnels d'écriture sans élargir les privilèges directs ; maintenir les gates méthodologiques en mode fail-closed.
