@@ -30,6 +30,8 @@ jobs:
         run: npm run test:mio-retrieval
       - name: Mio project-scope relation tests
         run: npm run test:mio-scope
+      - name: Mio Benchmark methodology and eligibility core tests
+        run: npm run test:mio-benchmark
       - name: Mio dedicated AI provider guard tests
         run: npm run test:mio-provider
       - name: Mio optimistic sync version tests
