@@ -5,8 +5,8 @@ import { getSupabaseServerClient } from "@/lib/supabase/server";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-type ProjectInput = { id: string; name: string; description: string; createdAt: string };
-type EntryInput = { id: string; projectId: string; kind: "task" | "note" | "decision"; title: string; body: string; done: boolean; createdAt: string; confidence?: string; source?: string; verification?: string; decisionStatus?: string };
+type ProjectInput = { id: string; name: string; description: string; createdAt: string; updatedAt?: string | null };
+type EntryInput = { id: string; projectId: string; kind: "task" | "note" | "decision"; title: string; body: string; done: boolean; createdAt: string; confidence?: string; source?: string; verification?: string; decisionStatus?: string; updatedAt?: string | null };
 const idPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const isRecord = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
 
@@ -40,8 +40,8 @@ export async function POST(request: Request) {
   const projects = parsed.value.projects;
   const entries = parsed.value.entries;
   if (!Array.isArray(projects) || !Array.isArray(entries) || projects.length > 200 || entries.length > 1000) return NextResponse.json({ error: "Lot de synchronisation invalide." }, { status: 400 });
-  const validProject = (x: unknown): x is ProjectInput => isRecord(x) && typeof x.id === "string" && idPattern.test(x.id) && typeof x.name === "string" && x.name.trim().length > 0 && x.name.length <= 240 && typeof x.description === "string" && x.description.length <= 12000 && typeof x.createdAt === "string";
-  const validEntry = (x: unknown): x is EntryInput => isRecord(x) && typeof x.id === "string" && idPattern.test(x.id) && typeof x.projectId === "string" && (x.projectId === "" || idPattern.test(x.projectId)) && ["task","note","decision"].includes(String(x.kind)) && typeof x.title === "string" && x.title.trim().length > 0 && x.title.length <= 240 && typeof x.body === "string" && x.body.length <= 12000 && typeof x.done === "boolean" && typeof x.createdAt === "string";
+  const validProject = (x: unknown): x is ProjectInput => isRecord(x) && typeof x.id === "string" && idPattern.test(x.id) && typeof x.name === "string" && x.name.trim().length > 0 && x.name.length <= 240 && typeof x.description === "string" && x.description.length <= 12000 && typeof x.createdAt === "string" && (x.updatedAt === undefined || x.updatedAt === null || typeof x.updatedAt === "string");
+  const validEntry = (x: unknown): x is EntryInput => isRecord(x) && typeof x.id === "string" && idPattern.test(x.id) && typeof x.projectId === "string" && (x.projectId === "" || idPattern.test(x.projectId)) && ["task","note","decision"].includes(String(x.kind)) && typeof x.title === "string" && x.title.trim().length > 0 && x.title.length <= 240 && typeof x.body === "string" && x.body.length <= 12000 && typeof x.done === "boolean" && typeof x.createdAt === "string" && (x.updatedAt === undefined || x.updatedAt === null || typeof x.updatedAt === "string");
   if (!projects.every(validProject) || !entries.every(validEntry)) return NextResponse.json({ error: "Enregistrements invalides." }, { status: 400 });
   const db = supabase.schema("mio");
   const mode = new URL(request.url).searchParams.get("mode");
@@ -97,6 +97,7 @@ export async function POST(request: Request) {
       const { error } = await db.from("projects").insert({ id: project.id, owner_id: user.id, name: project.name.trim(), description: project.description, status: "active", created_at: project.createdAt });
       if (error) return NextResponse.json({ error: error.code === "23505" ? "Conflit de synchronisation du projet. Recharge la mémoire cloud." : "Création du projet impossible." }, { status: error.code === "23505" ? 409 : 503 });
     } else {
+      if (project.updatedAt !== (current.updated_at ?? null)) return NextResponse.json({ error: "Conflit de synchronisation du projet. Recharge la mémoire cloud." }, { status: 409 });
       if (current.name === project.name.trim() && (current.description ?? "") === project.description) continue;
       let q = db.from("projects").update({ name: project.name.trim(), description: project.description, status: "active", updated_at: new Date().toISOString() }).eq("id", project.id).eq("owner_id", user.id);
       q = current.updated_at ? q.eq("updated_at", current.updated_at) : q.is("updated_at", null);
@@ -122,6 +123,7 @@ export async function POST(request: Request) {
       const { error } = await db.from("work_items").insert({ id: entry.id, owner_id: user.id, ...values, created_at: entry.createdAt });
       if (error) return NextResponse.json({ error: error.code === "23505" ? "Conflit de synchronisation de l’élément." : "Création de l’élément impossible." }, { status: error.code === "23505" ? 409 : 503 });
     } else {
+      if (entry.updatedAt !== (current.updated_at ?? null)) return NextResponse.json({ error: "Conflit de synchronisation de l’élément. Recharge la mémoire cloud." }, { status: 409 });
       const same = current.project_id === values.project_id && current.kind === values.kind && current.title === values.title && (current.content ?? "") === values.content && current.status === values.status && JSON.stringify(current.metadata ?? {}) === JSON.stringify(metadata);
       if (same) continue;
       let q = db.from("work_items").update(values).eq("id", entry.id).eq("owner_id", user.id);
