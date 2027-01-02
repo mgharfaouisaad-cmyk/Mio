@@ -354,3 +354,21 @@ Lecture de la fonction Edge active `genesis-benchmark-publish` v2 (JWT requis) e
 Conséquence : le pipeline historique couple trop tôt l'état publié à l'agrégation, avant la disponibilité du rapport. Le contrat Mio sépare analyse, rapport et publication : rapport retryable tant que l'étude reste analyzing, même run et même fingerprint, checksum obligatoire, nettoyage des artefacts partiels, puis publication finale idempotente.
 
 Aucun déploiement, aucun appel de l'Edge, aucun RPC métier, aucune suppression/recréation d'agrégat et aucune modification Supabase n'a été effectué pendant cet audit.
+
+
+## 12. Frontière de persistance Mio — audit du 2 janvier 2027
+
+Inspection en lecture seule du schéma `mio` dans Supabase :
+- 10 tables existantes ; toutes portent `owner_id`, 8 portent `project_id` nullable ; RLS est activé sur les 10.
+- Les relations projet utilisent déjà des FKs composites `(project_id, owner_id) -> mio.projects(id, owner_id)`, ce qui empêche une ressource d'un propriétaire de se rattacher au projet d'un autre.
+- Aucune table Benchmark n'existe dans `mio`. Le snapshot JSON versionné est donc la seule donnée Benchmark locale actuellement consommée par Mio.
+- Les politiques RLS existantes sont majoritairement owner-scoped pour `authenticated`, sans politique `anon` relevée dans l'inventaire.
+
+Conséquence :
+- ne pas réutiliser les tables `public.benchmark_*` ;
+- créer les futurs objets uniquement dans `mio`, tous avec `owner_id` et FK composites owner/project ;
+- séparer identité des entreprises, consentements, observations, agrégats, scores privés et rapports ;
+- ne pas activer d'invitation publique ou de portail externe tant que le choix compte participant vs jeton d'invitation n'est pas tranché ;
+- ne pas appliquer de migration tant que le modèle et la politique de conservation/revue ne sont pas validés.
+
+La proposition détaillée est dans `docs/MIO_BENCHMARK_DATA_MODEL.md`. Elle est documentaire uniquement et ne crée aucun objet.
