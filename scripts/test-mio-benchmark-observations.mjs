@@ -144,6 +144,18 @@ test("submission validates study state, country, dates, source and dimensions", 
     submission: { ...validInput.submission, dimensions: { ...validInput.submission.dimensions, email: "private@example.org" } },
   });
   assert.ok(unexpectedDimension.blockers.some(item => item.startsWith("unexpected_dimensions:")));
+
+  const blankDimension = validateBenchmarkObservationSubmission({
+    ...validInput,
+    submission: { ...validInput.submission, dimensions: { ...validInput.submission.dimensions, period: "   " } },
+  });
+  assert.ok(blankDimension.blockers.includes("dimension_missing:period"));
+
+  const invalidStudyPeriod = validateBenchmarkObservationSubmission({
+    ...validInput,
+    study: { ...validInput.study, periodStart: "2026-02-30" },
+  });
+  assert.ok(invalidStudyPeriod.blockers.includes("study_period_invalid"));
 });
 
 test("submission is blocked outside collection or without an activity profile/rule", () => {
