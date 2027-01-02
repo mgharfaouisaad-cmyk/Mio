@@ -58,7 +58,7 @@ export function evaluateBenchmarkPublicationReadiness({
     && nonEmpty(report?.artifactId)
     && nonEmpty(report?.checksum);
 
-  if (reportStatus === "completed" && !reportRunMatches) blockers.push("report_analysis_run_mismatch");
+  if (report?.runId && !reportRunMatches) blockers.push("report_analysis_run_mismatch");
   if (reportStatus === "completed" && !nonEmpty(report?.artifactId)) blockers.push("report_artifact_missing");
   if (reportStatus === "completed" && !nonEmpty(report?.checksum)) blockers.push("report_checksum_missing");
 
