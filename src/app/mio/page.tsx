@@ -5,6 +5,7 @@ import { Activity, BrainCircuit, Check, CircleHelp, FolderKanban, Plus, Search, 
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import type { AuthChangeEvent, Session } from "@supabase/supabase-js";
 import { loadMioCloudWorkspace, saveMioWorkspaceToCloud, previewMioWorkspaceTransfer, transferMioWorkspaceWithoutOverwrite, deleteMioCloudEntry, deleteMioCloudProject, type MioTransferPreview } from "@/lib/mio/repository";
+import { appendLegacyWorkspaceSnapshot, parseLegacyWorkspaceArchive, claimLegacyWorkspaceSnapshot, type LegacyWorkspaceSnapshot } from "@/lib/mio/local-workspace.mjs";
 
 type Project = { id: string; name: string; description: string; createdAt: string };
 type Entry = { id: string; projectId: string; kind: "task" | "note" | "decision"; title: string; body: string; done: boolean; createdAt: string; confidence?: "confirmed" | "probable" | "unverified"; source?: string; verification?: "verified" | "to_check" | "not_applicable"; decisionStatus?: "active" | "superseded" };
@@ -13,29 +14,12 @@ const PRESERVED_LOCAL_STORE = "mio-local-preserved-before-cloud-v1";
 const LEGACY_UNASSIGNED_STORE = "mio-legacy-unassigned-workspace-v1";
 function quarantineLegacyWorkspaceSnapshot() {
   try {
-    const raw = localStorage.getItem(STORE);
-    if (!raw) return;
-    const archivedRaw = localStorage.getItem(LEGACY_UNASSIGNED_STORE);
-    let snapshots: Array<{ capturedAt: string; workspace: string }> = [];
-    if (archivedRaw) {
-      try {
-        const archived = JSON.parse(archivedRaw) as { snapshots?: unknown; projects?: unknown };
-        if (Array.isArray(archived.snapshots)) {
-          snapshots = archived.snapshots.filter((item): item is { capturedAt: string; workspace: string } =>
-            Boolean(item && typeof item === "object"
-              && typeof (item as { capturedAt?: unknown }).capturedAt === "string"
-              && typeof (item as { workspace?: unknown }).workspace === "string")
-          );
-        } else if (Array.isArray(archived.projects)) {
-          // Preserve the first-format archive created by earlier versions.
-          snapshots.push({ capturedAt: "legacy", workspace: archivedRaw });
-        }
-      } catch { /* Keep an unreadable archive untouched; never overwrite it. */ return; }
-    }
-    if (snapshots.some(snapshot => snapshot.workspace === raw)) return;
-    snapshots.push({ capturedAt: new Date().toISOString(), workspace: raw });
-    // Bound localStorage growth while retaining several recoverable anonymous drafts.
-    localStorage.setItem(LEGACY_UNASSIGNED_STORE, JSON.stringify({ version: 1, snapshots: snapshots.slice(-10) }));
+    const nextArchive = appendLegacyWorkspaceSnapshot(
+      localStorage.getItem(LEGACY_UNASSIGNED_STORE),
+      localStorage.getItem(STORE) ?? "",
+      new Date().toISOString(),
+    );
+    if (nextArchive) localStorage.setItem(LEGACY_UNASSIGNED_STORE, nextArchive);
   } catch {
     // Quarantine is best-effort; never block authentication or delete the source draft.
   }
@@ -79,6 +63,9 @@ export default function MioWorkspace() {
   const [cloudMessage, setCloudMessage] = useState("");
   const [transferPreview, setTransferPreview] = useState<MioTransferPreview | null>(null);
   const [localSnapshotAvailable, setLocalSnapshotAvailable] = useState(false);
+  const [legacyRecoverySnapshots, setLegacyRecoverySnapshots] = useState<LegacyWorkspaceSnapshot[]>([]);
+  const [legacyRecoverySource, setLegacyRecoverySource] = useState<LegacyWorkspaceSnapshot | null>(null);
+  const [selectedLegacySnapshotId, setSelectedLegacySnapshotId] = useState("");
   const skipNextCloudAutosave = useRef(false);
   const activeUserIdRef = useRef<string | null>(null);
   const [assistantDraft, setAssistantDraft] = useState("");
@@ -174,7 +161,16 @@ export default function MioWorkspace() {
         setCloudMessage(nextUserId ? "Changement de compte : espace isolé, chargement de la mémoire du nouveau compte." : "Déconnexion : les données privées restent dans la sauvegarde propre au compte.");
       }
       setAuthResolved(true);
-      if (session?.user) quarantineLegacyWorkspaceSnapshot();
+      if (session?.user) {
+        quarantineLegacyWorkspaceSnapshot();
+        setLegacyRecoverySnapshots(parseLegacyWorkspaceArchive(localStorage.getItem(LEGACY_UNASSIGNED_STORE), session.user.id));
+        setLegacyRecoverySource(null);
+        setSelectedLegacySnapshotId("");
+      } else {
+        setLegacyRecoverySnapshots([]);
+        setLegacyRecoverySource(null);
+        setSelectedLegacySnapshotId("");
+      }
       if (!session?.user) {
         assistantRequestRef.current?.abort();
         assistantRequestRef.current = null;
@@ -310,6 +306,9 @@ export default function MioWorkspace() {
     setEntries(seedEntries);
     setActive(seedProjects[0]?.id ?? "");
     setLocalSnapshotAvailable(false);
+    setLegacyRecoverySnapshots([]);
+    setLegacyRecoverySource(null);
+    setSelectedLegacySnapshotId("");
     setCloudConnected(false);
     setCloudEmpty(false);
     setTransferPreview(null);
@@ -344,6 +343,9 @@ export default function MioWorkspace() {
   }
 
   function getLocalTransferSource() {
+    if (legacyRecoverySource) {
+      return { projects: legacyRecoverySource.projects, entries: legacyRecoverySource.entries };
+    }
     if (localSnapshotAvailable) {
       const ownerId = authUser?.id;
       if (!ownerId) throw new Error("Connexion requise pour accéder à la copie locale préservée.");
@@ -354,6 +356,28 @@ export default function MioWorkspace() {
       return { projects: snapshot.projects, entries: snapshot.entries };
     }
     return { projects, entries };
+  }
+
+  async function previewLegacyRecovery(snapshotId: string) {
+    const snapshot = legacyRecoverySnapshots.find(item => item.id === snapshotId);
+    if (!snapshot) {
+      setCloudMessage("L’archive sélectionnée n’est plus disponible. Actualise l’espace puis réessaie.");
+      return;
+    }
+    setCloudBusy(true); setCloudMessage(""); setTransferPreview(null);
+    setLegacyRecoverySource(snapshot);
+    try {
+      const projectsToPreview = snapshot.projects.filter(project => !excludedSeedProjectIds.has(project.id));
+      const entriesToPreview = snapshot.entries.filter(entry =>
+        !excludedSeedEntryIds.has(entry.id) && !excludedSeedProjectIds.has(entry.projectId)
+      );
+      const preview = await previewMioWorkspaceTransfer(projectsToPreview, entriesToPreview);
+      setTransferPreview(preview);
+      setCloudMessage("Archive non attribuée prévisualisée. Rien n’a été transféré ni attribué à ce compte.");
+    } catch (error) {
+      setLegacyRecoverySource(null);
+      setCloudMessage(error instanceof Error ? error.message : "Prévisualisation de l’archive impossible.");
+    } finally { setCloudBusy(false); }
   }
 
   async function compareLocalToCloud() {
@@ -392,6 +416,16 @@ export default function MioWorkspace() {
       setProjects(cloud.projects); setEntries(cloud.entries);
       setActive(cloud.projects[0]?.id ?? "");
       setCloudConnected(true); setCloudEmpty(false);
+      if (legacyRecoverySource && ownerId) {
+        const archiveRaw = localStorage.getItem(LEGACY_UNASSIGNED_STORE);
+        const claimedArchive = claimLegacyWorkspaceSnapshot(
+          archiveRaw, legacyRecoverySource.workspaceRaw, ownerId, new Date().toISOString(),
+        );
+        if (claimedArchive) localStorage.setItem(LEGACY_UNASSIGNED_STORE, claimedArchive);
+        setLegacyRecoverySnapshots(parseLegacyWorkspaceArchive(localStorage.getItem(LEGACY_UNASSIGNED_STORE), ownerId));
+        setLegacyRecoverySource(null);
+        setSelectedLegacySnapshotId("");
+      }
       setTransferPreview(null);
       setCloudMessage(`Vérification cloud réussie : ${result.projectsSaved} projets et ${result.entriesSaved} éléments ajoutés ; ${result.projectsAlreadyPresent + result.entriesAlreadyPresent} déjà présents. Conflits non écrasés : ${result.projectConflicts + result.entryConflicts} ; éléments sans projet compatible : ${result.entriesWithMissingProject}.`);
     } catch (error) {
