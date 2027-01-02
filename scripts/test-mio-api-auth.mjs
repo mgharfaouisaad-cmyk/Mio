@@ -74,6 +74,12 @@ assert.ok(knowledgeComponent.indexOf("client.auth.onAuthStateChange") < knowledg
 assert.match(knowledgeComponent, /let sessionInitialized = false/, "knowledge workspace must track whether the initial session event has resolved");
 assert.match(knowledgeComponent, /if \(active && !sessionInitialized\) applySession/, "a stale getUser result must never overwrite a newer auth event");
 assert.doesNotMatch(knowledgeComponent.slice(knowledgeComponent.indexOf("const load = useCallback"), knowledgeComponent.indexOf("  }, [userId, projectId, selectedDossierId]);")), /\.from\(/, "knowledge workspace load must not query Supabase tables in the browser");
+const clearPrivateStart = knowledgeComponent.indexOf("const clearPrivateData = useCallback");
+const clearPrivateEnd = knowledgeComponent.indexOf("const load = useCallback", clearPrivateStart);
+const clearPrivateBody = knowledgeComponent.slice(clearPrivateStart, clearPrivateEnd);
+assert.match(clearPrivateBody, /loadGenerationRef\.current \+= 1/, "account changes must invalidate pending knowledge loads");
+assert.match(clearPrivateBody, /setProjects\(\[\]\)[\s\S]*setDossiers\(\[\]\)[\s\S]*setMemories\(\[\]\)[\s\S]*setSources\(\[\]\)[\s\S]*setDocuments\(\[\]\)[\s\S]*setWorkItems\(\[\]\)[\s\S]*setActivity\(\[\]\)/, "account changes must clear every private knowledge collection");
+assert.match(knowledgeComponent, /if \(result\.userId !== userId\)/, "knowledge responses must match the currently authenticated owner");
 
 assert.match(knowledgeApi, /export async function POST\(request: Request\)/, "knowledge writes must be handled by an API route");
 assert.match(knowledgeApi, /isMioSameOriginMutation\(request\)/, "knowledge writes must enforce same-origin checks");
