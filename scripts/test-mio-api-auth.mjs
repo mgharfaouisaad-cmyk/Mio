@@ -45,6 +45,15 @@ assert.match(workspaceApi, /current\.updated_at/, "workspace API must use optimi
 assert.match(workspaceApi, /export async function DELETE/, "workspace API must expose protected delete operations");
 assert.doesNotMatch(workspaceApi, /SUPABASE_SERVICE_ROLE_KEY|service_role/i, "workspace API must not use a service-role credential");
 
+const knowledgeApi = await readFile(new URL("knowledge/route.ts", root), "utf8");
+assert.match(knowledgeApi, /supabase\\.auth\\.getUser\\(\\)/, "knowledge API must authenticate on the server");
+assert.match(knowledgeApi, /\\.eq\\(["']owner_id["'],\\s*user\\.id\\)/, "knowledge API queries must be owner-scoped");
+assert.match(knowledgeApi, /from\\(["'](?:dossiers|memories|sources|documents|work_items|activity)["']\\)/, "knowledge API must read the private knowledge resources");
+assert.doesNotMatch(knowledgeApi, /SERVICE_ROLE|service_role/i, "knowledge API must not use a privileged service role");
+const knowledgeComponent = await readFile(new URL("../src/components/mio/knowledge-workspace.tsx", import.meta.url), "utf8");
+assert.match(knowledgeComponent, /fetch\\(["']\\/api\\/mio\\/knowledge["']/, "knowledge workspace reads must use the same-origin server API");
+assert.doesNotMatch(knowledgeComponent.slice(knowledgeComponent.indexOf("const load = useCallback"), knowledgeComponent.indexOf("  }, [userId, projectId, selectedDossierId]);")), /\\.from\\(/, "knowledge workspace load must not query Supabase tables in the browser");
+
 const workspacePage = await readFile(new URL("../src/app/mio/page.tsx", import.meta.url), "utf8");
 assert.match(workspacePage, /client\.auth\.onAuthStateChange/, "workspace account changes must invalidate previous private state");
 assert.match(workspacePage, /signInWithPassword/, "the existing Auth rollback path must remain available until private-session migration is proven");
