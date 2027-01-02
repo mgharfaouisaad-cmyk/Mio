@@ -171,6 +171,8 @@ test("aggregate cohort counts require distinct verified and consented subjects",
   assert.match(migration, /benchmark_publication_cohort_revalidation_failed/);
   assert.match(migration, /for update/);
   assert.match(migration, /benchmark_subject_profile_linked_immutable/);
+  assert.match(migration, /from mio\.benchmark_subjects subject[\s\S]*?for update/i);
+  assert.match(migration, /from mio\.benchmark_studies s[\s\S]*?for update/i);
   assert.match(migration, /references mio\.benchmark_subjects\(id, owner_id\) on delete restrict/);
   assert.doesNotMatch(migration, /create function mio\.count_benchmark_eligible_cohort/i);
 });
