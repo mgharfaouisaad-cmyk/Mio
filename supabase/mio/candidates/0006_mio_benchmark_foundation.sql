@@ -244,6 +244,7 @@ create table mio.benchmark_reports (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   constraint mio_benchmark_reports_id_study_owner_uq unique (id, study_id, owner_id),
+  constraint mio_benchmark_reports_id_run_study_owner_uq unique (id, analysis_run_id, study_id, owner_id),
   constraint mio_benchmark_reports_run_uq unique (analysis_run_id, owner_id),
   constraint mio_benchmark_reports_run_fk
     foreign key (analysis_run_id, study_id, owner_id)
@@ -278,8 +279,8 @@ create table mio.benchmark_publications (
     foreign key (analysis_run_id, study_id, owner_id)
     references mio.benchmark_analysis_runs(id, study_id, owner_id) on delete cascade,
   constraint mio_benchmark_publications_report_fk
-    foreign key (report_id, study_id, owner_id)
-    references mio.benchmark_reports(id, study_id, owner_id) on delete restrict,
+    foreign key (report_id, analysis_run_id, study_id, owner_id)
+    references mio.benchmark_reports(id, analysis_run_id, study_id, owner_id) on delete restrict,
   constraint mio_benchmark_publications_status_ck
     check (
       (status = 'published' and published_at is not null and report_id is not null)
