@@ -111,6 +111,7 @@ test("consent, evidence review, privacy and immutable artifact fingerprints are 
   assert.ok(migration.includes("unique (owner_id, study_id, idempotency_key_hash)"));
   assert.ok(migration.includes("create unique index mio_benchmark_observations_owner_request_uidx"));
   assert.ok(migration.includes("on mio.benchmark_observations(owner_id, request_id)"));
+  assert.match(migration, /mio_benchmark_observations_owner_request_uidx[\\s\\S]*?where request_id is not null/i);
 });
 
 
