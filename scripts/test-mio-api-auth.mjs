@@ -22,6 +22,19 @@ for (const route of protectedRoutes) {
   }
 }
 
+const conversationsApi = await readFile(new URL("conversations/route.ts", root), "utf8");
+assert.match(conversationsApi, /\.eq\(["']owner_id["'],\s*user\.id\)/, "conversation listing and lookup must be scoped to the authenticated owner");
+assert.match(conversationsApi, /conversation\.project_id !== expectedProjectId/, "thread reads must reject a mismatched active project");
+assert.match(conversationsApi, /\.eq\(["']conversation_id["'],\s*conversationId\)[\s\S]{0,120}\.eq\(["']owner_id["'],\s*user\.id\)/, "message history must be scoped to both thread and owner");
+assert.match(conversationsApi, /\.eq\(["']id["'],\s*projectId\)\.eq\(["']owner_id["'],\s*user\.id\)/, "new conversation creation must verify project ownership");
+
+const assistApi = await readFile(new URL("assist/route.ts", root), "utf8");
+assert.match(assistApi, /\.eq\(["']conversation_id["'],\s*conversation\.id\)\.eq\(["']owner_id["'],\s*user\.id\)/, "assistant context history must be scoped to the owned conversation");
+assert.match(assistApi, /conversation\.project_id !== requestedProjectId/, "assistant requests must match the conversation's project scope");
+assert.match(assistApi, /\.eq\(["']project_id["'],\s*contextProjectId\)\.eq\(["']owner_id["'],\s*user\.id\)/, "project memory retrieval must enforce project and owner scope");
+assert.match(assistApi, /contains\("metadata", \{ request_id: requestId \}\)/, "assistant retries must look up the existing owner-scoped request id");
+assert.match(assistApi, /in_reply_to_message_id: savedUserMessage\.id/, "assistant replies must be linked to the exact durable user turn");
+
 const connection = await readFile(new URL("connection/route.ts", root), "utf8");
 assert.match(connection, /authenticated:\s*false/, "the public connection probe must explicitly report an unauthenticated state");
 assert.doesNotMatch(connection, /user\.id|user\.email|service_role|SUPABASE_SERVICE_ROLE_KEY/i, "the public connection probe must not expose identity or privileged credentials");
