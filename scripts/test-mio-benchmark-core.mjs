@@ -291,7 +291,7 @@ test("target-range scoring is bounded and requires a valid range", () => {
     numericValue: 70 + index * 5,
   }));
   const result = benchmarkScorePeers(peers, "target_range", { targetMin: 90, targetMax: 100 });
-  assert.equal(result.scores.find(row => row.numericValue === 95)?.performanceScore, 100);
+  assert.equal(result.scores.find(row => row.observedValue === 95)?.performanceScore, 100);
   assert.ok(result.scores.every(row => row.performanceScore >= 0 && row.performanceScore <= 100));
   assert.throws(() => benchmarkScorePeers(peers, "target_range"), /target_range requires/);
 });
