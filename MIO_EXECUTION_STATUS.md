@@ -354,3 +354,15 @@ Cet addendum prévaut sur les anciens états CI et les sections historiques ci-d
 - CI vérifiée : les deux workflows des commits `d19cbca`, `fd8ce48`, `7934091` et `8ef5c71` sont réussis, compilation de production comprise.
 - HEAD code vérifié : `8ef5c710e8ba17be8428b8d5db67b5d27d882bda`. PR #16 toujours ouverte, brouillon et non fusionnée.
 - Le test d'intégration avec deux sessions Auth réelles et le test réel upload/download/delete Storage restent à réaliser dans un environnement de test autorisé. Aucune donnée distante, archive locale de l'utilisateur ou configuration Supabase n'a été modifiée.
+
+
+### Addendum — audit des capacités GENESIS Benchmark, 2 janvier 2027
+- Contrôle CI du commit documentaire précédent `ce3e7b5cd683d54fe7fa2ecbebe848729101d445` : les deux workflows `53285976165` et `53285971710` sont terminés avec succès.
+- PR #16 contrôlée : toujours `OPEN`, `DRAFT`, non fusionnée ; HEAD avant ce nouvel addendum : `ce3e7b5cd683d54fe7fa2ecbebe848729101d445`.
+- L'audit GitHub a identifié le code Benchmark sur la branche `main` du dépôt actuellement nommé `Mio`; la branche `mio-logical-isolation` conserve aussi des pages Benchmark, migrations publiques et une fonction Edge de publication. Cette présence legacy ne vaut pas autorisation de couplage.
+- Capacités identifiées dans le code : taxonomie ISIC Rev.4, catalogue de métriques et mappings, profils de comparabilité, programmes pilotes/invitations/consentements, portail participant à jeton, vérification des observations, matching hiérarchique, agrégation, scoring et rapports.
+- Les éléments consultés confirment un seuil pilote de 10 à 100 entreprises dans le SQL de programme ; les rapports exposent percentiles, scores, médiane, écarts et agrégats P25/P50/P75/P90.
+- Limite majeure : les migrations présentes ne contiennent pas toutes les définitions de base du moteur (calcul, scoring, readiness, génération de rapport). Certaines extensions patchent des fonctions existantes via `pg_get_functiondef` et remplacement de texte ; impossible de porter fidèlement les algorithmes à partir des seules pages et migrations visibles.
+- Audit documenté dans `docs/GENESIS_BENCHMARK_CAPABILITY_AUDIT.md`, commit `0bcbf2c7694fc6247a627f73516481a04ede7184`.
+- Aucun accès aux données métier, aucune exécution de RPC Benchmark, aucune modification de Supabase, aucune modification de Benchmark/EnterOS, aucun déploiement et aucune fusion.
+- Prochaine étape : récupérer en lecture seule les définitions SQL complètes et les versions de méthodologie du moteur Benchmark, puis inventorier chaque métrique et ses invariants avant tout portage. Les tests Auth/Storage Mio restent séparés et ne bloquent pas cette phase d'audit.
