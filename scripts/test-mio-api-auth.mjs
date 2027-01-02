@@ -215,6 +215,13 @@ assert.equal(wrongContentType.status, 415);
 console.log("Mio same-origin mutation and bounded JSON body regression tests passed.");
 
 
+
+const documentExtractApi = await readFile(new URL("documents/extract/route.ts", root), "utf8");
+assert.match(documentExtractApi, /pathParts\.length !== 3[\s\S]*pathParts\[0\] !== user\.id[\s\S]*pathParts\[1\] !== expectedFolder/, "document extraction must enforce the complete owner/project storage path");
+assert.match(documentExtractApi, /\^\[0-9a-f-\]\{36\}-\[A-Za-z0-9\._-\]\{1,140\}\$/, "document extraction must reject arbitrary object names outside the upload path contract");
+assert.match(documentExtractApi, /blob\.size !== size/, "document extraction must compare actual object size with the registered document size");
+assert.match(documentExtractApi, /blob\.type && blob\.type !== expectedMime/, "document extraction must reject a mismatched stored MIME type when Storage provides it");
+
 const documentApi = await readFile(new URL("documents/file/route.ts", root), "utf8");
 assert.match(documentApi, /createSignedUploadUrl\(path,\s*\{\s*upsert:\s*false\s*\}\)/, "document upload must use a one-time signed token without overwrite");
 assert.match(documentApi, /MAX_FILE_SIZE = 10 \* 1024 \* 1024/, "document upload must enforce the 10 MiB limit on the server");
