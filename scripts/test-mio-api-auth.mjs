@@ -234,6 +234,7 @@ assert.match(documentApi, /parts\[0\] !== ownerId/, "document storage paths must
 assert.match(documentApi, /parts\[1\] === \(projectId \|\| "unassigned"\)/, "document storage paths must be bound to the expected project folder");
 assert.match(documentApi, /\.eq\(["']owner_id["'],\s*user\.id\)[\s\S]{0,100}\.eq\(["']storage_path["'],\s*path\)/, "finalization retries must look up an existing document within the authenticated owner");
 assert.match(documentApi, /alreadyFinalized:\s*true/, "a lost finalize response must be safely retryable without duplicate metadata");
+assert.match(documentApi, /sourceCleanupError[\s\S]*sourceCleanupCompleted: !sourceCleanupError[\s\S]*temporaryFileCleanupRequired: true/, "document finalization must disclose whether the compensating source cleanup succeeded");
 assert.match(documentApi, /registeredDocument[\s\S]*if \(registeredDocument\)[\s\S]*status:\s*409[\s\S]*storage\.from\(BUCKET\)\.remove/, "abort must refuse to remove a file already registered as a document");
 assert.match(documentApi, /createSignedUrl\(document\.storage_path,\s*60\)/, "document downloads must use short-lived signed URLs");
 assert.match(documentApi, /\.eq\(["']id["'],\s*parsed\.value\.id\)\.eq\(["']owner_id["'],\s*user\.id\)/, "document deletion must only select a document owned by the authenticated user");
