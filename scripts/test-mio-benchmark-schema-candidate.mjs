@@ -171,6 +171,12 @@ test("aggregate cohort counts require distinct verified and consented subjects",
   assert.match(migration, /benchmark_publication_cohort_revalidation_failed/);
   assert.match(migration, /for update/);
   assert.match(migration, /benchmark_subject_profile_linked_immutable/);
+  assert.match(migration, /benchmark_participant_study_not_open/);
+  assert.match(migration, /benchmark_observation_participant_not_active_or_consented/);
+  assert.match(migration, /benchmark_run_study_not_analyzing/);
+  assert.match(migration, /benchmark_report_run_not_completed/);
+  assert.match(migration, /benchmark_aggregate_run_not_completed/);
+  assert.match(migration, /benchmark_publication_study_not_analyzing/);
   assert.match(migration, /from mio\.benchmark_subjects subject[\s\S]*?for update/i);
   assert.match(migration, /from mio\.benchmark_studies s[\s\S]*?for update/i);
   assert.match(migration, /references mio\.benchmark_subjects\(id, owner_id\) on delete restrict/);
