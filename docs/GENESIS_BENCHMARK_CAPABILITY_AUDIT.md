@@ -131,3 +131,14 @@ Les définitions ont été lues directement dans le projet Supabase partagé `th
 - Le readiness doit intégrer l'état d'approbation des règles de comparaison et exposer explicitement les métriques bloquées.
 - Le pipeline de publication doit être modélisé comme une opération récupérable/idempotente, avec états intermédiaires et identifiant de publication.
 - Aucune métrique ne doit être présentée comme prête à comparer tant que ses règles et profils méthodologiques ne sont pas validés.
+
+
+## 9. Audit du catalogue de métriques — 2 janvier 2027
+
+Lecture agrégée et lecture des définitions du catalogue global actif, sans accéder aux valeurs d'entreprises ou observations :
+- 62 métriques globales actives dans 8 catégories : clients (10), finance (15), opérations (19), personnes (1), productivité (5), qualité (6), risque (1), durabilité (5).
+- Le catalogue n'est donc pas limité à dix KPI génériques : il contient déjà des métriques spécialisées telles que réinscription et présence des élèves, ratio élèves/enseignant ETP, ADR/RevPAR et occupation hôtelière, rendement agricole, OEE industriel, délai de règlement des sinistres, intensité énergétique et hydrique, etc.
+- Les formules de base sont renseignées dans les métadonnées pour les métriques examinées ; les règles de comparaison actives ont toutefois `normalization_method='none'` et `denominator IS NULL`.
+- Le RPC `benchmark_metric_methodology_audit()` retourne : 62 métriques totales, 0 approuvée, 62 bloquées, 0 prête pour revue humaine. Bloqueurs : `denominator_missing` 62, `methodology_not_approved` 62, `normalization_not_defined_or_not_required` 62.
+- Les 119 profils activité/métrique sont également tous `pending_review`.
+- Interprétation : les définitions de KPI constituent une bonne base de catalogue, mais le moteur comparatif ne doit pas traiter ces métriques comme validées. Les dénominateurs, méthodes de normalisation, dimensions, périodes et règles d'approbation doivent être complétés/revus avant publication ou scoring exploitable.
