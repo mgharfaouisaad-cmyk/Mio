@@ -730,3 +730,13 @@ Cet addendum prévaut sur les anciens états CI et les sections historiques ci-d
 - La correction regex a donc été validée par les deux workflows sur le code et par les deux workflows sur le HEAD documentaire. Aucun échec résiduel sur ces HEADs.
 - Aucun DDL/DML distant, aucune migration candidate appliquée, aucune opération Storage, aucun accès aux observations Benchmark réelles, aucun déploiement ni merge. PR #16 toujours OPEN/DRAFT.
 - Prochaine étape : poursuivre la conception transactionnelle du cycle de vie Benchmark, avec priorité aux invariants d'écriture et à l'idempotence réelle avant d'ajouter une route.
+
+
+### Addendum — audit transactionnel du cycle de vie Benchmark, 2 janvier 2027
+- Contrôle des workflows sur HEAD `de0ac0de9f81813f45c90e60795bfdbdbdd0fef1` : Push run `53297179846` et PR run `53297183228` terminés avec conclusion `success`.
+- Vérification indépendante des références GitHub : branche `mio-logical-isolation` et PR #16 pointent toutes deux sur `de0ac0de9f81813f45c90e60795bfdbdbdd0fef1`; PR `open`, `draft=true`, `merged=false`, base `mio-core`.
+- Revue statique du candidat `supabase/mio/candidates/0006_mio_benchmark_foundation.sql`, du contrat API, de la route catalogue et des tests d'adaptateur : les neuf tables restent owner-scoped, RLS activée, SELECT-only pour authenticated et sans mutation distante.
+- Nouveaux blocages identifiés avant toute persistance : FK publication/rapport ne garantit pas le même analysis_run_id ; statuts sans machine à états ; seuils de cohorte non prouvés par des participants consentants/observations vérifiées ; règles temporelles de consentement/retrait incomplètes ; reviewer non autorisé non exclu par la FK seule ; immutabilité des runs et cohérence fingerprint/artefacts non garanties au niveau DB.
+- Rapport créé : `docs/MIO_BENCHMARK_TRANSACTIONAL_LIFECYCLE_AUDIT.md`, détaillant les invariants manquants, les transactions atomiques et les tests PostgreSQL requis.
+- Aucun endpoint de mutation ajouté, aucun SQL candidat modifié, aucune migration appliquée, aucun DDL/DML distant, aucune lecture de données Benchmark réelles, aucun changement de grants, aucun Storage, aucun déploiement et aucune fusion.
+- Prochaine étape : transformer les blocages B1–B7 en corrections du candidat SQL et tests statiques, puis mettre en place une validation PostgreSQL jetable/isolée avant de concevoir la première route transactionnelle. Ne pas utiliser le projet Supabase partagé pour les tests.
