@@ -75,7 +75,7 @@ test("valid pilot observation may be collected while methodology is pending but 
   assert.equal(result.normalized.methodologyPending, true);
   assert.equal(result.normalized.aggregationConsent, true);
   assert.equal(result.normalized.privacyThreshold, 10);
-  assert.equal(result.normalized.dimensionKey, "country_code=MA|industry_activity=activity-a|period=2026");
+  assert.equal(result.normalized.dimensionKey, JSON.stringify({ country_code: "MA", industry_activity: "activity-a", period: "2026" }));
 });
 
 test("participation consent is required, aggregation consent remains separate", () => {
