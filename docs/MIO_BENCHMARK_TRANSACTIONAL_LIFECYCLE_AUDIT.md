@@ -120,3 +120,16 @@ Le blocage B3 est partiellement réduit dans le candidat non appliqué :
 - aucun helper SQL exposant le nombre de participants n'est créé : le comptage reste dans des fonctions trigger, non appelables comme une fonction de lecture ordinaire.
 
 **Limites encore ouvertes :** le seuil d'échantillon spécifique à chaque métrique n'est pas stocké comme source DB vérifiable dans ce candidat ; le noyau méthodologique côté serveur doit toujours l'imposer à partir du catalogue approuvé. Les valeurs statistiques (moyenne/percentiles) restent calculées par le moteur de confiance et ne sont pas recalculées par ce trigger. Le retrait de consentement après publication nécessite une politique explicite de retrait/invalidation des agrégats et rapports déjà publiés ; cette politique n'est pas inventée ici. Les courses concurrentes, le comportement RLS et le SQL PL/pgSQL doivent être testés sur PostgreSQL jetable avant toute application réelle.
+
+
+## Addendum — finalisation des garde-fous d'insertion et d'empreinte de cohorte, 2 janvier 2027
+
+La machine à états B2 a également été renforcée sur les insertions : participants uniquement lorsque l'étude est `draft/collecting`, observations uniquement pendant `collecting` et pour un participant actif/terminé ayant accepté la participation, runs uniquement lorsque l'étude est `analyzing`, agrégats et rapports uniquement pour un run terminé avec fingerprint identique. Les publications initiales ne peuvent être créées que pour une étude en analyse. Le consentement à participer reste distinct du consentement à l'agrégation : un participant peut fournir une observation privée sans que celle-ci entre dans les cohortes publiques.
+
+La protection B3 conserve maintenant une empreinte de composition `cohort_fingerprint` calculée à partir des identifiants de sujets triés (MD5 utilisé comme checksum interne de dérive, pas comme secret ni comme mécanisme d'authentification). À l'insertion, le trigger calcule le nombre et l'empreinte ; sur une mise à jour, toute modification de composition impose une nouvelle analyse au lieu de modifier simplement le nombre d'une statistique devenue obsolète. La publication recalcule à nouveau nombre et empreinte. L'adaptateur de persistance valide et expose cette empreinte.
+
+Les tests statiques SQL ont été étendus pour reconnaître correctement les corps PL/pgSQL délimités par `$mio$`. Une tentative de modification de la colonne d'empreinte a révélé le comportement spécial de `$'` dans les chaînes de remplacement JavaScript ; le candidat a été réparé, la duplication retirée, les neuf tables et l'unique transaction vérifiées, puis les tests ont réussi. Cette correction est tracée dans le journal d'exécution.
+
+CI sur HEAD `e8d4b94b969c51ac01bce9c96c8e949d47691294` : Push run `53301734057` et PR run `53301739523` terminés avec succès, incluant les tests complets et le build Production. Cela ne remplace pas une exécution PostgreSQL réelle.
+
+Limites restantes inchangées : le seuil d'échantillon propre à chaque métrique doit encore être imposé par le moteur méthodologique de confiance ; les statistiques ne sont pas recalculées par les triggers ; le retrait de consentement après publication requiert une politique d'invalidation/retrait explicite ; les tests PostgreSQL, RLS multi-rôles et courses concurrentes restent à faire sur une base jetable.
