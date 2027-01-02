@@ -397,3 +397,16 @@ L'audit de `pg_default_acl` a relevé `authenticated=arwd` pour les nouvelles ta
 Le candidat `0006_mio_benchmark_foundation.sql` révoque explicitement INSERT/UPDATE/DELETE à `authenticated`, puis accorde SELECT seulement et définit des politiques owner-scoped SELECT sur les neuf tables. Aucun droit `anon`, aucune fonction SECURITY DEFINER et aucune écriture directe ne sont autorisés dans ce candidat.
 
 Cette décision maintient les nouvelles données Benchmark en lecture seule jusqu'à ce que les routes et transactions de mutation soient auditées. Le candidat n'est pas appliqué.
+
+
+## 22. Candidate de persistance Benchmark isolée — 2 janvier 2027
+
+La candidate `supabase/mio/migrations/0006_mio_benchmark_foundation.sql` définit neuf tables dans le schéma Mio : études, sujets, participations/consentements, observations, runs, agrégats, scores privés, rapports et publications idempotentes.
+
+Le contrôle des default privileges distants a révélé `authenticated=arwd` par défaut pour les nouvelles tables du schéma `mio`. La candidate révoque explicitement INSERT/UPDATE/DELETE pour authenticated et n'accorde que SELECT ; cela empêche l'auto-vérification des observations ou l'auto-publication via DML direct avant que les routes serveur transactionnelles et les contrôles de cycle de vie soient implémentés.
+
+La candidate ajoute les FK composites de propriétaire, les contraintes de consentement, l'unicité des observations, la validation de l'état de revue, le seuil minimum de dix sur agrégats et scores, les fingerprints SHA-256, le checksum SHA-256 des rapports terminés, les politiques RLS SELECT owner-scoped et les triggers updated_at basés sur la fonction Mio existante.
+
+Le test statique couvre les neuf tables, leurs RLS/policies, les relations owner, les droits read-only, les invariants critiques, l'équilibre des chaînes/parenthèses et le nombre de blocs transactionnels. Il ne prouve pas que le SQL a été exécuté par PostgreSQL.
+
+La candidate n'a pas été appliquée. La séquence locale des migrations demeure en divergence avec l'historique distant ; reconstruire le baseline reste obligatoire avant toute exécution, même sur Preview. Aucun objet Benchmark n'a été créé dans Supabase.
