@@ -27,6 +27,7 @@ export function validateBenchmarkObservationSubmission({
   participant,
   company,
   metric,
+  comparisonRule,
   activityProfile,
   industryNodes,
   submission,
@@ -39,6 +40,7 @@ export function validateBenchmarkObservationSubmission({
   if (!metric || metric.active !== true) blockers.push("metric_inactive_or_missing");
   if (metric && !NUMERIC_TYPES.has(metric.valueType)) blockers.push("metric_not_numeric");
   if (metric?.mapped !== true) blockers.push("metric_not_mapped_to_industry");
+  if (!comparisonRule) blockers.push("comparison_rule_missing");
   if (!activityProfile) blockers.push("activity_profile_missing");
   if (submission && (typeof submission.numericValue !== "number" || !Number.isFinite(submission.numericValue))) {
     blockers.push("numeric_value_required");
@@ -68,9 +70,10 @@ export function validateBenchmarkObservationSubmission({
     blockers.push("activity_profile_scope_mismatch");
   }
 
-  const requiredDimensions = Array.isArray(activityProfile?.requiredDimensions)
-    ? activityProfile.requiredDimensions.filter(value => typeof value === "string")
-    : [];
+  const requiredDimensions = [...new Set([
+    ...(Array.isArray(comparisonRule?.requiredDimensions) ? comparisonRule.requiredDimensions : []),
+    ...(Array.isArray(activityProfile?.requiredDimensions) ? activityProfile.requiredDimensions : []),
+  ].filter(value => typeof value === "string"))];
   const suppliedDimensions = submission?.dimensions && typeof submission.dimensions === "object"
     && !Array.isArray(submission.dimensions) ? submission.dimensions : {};
   for (const dimension of requiredDimensions) {
@@ -80,11 +83,11 @@ export function validateBenchmarkObservationSubmission({
   const unexpectedDimensions = Object.keys(suppliedDimensions).filter(key => !requiredDimensions.includes(key));
   if (unexpectedDimensions.length > 0) blockers.push("unexpected_dimensions:" + unexpectedDimensions.join(","));
 
-  const methodologyPending = metric?.globalRuleStatus !== "approved"
+  const methodologyPending = comparisonRule?.reviewStatus !== "approved"
     || activityProfile?.comparisonReviewStatus !== "approved";
   const privacyThreshold = getBenchmarkPrivacyThreshold(
     study?.minimumCohortSize ?? 0,
-    metric?.minimumSampleSize ?? 0,
+    Math.max(metric?.minimumSampleSize ?? 0, comparisonRule?.minimumSampleSize ?? 0, activityProfile?.minimumSampleSize ?? 0),
   );
   const dimensions = Object.fromEntries(
     Object.entries(suppliedDimensions)
