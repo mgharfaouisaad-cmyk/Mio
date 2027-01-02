@@ -71,19 +71,19 @@ for (const name of knowledgeWrites) {
 
 const documentFileApi = await readFile(new URL("../src/app/api/mio/documents/file/route.ts", import.meta.url), "utf8");
 assert.match(documentFileApi, /export async function POST\(request: Request\)/, "document uploads must use a server API");
-assert.match(documentFileApi, /request\.formData\(\)/, "document uploads must parse multipart data server-side");
-assert.match(documentFileApi, /file\.size > MAX_FILE_SIZE/, "document uploads must enforce the file size ceiling");
-assert.match(documentFileApi, /file\.type !== expectedMime/, "document uploads must validate the MIME type");
-assert.match(documentFileApi, /safeStoragePath\(document\.storage_path, user\.id\)/, "signed URL and delete operations must enforce owner-prefixed paths");
-assert.match(documentFileApi, /createSignedUrl\(document\.storage_path, 60\)/, "signed URLs must be short-lived and server-issued");
+assert.match(documentFileApi, /body\.action === "prepare"/, "document upload must begin with a server-authorized upload ticket");
+assert.match(documentFileApi, /createSignedUploadUrl\(path, \{ upsert: false \}\)/, "Storage uploads must use a scoped, non-overwriting signed grant");
+assert.match(documentFileApi, /body\.action !== "finalize"/, "document metadata must be finalized by the authenticated server");
+assert.match(documentFileApi, /safeStoragePath\(body\.path, user\.id, projectId\)/, "finalization must enforce owner and project-prefixed paths");
+assert.match(documentFileApi, /createSignedUrl\(document\.storage_path, 60\)/, "signed download URLs must be short-lived and server-issued");
 assert.match(documentFileApi, /export async function DELETE\(request: Request\)/, "document deletion must use a server API");
 assert.match(documentFileApi, /\.eq\(["\x27]owner_id["\x27],\s*user\.id\)/, "document operations must scope metadata to the authenticated owner");
 for (const name of ["uploadDocument", "openDocument"]) {
   const start = knowledgeComponent.indexOf("async function " + name + "(");
   const next = knowledgeComponent.indexOf("\n  async function ", start + 1);
   const body = knowledgeComponent.slice(start, next);
-  assert.doesNotMatch(body, /storage\.from\(/, name + " must not access Storage directly in the browser");
-}
+  if (name === "uploadDocument") assert.match(body, /uploadToSignedUrl\(/, "browser uploads must use a server-issued one-time token");
+  assert.doesNotMatch(body, /storage\.from\([^)]*\)\.upload\(/, name + " must not perform unrestricted browser uploads");
 const removeStart = knowledgeComponent.indexOf("async function removeRecord(");
 const removeEnd = knowledgeComponent.indexOf("\n  async function ", removeStart + 1);
 assert.doesNotMatch(knowledgeComponent.slice(removeStart, removeEnd), /storage\.from\(|db\.from\(["\x27]documents/, "document deletion must use the server API");
