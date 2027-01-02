@@ -133,3 +133,32 @@ Les tests statiques SQL ont été étendus pour reconnaître correctement les co
 CI sur HEAD `e8d4b94b969c51ac01bce9c96c8e949d47691294` : Push run `53301734057` et PR run `53301739523` terminés avec succès, incluant les tests complets et le build Production. Cela ne remplace pas une exécution PostgreSQL réelle.
 
 Limites restantes inchangées : le seuil d'échantillon propre à chaque métrique doit encore être imposé par le moteur méthodologique de confiance ; les statistiques ne sont pas recalculées par les triggers ; le retrait de consentement après publication requiert une politique d'invalidation/retrait explicite ; les tests PostgreSQL, RLS multi-rôles et courses concurrentes restent à faire sur une base jetable.
+
+
+## B4 — audit du consentement et des horodatages, 2 janvier 2027
+
+### État observé
+
+Le candidat sépare déjà `participation_consent_status` et `consent_to_aggregate`, ce qui est nécessaire : une personne peut participer et transmettre une preuve privée sans autoriser son inclusion dans une cohorte publique. Les observations ne sont éligibles à l'agrégation que si le participant est actif/terminé, avec consentement de participation accepté et consentement d'agrégation actif. L'insertion d'observation est maintenant bloquée après retrait.
+
+Les invariants temporels et l'historique de consentement restent incomplets :
+- `invited_at`, `accepted_at`, `withdrawn_at`, `invitation_expires_at` et `invitation_used_at` sont nullable et leurs relations temporelles ne sont pas imposées ;
+- le statut accepté exige une version de consentement, mais pas un `accepted_at` non nul ; le statut withdrawn n'exige pas de `withdrawn_at` non nul ;
+- l'état de consentement lui-même n'a pas encore sa machine à états : le contrôle actuel porte principalement sur `participation_status` ;
+- le hash d'invitation est unique, mais l'expiration, l'utilisation unique et l'impossibilité de réinitialiser `invitation_used_at` ne sont pas garanties par une transition DB ;
+- le booléen d'agrégation ne porte ni version propre, ni horodatage d'accord, ni horodatage de retrait ;
+- la publication revalide la cohorte au moment de publier, mais un retrait postérieur à une publication ne déclenche pas encore de rétractation/invalidation.
+
+### Proposition technique prudente
+
+1. Rendre les événements de consentement horodatés et versionnés séparément : participation acceptée/declinée/retirée ; agrégation accordée/retirée.
+2. Imposer les transitions : pending → accepted/declined/withdrawn ; accepted → withdrawn ; declined et withdrawn terminaux. Pour l'agrégation, false → true avec version/horodatage, true → false avec horodatage de retrait ; pas de réactivation silencieuse sans nouvel événement de consentement.
+3. Imposer les contraintes de temps : acceptation après invitation et avant expiration ; token utilisé une seule fois ; retrait après acceptation/invitation ; dates et statuts cohérents ; aucune observation nouvelle après retrait.
+4. Conserver les preuves de consentement comme événements auditables, sans exposer les tokens en clair.
+5. Au retrait, invalider toute analyse non publiée qui contient le participant et recalculer avant toute nouvelle publication.
+
+### Décision produit requise avant le schéma final
+
+Le comportement des agrégats et rapports **déjà publiés** après retrait doit être explicite. Recommandation de confidentialité : rétracter/invalider les publications concernées, recalculer sans le participant, puis republier uniquement si le seuil de cohorte reste atteint ; sinon retirer les résultats. Cette règle a un impact produit, contractuel et potentiellement légal : elle n'est pas appliquée automatiquement dans le candidat sans validation de la politique par le propriétaire du produit.
+
+Aucun changement de schéma n'a été fait pour ce lot B4 ; cette étape est une revue de décision. Elle évite d'encoder implicitement une règle de conservation ou de retrait qui n'a pas été validée.
