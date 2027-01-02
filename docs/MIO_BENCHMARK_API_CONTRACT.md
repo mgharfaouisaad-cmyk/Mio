@@ -47,7 +47,7 @@ Les politiques RLS restent une deuxième frontière, jamais remplacée par les f
 
 ## 4. Idempotence et concurrence
 
-- Les POST de soumission acceptent une clé de requête aléatoire ; même clé + même contenu = replay ; même clé + contenu différent = 409.
+- Les POST de soumission acceptent un `request_id` UUID aléatoire, unique à l'échelle du propriétaire (et non réutilisable entre ses études) ; même clé + même contenu normalisé = replay ; même clé + contenu différent = 409. La contrainte SQL est partielle (`request_id IS NOT NULL`) pour préserver la compatibilité des observations historiques/importées sans clé. Le serveur doit comparer le contenu normalisé de l'observation existante avant de confirmer un replay ; l'index unique seul ne prouve pas l'équivalence du contenu.
 - La contrainte unique d'observation protège le doublon participant/métrique/période/dimension.
 - Les transitions d'étude et la revue verrouillent la ligne courante et vérifient le statut attendu avant mutation.
 - Analyse : fingerprint SHA-256 hexadécimal calculé sur les observations éligibles, consentements, catalogue et méthodes ; un run terminé est immuable.
