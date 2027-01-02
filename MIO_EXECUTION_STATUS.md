@@ -625,3 +625,14 @@ Cet addendum prévaut sur les anciens états CI et les sections historiques ci-d
 - La candidate Benchmark reste non appliquée. Aucun DDL/DML Supabase, aucune modification de visibilité, aucun merge, aucun déploiement Production et aucune modification de ressources Benchmark/EnterOS.
 - Les workflows du HEAD observé après les derniers commits restent à vérifier avant de déclarer la CI verte. Les tests réels Auth/Storage multi-utilisateur restent non exécutés.
 - Prochaine étape : auditer les références historiques et dépendances des migrations Mio, reconstituer un baseline canonique reproductible sans toucher au distant, puis poursuivre l'audit systémique des API et des opérations documentaires.
+
+
+### Addendum — audit Supabase en lecture seule, 2 janvier 2027
+- Nouvel appel de lecture seule à Supabase : historique distant de 50 migrations, dont les six migrations Mio déjà documentées ; inventaire détaillé des dix tables du schéma `mio`, toutes RLS activées et zéro ligne au moment du relevé.
+- Les deux politiques RLS des conversations/messages déclenchent encore l'advisor `auth_rls_initplan`. La candidate locale 0005 propose le remplacement par `(select auth.uid())`, mais son application distante n'est pas confirmée. Aucune migration appliquée.
+- Les advisors Supabase signalent quatre fonctions SECURITY DEFINER accessibles à anon, sept accessibles à authenticated et la protection des mots de passe compromis désactivée. Les fonctions identifiées appartiennent à l'espace public partagé Benchmark/EnterOS ; aucun changement de privilège ou de configuration Auth n'a été effectué pour préserver les frontières inter-projets.
+- Les alertes nécessitent une revue individuelle des définitions, grants, search_path, contrôles de jetons et usages avant toute remédiation ; elles ne sont pas considérées comme preuve d'exploitation.
+- Documentation complémentaire ajoutée à `docs/MIO_MIGRATION_HISTORY_RECONCILIATION.md`, commit `c02bf43ba70c790855a9c1f6f188fbcada620cd6`.
+- La reconstruction du baseline canonique reste bloquée par l'absence des sources exactes de toutes les migrations distantes. Le schéma actuel ne suffit pas à reconstituer leur ordre et leur contenu.
+- Aucun DDL, DML, changement de privilège, changement Auth, changement de bucket, déploiement, merge ou modification des données Benchmark/EnterOS.
+- Prochaine étape : auditer les sources et dépendances des migrations Mio locales, puis construire un baseline reproductible testé sur une base isolée ; ne pas appliquer 0001–0005 au projet partagé.
