@@ -84,6 +84,7 @@ for (const name of ["uploadDocument", "openDocument"]) {
   const body = knowledgeComponent.slice(start, next);
   if (name === "uploadDocument") assert.match(body, /uploadToSignedUrl\(/, "browser uploads must use a server-issued one-time token");
   assert.doesNotMatch(body, /storage\.from\([^)]*\)\.upload\(/, name + " must not perform unrestricted browser uploads");
+}
 const removeStart = knowledgeComponent.indexOf("async function removeRecord(");
 const removeEnd = knowledgeComponent.indexOf("\n  async function ", removeStart + 1);
 assert.doesNotMatch(knowledgeComponent.slice(removeStart, removeEnd), /storage\.from\(|db\.from\(["\x27]documents/, "document deletion must use the server API");
