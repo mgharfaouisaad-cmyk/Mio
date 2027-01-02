@@ -179,3 +179,143 @@ export function evaluateBenchmarkObservationEligibility({
 
   return { eligible: blockers.length === 0, blockers: [...new Set(blockers)] };
 }
+
+
+function finiteNumber(value) {
+  return typeof value === "number" && Number.isFinite(value);
+}
+
+function continuousPercentile(sortedValues, fraction) {
+  if (sortedValues.length === 0) return null;
+  const position = (sortedValues.length - 1) * fraction;
+  const lowerIndex = Math.floor(position);
+  const upperIndex = Math.ceil(position);
+  if (lowerIndex === upperIndex) return sortedValues[lowerIndex];
+  const weight = position - lowerIndex;
+  return sortedValues[lowerIndex] * (1 - weight) + sortedValues[upperIndex] * weight;
+}
+
+function sampleStandardDeviation(values, mean) {
+  if (values.length < 2) return null;
+  const squared = values.reduce((sum, value) => sum + ((value - mean) ** 2), 0);
+  return Math.sqrt(squared / (values.length - 1));
+}
+
+/**
+ * Creates privacy-gated aggregate slices from already eligible observations.
+ * A subject may contribute only once to a given metric/period/dimension slice.
+ * No values are returned for cohorts below the privacy threshold.
+ */
+export function benchmarkAggregateSlices(observations, studyMinimumCohortSize, metricMinimumSampleSize) {
+  if (!Array.isArray(observations)) throw new TypeError("observations must be an array");
+  const threshold = getBenchmarkPrivacyThreshold(studyMinimumCohortSize, metricMinimumSampleSize);
+  const groups = new Map();
+
+  for (const row of observations) {
+    if (!row || !nonEmpty(row.subjectId) || !nonEmpty(row.metricId)
+      || !isIsoDate(row.periodStart) || !isIsoDate(row.periodEnd)
+      || row.periodStart > row.periodEnd || !finiteNumber(row.numericValue)) {
+      throw new TypeError("each observation must have a subject, metric, valid period and finite numeric value");
+    }
+    const keyParts = [
+      row.metricId, row.periodStart, row.periodEnd, row.dimensionKey ?? null,
+      row.industryId ?? null, row.countryCode ?? null, row.sizeBand ?? null, row.currency ?? null,
+    ];
+    const key = JSON.stringify(keyParts);
+    if (!groups.has(key)) groups.set(key, { keyParts, rows: [], subjects: new Set() });
+    const group = groups.get(key);
+    if (group.subjects.has(row.subjectId)) {
+      throw new RangeError("duplicate_subject_in_aggregate_slice");
+    }
+    group.subjects.add(row.subjectId);
+    group.rows.push(row);
+  }
+
+  const slices = [];
+  let slicesBelowThreshold = 0;
+  for (const group of groups.values()) {
+    const cohortSize = group.subjects.size;
+    if (cohortSize < threshold) {
+      slicesBelowThreshold += 1;
+      continue;
+    }
+    const values = group.rows.map(row => row.numericValue).sort((a, b) => a - b);
+    const mean = values.reduce((sum, value) => sum + value, 0) / values.length;
+    const [metricId, periodStart, periodEnd, dimensionKey, industryId, countryCode, sizeBand, currency] = group.keyParts;
+    slices.push({
+      metricId, periodStart, periodEnd, dimensionKey, industryId, countryCode, sizeBand, currency,
+      cohortSize,
+      mean,
+      median: continuousPercentile(values, 0.5),
+      percentile25: continuousPercentile(values, 0.25),
+      percentile75: continuousPercentile(values, 0.75),
+      percentile90: continuousPercentile(values, 0.9),
+      standardDeviation: sampleStandardDeviation(values, mean),
+      percentileMethod: "continuous",
+      methodologyVersion: "1.3",
+    });
+  }
+  return { privacyThreshold: threshold, slicesWritten: slices.length, slicesBelowThreshold, slices };
+}
+
+/**
+ * Scores one eligible peer slice using Benchmark scoring methodology 1.2.
+ * Percentile rank uses the first rank for ties, matching SQL percent_rank().
+ */
+export function benchmarkScorePeers(observations, direction, options = {}) {
+  if (!Array.isArray(observations) || observations.length === 0) {
+    throw new TypeError("observations must be a non-empty array");
+  }
+  if (!["higher_is_better", "lower_is_better", "target_range"].includes(direction)) {
+    throw new TypeError("unsupported metric direction");
+  }
+  const minimumCohortSize = getBenchmarkPrivacyThreshold(options.minimumCohortSize, options.metricMinimumSampleSize);
+  const seen = new Set();
+  const rows = observations.map(row => {
+    if (!row || !nonEmpty(row.subjectId) || !finiteNumber(row.numericValue)) {
+      throw new TypeError("each peer must have a subject and finite numeric value");
+    }
+    if (seen.has(row.subjectId)) throw new RangeError("duplicate_subject_in_score_slice");
+    seen.add(row.subjectId);
+    return { subjectId: row.subjectId, numericValue: row.numericValue };
+  });
+  if (rows.length < minimumCohortSize) {
+    return { eligible: false, peerCount: rows.length, privacyThreshold: minimumCohortSize, scores: [] };
+  }
+
+  const sorted = [...rows].sort((a, b) => a.numericValue - b.numericValue);
+  const median = continuousPercentile(sorted.map(row => row.numericValue), 0.5);
+  const targetMin = options.targetMin;
+  const targetMax = options.targetMax;
+  if (direction === "target_range"
+    && (!finiteNumber(targetMin) || !finiteNumber(targetMax) || targetMin > targetMax)) {
+    throw new TypeError("target_range requires finite targetMin and targetMax with targetMin <= targetMax");
+  }
+
+  const scores = rows.map(row => {
+    const firstRank = sorted.findIndex(peer => peer.numericValue === row.numericValue);
+    const ascendingPercentile = sorted.length <= 1 ? 0 : firstRank / (sorted.length - 1);
+    let performanceScore = null;
+    if (direction === "higher_is_better") performanceScore = ascendingPercentile * 100;
+    if (direction === "lower_is_better") performanceScore = (1 - ascendingPercentile) * 100;
+    if (direction === "target_range") {
+      const distance = row.numericValue < targetMin
+        ? targetMin - row.numericValue
+        : row.numericValue > targetMax ? row.numericValue - targetMax : 0;
+      const scale = Math.max(targetMax - targetMin, Math.abs(targetMin), Math.abs(targetMax), 1);
+      performanceScore = Math.max(0, 100 - (distance / scale) * 100);
+    }
+    return {
+      subjectId: row.subjectId,
+      observedValue: row.numericValue,
+      peerCount: rows.length,
+      percentileRank: (direction === "lower_is_better" ? 1 - ascendingPercentile : ascendingPercentile) * 100,
+      performanceScore,
+      comparisonMedian: median,
+      gapFromMedianPct: median === 0 ? null : ((row.numericValue - median) / Math.abs(median)) * 100,
+      metricDirection: direction,
+      methodologyVersion: "1.2",
+    };
+  });
+  return { eligible: true, peerCount: rows.length, privacyThreshold: minimumCohortSize, scores };
+}
