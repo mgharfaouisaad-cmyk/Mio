@@ -246,31 +246,13 @@ export default function MioWorkspace() {
     loadMioCloudWorkspace().then(({ projects: cloudProjects, entries: cloudEntries, hasCloudData }) => {
       if (cancelled) return;
       if (hasCloudData) {
-        // Preserve the pre-login local workspace before cloud data replaces the active view.
-        const preserveKey = preservedLocalStoreKey(authUser.id);
-        const alreadyPreserved = localStorage.getItem(preserveKey);
-        if (!alreadyPreserved) {
-          // Read the persisted browser snapshot rather than relying on a stale React closure.
-          const stored = null; // Shared anonymous drafts are never attributed to a signed-in owner.
-          const parsed = stored ? JSON.parse(stored) as { projects?: Project[]; entries?: Entry[]; active?: string; deletedSeedProjects?: string[]; deletedSeedEntries?: string[] } : {};
-          const localSnapshot = {
-            format: "mio-preserved-local-workspace",
-            savedAt: new Date().toISOString(),
-            projects: Array.isArray(parsed.projects) ? parsed.projects : projects,
-            entries: Array.isArray(parsed.entries) ? parsed.entries : entries,
-            active: parsed.active ?? active,
-            deletedSeedProjects: parsed.deletedSeedProjects ?? deletedSeedProjects,
-            deletedSeedEntries: parsed.deletedSeedEntries ?? deletedSeedEntries,
-          };
-          if (localSnapshot.projects.length || localSnapshot.entries.length) {
-            localStorage.setItem(preserveKey, JSON.stringify(localSnapshot));
-          }
-        }
-        setLocalSnapshotAvailable(Boolean(localStorage.getItem(preserveKey)));
+        // Only an existing owner-scoped snapshot may be offered for recovery.
+        // Anonymous shared drafts are unassigned and must never be attributed to this account.
+        setLocalSnapshotAvailable(Boolean(localStorage.getItem(preservedLocalStoreKey(authUser.id))));
         skipNextCloudAutosave.current = true;
         setProjects(cloudProjects); setEntries(cloudEntries); setActive(cloudProjects[0]?.id ?? "");
         setCloudConnected(true); setCloudEmpty(false);
-        setCloudMessage("Mémoire cloud chargée. La copie locale précédente est conservée séparément.");
+        setCloudMessage("Mémoire cloud chargée. Les données de ce compte sont isolées.");
       } else {
         setCloudEmpty(true);
         setCloudMessage("La base Mio est prête. Tes données locales attendent ton transfert explicite.");
