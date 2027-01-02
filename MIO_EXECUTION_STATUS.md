@@ -399,3 +399,14 @@ Cet addendum prévaut sur les anciens états CI et les sections historiques ci-d
 - Détails ajoutés à `docs/GENESIS_BENCHMARK_CAPABILITY_AUDIT.md`, commit `51d1cfba144b4f1da6ae789dbbe2967dcdcc77c0`.
 - Aucun enregistrement métier consulté ou modifié ; aucun DDL, appel de calcul, scoring ou publication.
 - Prochaine étape : définir les invariants métier et un moteur comparatif pur dans Mio, en commençant par le modèle typé de métrique, les unités, les dénominateurs, la normalisation et la couverture sectorielle ; ne pas activer de comparaison tant que les méthodes restent non approuvées.
+
+
+### Addendum — premier noyau Benchmark isolé dans Mio, 2 janvier 2027
+- Nouveau module pur `src/lib/mio/benchmark-core.mjs` et contrat TypeScript `benchmark-core.d.mts` : matching hiérarchique, seuil privacy minimum 10, comptage de sujets distincts, validation stricte de la méthodologie et éligibilité d'observation.
+- Tests `scripts/test-mio-benchmark-core.mjs` ajoutés au script npm et aux workflows CI. Cas couverts : arbre sectoriel, cycles/nœuds inactifs, seuils, déduplication, statut d'approbation, dénominateur/normalisation, consentement, vérification, dates, pays et périmètre activité.
+- Deux premiers runs ont échoué sur des problèmes de test/validation (profil activité absent des fixtures, expression régulière ISO trop échappée) ; corrections effectuées avant validation finale.
+- CI sur le HEAD code `166bccb36c34593ec535e5ec518c7115b9027bc7` : runs `53288860139` et `53288863978` tous deux réussis, typecheck, tests Mio existants, nouveau test Benchmark et build Production inclus.
+- Commit d'audit documentaire : `26838fc7bff9832fef1810344cfb46523983fb2e`.
+- Le noyau n'est pas encore connecté à l'interface, à une base, à une taxonomie persistante ou à un moteur de scoring ; aucune comparaison réelle ni publication n'est activée. Aucun appel de fonction Benchmark métier et aucune modification Supabase.
+- Les tests contrôlés Auth/Storage Mio restent un chantier distinct et ne bloquent pas le développement de cette capacité pure.
+- Prochaine étape : ajouter un modèle de données interne versionné pour taxonomie, métrique et profil méthodologique, puis tests de cohérence de mapping ; ne pas activer le scoring tant que les règles Benchmark ne sont pas approuvées.
