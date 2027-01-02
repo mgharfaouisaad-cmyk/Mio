@@ -10,6 +10,14 @@ const snapshot = await readFile(
   new URL("../src/lib/mio/benchmark/catalog-v1.json", import.meta.url),
   "utf8",
 );
+const page = await readFile(
+  new URL("../src/app/mio/benchmark/page.tsx", import.meta.url),
+  "utf8",
+);
+const workspace = await readFile(
+  new URL("../src/app/mio/page.tsx", import.meta.url),
+  "utf8",
+);
 
 test("Benchmark catalog API requires the authenticated Mio server session", () => {
   assert.match(route, /getSupabaseServerClient/);
@@ -39,4 +47,12 @@ test("Benchmark catalog API bounds and validates industry lookup codes", () => {
   assert.match(route, /\^\[a-z0-9\]\[a-z0-9_-\]\{0,99\}\$/i);
   assert.match(route, /status:\s*400/);
   assert.match(route, /status:\s*404/);
+});
+
+test("Benchmark explorer is reachable from Mio and does not present unapproved scores", () => {
+  assert.match(workspace, /href="\/mio\/benchmark"/);
+  assert.match(page, /Aucun score n'est calculé dans cette version de Mio/);
+  assert.match(page, /methodologyBlockers/);
+  assert.match(page, /availableForComparison/);
+  assert.doesNotMatch(page, /benchmark_score_study|benchmark_calculate_study|benchmark_generate_report/i);
 });
