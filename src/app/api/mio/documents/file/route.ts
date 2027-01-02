@@ -155,8 +155,15 @@ export async function POST(request: Request) {
     storage_path: path, filename, mime_type: expectedMime, size_bytes: Number(body.sizeBytes),
   }).select("id,filename,mime_type,size_bytes,storage_path,project_id,dossier_id,source_id,metadata").single();
   if (documentError || !document) {
-    await db.from("sources").delete().eq("id", source.id).eq("owner_id", user.id);
-    return NextResponse.json({ error: "Enregistrement du document impossible. Le fichier reste temporaire et peut être nettoyé." }, { status: 503 });
+    const { error: sourceCleanupError } = await db.from("sources").delete()
+      .eq("id", source.id).eq("owner_id", user.id);
+    return NextResponse.json({
+      error: sourceCleanupError
+        ? "Enregistrement du document impossible ; le nettoyage de la source associée a également échoué."
+        : "Enregistrement du document impossible. Le fichier reste temporaire et peut être nettoyé.",
+      sourceCleanupCompleted: !sourceCleanupError,
+      temporaryFileCleanupRequired: true,
+    }, { status: 503 });
   }
   const { error: activityError } = await db.from("activity").insert({
     owner_id: user.id, project_id: projectId, entity_type: "document", entity_id: document.id,
