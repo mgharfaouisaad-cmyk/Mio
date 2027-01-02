@@ -16,6 +16,13 @@ type ActivityRow = { id: number; project_id: string | null; entity_type: string;
 type Tab = "dossiers" | "memories" | "sources" | "documents";
 
 const BUCKET = "mio-private-documents";
+const MIME_BY_EXT: Record<string, string> = {
+  pdf: "application/pdf", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg",
+  webp: "image/webp", txt: "text/plain",
+  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+};
 
 
 export default function MioKnowledgeWorkspace() {
@@ -154,10 +161,13 @@ export default function MioKnowledgeWorkspace() {
     if (dossierId && (!selectedDossier || !isMioDossierLinkAllowed(selectedDossier.project_id, projectId || null))) {
       setError("Le dossier sélectionné doit appartenir au projet actif avant l'import du document."); return;
     }
+    const extension = file.name.split(".").pop()?.toLowerCase() ?? "";
+    const expectedMime = MIME_BY_EXT[extension];
+    if (!expectedMime || (file.type && file.type !== expectedMime)) { setError("Format ou type MIME non autorisé."); return; }
     setBusy(true); setError(""); setMessage("");
     let uploadPath = "";
     try {
-      const metadata = { filename: file.name, mimeType: file.type, sizeBytes: file.size, projectId: projectId || null, dossierId: dossierId || null };
+      const metadata = { filename: file.name, mimeType: expectedMime, sizeBytes: file.size, projectId: projectId || null, dossierId: dossierId || null };
       const prepareResponse = await fetch("/api/mio/documents/file", {
         method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "prepare", ...metadata }),
@@ -176,7 +186,6 @@ export default function MioKnowledgeWorkspace() {
       if (!finalizeResponse.ok || !finalized.document) throw new Error(finalized.error || "Finalisation du document impossible.");
       uploadPath = "";
       resetForm();
-      const extension = file.name.split(".").pop()?.toLowerCase() ?? "";
       if (["pdf", "txt", "docx", "xlsx", "pptx"].includes(extension)) {
         try {
           const extractionResponse = await fetch("/api/mio/documents/extract", {
