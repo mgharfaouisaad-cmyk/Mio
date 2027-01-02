@@ -8,11 +8,17 @@ const TRANSITIONS = {
   archived: new Set(),
 };
 
+function isIsoDate(value) {
+  if (typeof value !== "string" || !/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) return false;
+  const parsed = new Date(value + "T00:00:00.000Z");
+  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+}
+
 function isWithinStudyPeriod(observation, study) {
-  if (!observation.periodStart || !observation.periodEnd) return false;
+  if (!isIsoDate(observation.periodStart) || !isIsoDate(observation.periodEnd)) return false;
   if (observation.periodStart > observation.periodEnd) return false;
-  if (study.periodStart && observation.periodStart < study.periodStart) return false;
-  if (study.periodEnd && observation.periodEnd > study.periodEnd) return false;
+  if (study.periodStart && (!isIsoDate(study.periodStart) || observation.periodStart < study.periodStart)) return false;
+  if (study.periodEnd && (!isIsoDate(study.periodEnd) || observation.periodEnd > study.periodEnd)) return false;
   return true;
 }
 
@@ -130,6 +136,7 @@ export function evaluateBenchmarkStudyTransition({
       if (eligibleCohorts.length === 0) blockers.push("published_cohort_not_eligible");
       if (!reportReady || publishedAggregateCount < 1) blockers.push("published_aggregate_report_required");
     } else if (study.visibility === "private") {
+      if (verified.length === 0) blockers.push("private_report_requires_verified_observations");
       if (!privateReportReady) blockers.push("private_report_required");
     } else {
       blockers.push("study_visibility_invalid");
