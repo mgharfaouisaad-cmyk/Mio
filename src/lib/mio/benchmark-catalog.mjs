@@ -242,7 +242,8 @@ export function getBenchmarkCatalogContext(catalog, query, metricLimit = 8, indu
       comparisonRuleStatus: rule?.reviewStatus ?? "missing_rule",
       activityProfiles: profiles.length,
       approvedActivityProfiles: eligibleProfiles.length,
-      availableForComparison: eligibleProfiles.length > 0,
+      methodologyReady: eligibleProfiles.length > 0,
+      cohortVerified: false,
       minimumPrivacyThreshold: getBenchmarkPrivacyThreshold(
         0,
         Math.max(rule?.minimumSampleSize ?? 0, ...profiles.map(profile => profile.minimumSampleSize ?? 0)),
