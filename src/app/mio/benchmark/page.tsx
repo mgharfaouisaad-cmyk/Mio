@@ -15,7 +15,9 @@ type Industry = {
   code: string;
   name: string;
   nodeType: string;
+  parentCode: string | null;
   localizedNames: Record<string, string> | null;
+  mappedMetricCount: number;
 };
 
 type BenchmarkMetric = {
@@ -57,7 +59,9 @@ const directionLabels: Record<string, string> = {
 
 export default function MioBenchmarkPage() {
   const [summary, setSummary] = useState<CatalogSummary | null>(null);
-  const [sectors, setSectors] = useState<Industry[]>([]);
+  const [nodes, setNodes] = useState<Industry[]>([]);
+  const [catalogVersion, setCatalogVersion] = useState("");
+  const [capturedAt, setCapturedAt] = useState("");
   const [selectedIndustryCode, setSelectedIndustryCode] = useState("");
   const [industry, setIndustry] = useState<Industry | null>(null);
   const [metrics, setMetrics] = useState<BenchmarkMetric[]>([]);
@@ -80,9 +84,15 @@ export default function MioBenchmarkPage() {
         const result = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(typeof result.error === "string" ? result.error : "Catalogue Benchmark indisponible.");
         setSummary(result.summary ?? null);
-        setSectors(Array.isArray(result.sectors) ? result.sectors : []);
-        if (Array.isArray(result.sectors) && result.sectors.length > 0) {
-          setSelectedIndustryCode(current => current || result.sectors[0].code);
+        setCatalogVersion(typeof result.catalogVersion === "string" ? result.catalogVersion : "");
+        setCapturedAt(typeof result.capturedAt === "string" ? result.capturedAt : "");
+        const availableNodes = Array.isArray(result.nodes) ? result.nodes as Industry[] : [];
+        setNodes(availableNodes);
+        if (availableNodes.length > 0) {
+          const defaultNode = availableNodes.find(node => node.nodeType === "subsector" && node.mappedMetricCount > 0)
+            ?? availableNodes.find(node => node.nodeType === "sector")
+            ?? availableNodes[0];
+          setSelectedIndustryCode(current => current || defaultNode.code);
         }
       } catch (cause) {
         if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : "Lecture du catalogue impossible.");
@@ -99,6 +109,7 @@ export default function MioBenchmarkPage() {
     const controller = new AbortController();
     async function loadMetrics() {
       setLoadingMetrics(true);
+      setError("");
       try {
         const response = await fetch("/api/mio/benchmark/catalog?industry=" + encodeURIComponent(selectedIndustryCode), {
           credentials: "same-origin",
@@ -155,7 +166,7 @@ export default function MioBenchmarkPage() {
 
         <section style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))", gap: 12, marginBottom: 24 }}>
           {[
-            ["Nœuds sectoriels", summary?.taxonomyNodes ?? "—"],
+            ["Nœuds taxonomiques", summary?.taxonomyNodes ?? "—"],
             ["Indicateurs", summary?.metrics ?? "—"],
             ["Catégories", categoryCount || "—"],
             ["Règles en revue", pendingRules || 0],
@@ -174,19 +185,27 @@ export default function MioBenchmarkPage() {
               <p style={{ color: "#91a5be", fontSize: 12, margin: "6px 0 0" }}>Les métriques héritent des mappings du sous-secteur parent.</p>
             </div>
             <select
-              aria-label="Choisir un secteur"
+              aria-label="Choisir un niveau de taxonomie"
               value={selectedIndustryCode}
               onChange={event => setSelectedIndustryCode(event.target.value)}
-              disabled={loadingCatalog || sectors.length === 0}
-              style={{ minWidth: 260, maxWidth: "100%", padding: "11px 12px", borderRadius: 10, border: "1px solid rgba(159,181,214,.22)", background: "#091221", color: "#eef4ff" }}
+              disabled={loadingCatalog || nodes.length === 0}
+              style={{ minWidth: 280, maxWidth: "100%", padding: "11px 12px", borderRadius: 10, border: "1px solid rgba(159,181,214,.22)", background: "#091221", color: "#eef4ff" }}
             >
-              {sectors.map(sector => <option key={sector.code} value={sector.code}>{sector.name}</option>)}
+              {(["sector", "subsector", "activity"] as const).map(type => (
+                <optgroup key={type} label={type === "sector" ? "Secteurs" : type === "subsector" ? "Sous-secteurs" : "Activités"}>
+                  {nodes.filter(node => node.nodeType === type).map(node => (
+                    <option key={node.code} value={node.code}>
+                      {node.name}{node.mappedMetricCount > 0 ? ` · ${node.mappedMetricCount} KPI` : ""}
+                    </option>
+                  ))}
+                </optgroup>
+              ))}
             </select>
           </div>
 
           {loadingCatalog ? <p style={{ color: "#91a5be" }}>Chargement du catalogue…</p> : !summary ? <p style={{ color: "#91a5be" }}>Catalogue non disponible.</p> : (
             <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap", color: "#91a5be", fontSize: 12 }}>
-              <span>Version : {catalogVersionLabel(summary, sectors.length)}</span>
+              <span>Version : {catalogVersion || "non renseignée"} · capture {capturedAt || "—"}</span>
               <span>{industry ? industry.name : "Sélectionne un secteur pour voir ses indicateurs."}</span>
             </div>
           )}
@@ -246,6 +265,3 @@ export default function MioBenchmarkPage() {
   );
 }
 
-function catalogVersionLabel(summary: CatalogSummary, sectorCount: number) {
-  return `${summary.metrics} métriques · ${sectorCount} secteurs`;
-}
