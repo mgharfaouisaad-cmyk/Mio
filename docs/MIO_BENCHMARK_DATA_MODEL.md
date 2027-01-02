@@ -148,3 +148,10 @@ Garde-fous spécifiques à cette candidate :
 Le test statique `scripts/test-mio-benchmark-schema-candidate.mjs` vérifie la structure, l'isolation, les FKs, le RLS, la révocation des droits d'écriture, les contraintes critiques et l'équilibre lexical SQL. Ces tests statiques ne remplacent pas une exécution PostgreSQL sur une base de test isolée.
 
 **Important :** le fichier 0006 reste une candidate de conception, pas une migration autorisée. La divergence du baseline local/distant documentée dans `docs/MIO_MIGRATION_HISTORY_RECONCILIATION.md` doit être résolue avant toute application, même en environnement Preview.
+
+
+## 9. Horodatage et cycle de vie du candidat SQL
+
+Le candidat ajoute des triggers `BEFORE UPDATE` sur les six tables mutables qui portent `updated_at`, en réutilisant `mio.set_updated_at()`. La fonction existante a été lue en lecture seule : elle est invoker (pas SECURITY DEFINER), utilise un `search_path` vide et met `new.updated_at` à l'heure PostgreSQL.
+
+Les tables d'analyse, agrégats et scores sont des snapshots de run et ne possèdent pas de champ `updated_at`. Cela évite de suggérer qu'un résultat historique peut être modifié en place.
