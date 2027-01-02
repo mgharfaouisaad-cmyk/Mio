@@ -201,3 +201,24 @@ Nouvelle protection candidate : `storage_path` doit être exactement sous `owner
 - `methodology_versions` reste un objet JSON sans schéma canonique ni relation FK vers le catalogue versionné ; l'approbation méthodologique reste une décision du moteur de confiance.
 - La contrainte SQL ne vérifie pas que l'objet existe réellement dans Storage, ni que le checksum correspond aux octets stockés. Il faut une orchestration de type saga : objet temporaire privé, upload, relecture/recalcul checksum, finalisation transactionnelle du rapport, puis nettoyage/réconciliation des artefacts orphelins.
 - Aucun endpoint de génération/lecture de rapport ni test Storage E2E n'est ajouté ici. Les tests restent statiques ; la politique d'accès au bucket et la taille maximale des rapports doivent être confirmées dans la conception de l'API.
+
+
+## B7 — audit du périmètre projet/établissement, 2 janvier 2027
+
+### État observé
+
+Le candidat lie `benchmark_studies(project_id, owner_id)` à `mio.projects(id, owner_id)` par FK composite. Le mapper `mapBenchmarkStudyRow` exige un `projectId` attendu explicite et refuse une ligne dont le `project_id` diffère. Les enfants sont ensuite liés à l'étude par FK composite owner/study, ce qui empêche le mélange d'owners.
+
+Cela ne prouve pas qu'un projet est actif, ni que l'ID vient de la sélection active côté serveur. `project_id` reste nullable dans le candidat ; aucune route de création/lecture d'étude Benchmark n'existe encore. La route catalogue ne lit pas de projet. Il n'existe donc pas encore de vérification d'un projet actif avant la création d'une étude ou d'une mutation.
+
+La source de vérité du projet doit aussi être clarifiée avant une contrainte SQL supplémentaire : dans les migrations versionnées sous `supabase/mio/migrations`, `0001_genesis_core.sql` crée `public.gc_projects`, tandis que `0003_mio_durable_conversations.sql` référence `mio.projects`. Le chemin de migration canonique de la table `mio.projects` et de son éventuel statut actif n'est pas établi par ces fichiers. Cela concorde avec l'audit antérieur de réconciliation des migrations ; aucune table ou colonne de statut n'est inventée pour contourner cette incohérence.
+
+### Contrat requis pour la future API
+
+- Dériver l'owner de la session Supabase vérifiée ; ne jamais accepter `owner_id` du client.
+- Résoudre le projet actif depuis le contexte Mio serveur ou vérifier l'ID explicitement choisi par une requête owner-scoped contre la table canonique ; ne jamais déduire le projet d'un paramètre non vérifié.
+- Refuser la création si aucun projet actif n'existe lorsque la politique produit exige un projet ; retourner un code d'erreur explicite.
+- Figer `project_id` sur l'étude après sa création ; tous les endpoints utilisent l'étude et son projet comme périmètre, sans fallback vers un autre projet ou vers des données account-level.
+- Tester owner différent, projet inexistant, projet archivé/inactif, projet absent, étude d'un autre projet, changement de projet en cours de run et accès aux enfants hors étude.
+
+Aucune migration ni route n'est ajoutée tant que la table canonique `mio.projects` et sa règle d'activation ne sont pas réconciliées. Le mapper actuel reste une protection de lecture, pas une autorisation d'écriture.
