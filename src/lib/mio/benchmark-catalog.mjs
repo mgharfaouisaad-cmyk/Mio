@@ -1,3 +1,5 @@
+import { getMioQueryTerms, normalizeMioSearchText } from "./retrieval.mjs";
+
 function isArray(value) {
   return Array.isArray(value);
 }
@@ -149,5 +151,104 @@ export function getBenchmarkCatalogSummary(catalog) {
     categories: countBy(catalog.metrics, "category"),
     ruleStatuses: countBy(catalog.comparisonRules ?? [], "reviewStatus"),
     profileStatuses: countBy(catalog.activityProfiles ?? [], "comparisonReviewStatus"),
+  };
+}
+
+
+/**
+ * Build a small, query-relevant reference context for Mio. It contains only
+ * public catalogue definitions and review states, never participant or company data.
+ */
+export function getBenchmarkCatalogContext(catalog, query, metricLimit = 8, industryLimit = 4) {
+  if (!catalog || !isArray(catalog.metrics) || !isArray(catalog.taxonomy)) return null;
+  const normalizedQuery = normalizeMioSearchText(query);
+  const terms = getMioQueryTerms(query);
+  const explicitIntent = /benchmark|compar|kpi|indicateur|metrique|secteur|industrie|performance|score/.test(normalizedQuery);
+  if (!explicitIntent && terms.length === 0) return null;
+
+  const scoreText = value => {
+    const normalized = normalizeMioSearchText(value ?? "");
+    return terms.reduce((score, term) => score + (normalized.includes(term) ? 1 : 0), 0);
+  };
+
+  const rankedMetrics = catalog.metrics.map(metric => {
+    const rule = catalog.comparisonRules?.find(item => item.metricSourceId === metric.sourceId) ?? null;
+    const profiles = (catalog.activityProfiles ?? []).filter(item => item.metricSourceId === metric.sourceId);
+    const eligibleProfiles = profiles.filter(profile => evaluateBenchmarkMetricMethodology({
+      metric,
+      comparisonRule: rule,
+      activityProfile: {
+        activityId: profile.activitySourceId,
+        comparisonReviewStatus: profile.comparisonReviewStatus,
+        denominator: profile.denominator,
+        normalizationMethod: profile.normalizationMethod,
+        canonicalUnit: profile.canonicalUnit,
+        periodGranularity: profile.periodGranularity,
+        minimumSampleSize: profile.minimumSampleSize,
+      },
+    }).eligible);
+    const score = scoreText([
+      metric.code, metric.name, metric.category, metric.description, metric.unit,
+      metric.metadata?.formula,
+    ].join(" "));
+    return {
+      metric,
+      rule,
+      profiles,
+      eligibleProfiles,
+      score,
+    };
+  }).sort((a, b) => b.score - a.score || a.metric.code.localeCompare(b.metric.code));
+
+  const rankedIndustries = catalog.taxonomy.map(node => ({
+    node,
+    score: scoreText([node.code, node.name, node.description, node.localizedNames ? JSON.stringify(node.localizedNames) : ""].join(" ")),
+  })).sort((a, b) => b.score - a.score || a.node.code.localeCompare(b.node.code));
+
+  const selectedMetrics = rankedMetrics.filter(item => item.score > 0).slice(0, Math.max(0, metricLimit));
+  if (explicitIntent && selectedMetrics.length === 0) selectedMetrics.push(...rankedMetrics.slice(0, Math.max(0, Math.min(6, metricLimit))));
+  const selectedIndustries = rankedIndustries.filter(item => item.score > 0).slice(0, Math.max(0, industryLimit));
+  if (explicitIntent && selectedIndustries.length === 0) {
+    selectedIndustries.push(...rankedIndustries.filter(item => item.node.nodeType === "sector").slice(0, Math.max(0, Math.min(3, industryLimit))));
+  }
+
+  const summary = getBenchmarkCatalogSummary(catalog);
+  return {
+    catalogVersion: catalog.catalogVersion,
+    capturedAt: catalog.capturedAt,
+    summary: {
+      taxonomyNodes: summary.taxonomyNodes,
+      metrics: summary.metrics,
+      categories: summary.categories,
+      ruleStatuses: summary.ruleStatuses,
+      profileStatuses: summary.profileStatuses,
+    },
+    relevantIndustries: selectedIndustries.map(({ node }) => ({
+      code: node.code,
+      name: node.name,
+      nodeType: node.nodeType,
+    })),
+    relevantMetrics: selectedMetrics.map(({ metric, rule, profiles, eligibleProfiles }) => ({
+      code: metric.code,
+      name: metric.name,
+      category: metric.category,
+      formula: typeof metric.metadata?.formula === "string" ? metric.metadata.formula : null,
+      unit: metric.unit,
+      direction: metric.direction,
+      comparisonRuleStatus: rule?.reviewStatus ?? "missing_rule",
+      activityProfiles: profiles.length,
+      approvedActivityProfiles: eligibleProfiles.length,
+      availableForComparison: eligibleProfiles.length > 0,
+      minimumPrivacyThreshold: getBenchmarkPrivacyThreshold(
+        0,
+        Math.max(rule?.minimumSampleSize ?? 0, ...profiles.map(profile => profile.minimumSampleSize ?? 0)),
+      ),
+    })),
+    scoringEnabledInMio: false,
+    limitations: [
+      "Référentiel statique versionné ; aucune donnée d'entreprise ou observation réelle.",
+      "Les règles et profils non approuvés ne peuvent pas servir à une comparaison publiée.",
+      "Mio ne calcule aucun score ni percentile dans cette version.",
+    ],
   };
 }
