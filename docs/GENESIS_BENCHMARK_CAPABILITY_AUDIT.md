@@ -300,3 +300,21 @@ Tests de non-régression : consentements distincts, méthode en attente, mapping
 CI sur le HEAD code `0071d1a05f8120646af15b3f524bf538c6c61df1` : runs `53291509077` et `53291514529` réussis, typecheck, tous tests Mio/Benchmark et build Production.
 
 Aucune route de mutation, aucune table, aucun participant, aucune observation ou revue réelle créée. L'authentification, l'autorisation, la journalisation transactionnelle et les tests Auth/Storage restent nécessaires avant toute persistance.
+
+
+## 19. Validation d'observation et revue humaine dans Mio — 2 janvier 2027
+
+Le contrat `src/lib/mio/benchmark-observations.mjs` a été ajouté :
+- collecte autorisée uniquement en état collecting, par un participant actif ayant accepté la participation ;
+- métrique active, numérique et mappée, règle globale et profil présents ;
+- validation du pays, du matching sectoriel hiérarchique, des périodes ISO et des dimensions requises ;
+- preuve documentaire obligatoire : titre et URL HTTP(S), rejet des schémas dangereux et des URL contenant des identifiants ;
+- dimensions limitées aux clés requises, valeurs scalaires valides, absence de clés inattendues ;
+- méthodes pending acceptées uniquement pour collecte pilote et explicitement marquées, jamais agrégées ;
+- consentement d'agrégation indépendant et conservé dans le résultat normalisé.
+
+La revue est une action séparée, réservée au propriétaire de l'étude ou à l'administrateur plateforme, uniquement sur une observation `unverified`, avec décision et note de 12 à 2 000 caractères. Une vérification positive exige la preuve, la valeur numérique et la période valide.
+
+CI sur le HEAD `0071d1a05f8120646af15b3f524bf538c6c61df1` : runs `53291509077` et `53291514529` réussis, typecheck, tests Mio/Benchmark et build Production.
+
+Aucune route de mutation ou persistance n'est créée. Le contrat doit encore être enveloppé par une API authentifiée, une autorisation serveur, une transaction et un journal d'audit avant tout usage réel.
