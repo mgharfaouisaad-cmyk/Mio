@@ -121,6 +121,11 @@ test("observation adapter validates owner, study, evidence, dates and review com
   assert.equal(mapped.numericValue, 94.5);
   assert.equal(mapped.requestId, "b0000000-0000-4000-8000-00000000000b");
   assert.equal(mapped.verificationStatus, "unverified");
+  assert.equal(mapBenchmarkObservationRow(observationRow({ request_id: null }), { ownerId: OWNER, studyId: STUDY }).requestId, null);
+  assert.throws(
+    () => mapBenchmarkObservationRow(observationRow({ request_id: "not-a-uuid" }), { ownerId: OWNER, studyId: STUDY }),
+    /benchmark_observation_request_id_invalid/,
+  );
   assert.throws(
     () => mapBenchmarkObservationRow(observationRow({ owner_id: SUBJECT }), { ownerId: OWNER, studyId: STUDY }),
     /benchmark_owner_scope_mismatch/,
