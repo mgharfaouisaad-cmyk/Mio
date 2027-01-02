@@ -20,7 +20,8 @@
     "test:mio-benchmark-diagnostics": "node --test scripts/test-mio-benchmark-diagnostics.mjs",
     "test:mio-benchmark-lifecycle": "node --test scripts/test-mio-benchmark-study-lifecycle.mjs",
     "test:mio-benchmark-observations": "node --test scripts/test-mio-benchmark-observations.mjs",
-    "test:mio-benchmark-publication": "node --test scripts/test-mio-benchmark-publication.mjs"
+    "test:mio-benchmark-publication": "node --test scripts/test-mio-benchmark-publication.mjs",
+    "test:mio-benchmark-schema": "node --test scripts/test-mio-benchmark-schema-candidate.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.7.0",
