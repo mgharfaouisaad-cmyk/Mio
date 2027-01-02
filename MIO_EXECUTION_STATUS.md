@@ -266,6 +266,15 @@ Décision produit confirmée le 31 décembre 2026 :
 - Nouveau test HTTP exécuté sur un serveur Next local : endpoint conversations fail-closed sans configuration (503) et mutation cross-origin refusée (403). Ce test ne simule pas une session authentifiée.
 - CI du commit `15f331a8d76e53000b11a908397f726205d5f213`, run `53225766873` : succès complet, y compris les 14 tests de conversation/récupération, le test HTTP et le build Production.
 
+### Dernière validation et état de déploiement — 2 janvier 2027
+- HEAD courant : `27b6c6a0b513e20d7c4bdf5621b1a0baf8a1024d`, PR #16 toujours `OPEN`, `DRAFT`, `merged=false).
+- CI de ce HEAD : runs `53226752390` et `53226748304`, tous deux succès. Les contrôles incluent typecheck, tous les tests Mio, le test HTTP local (503 fail-closed / 403 cross-origin) et le build de production.
+- Les deux interfaces client Mio (workspace et knowledge) utilisent désormais `INITIAL_SESSION` comme seule autorité d'initialisation ; aucun appel client `getUser()` concurrent ne peut écraser la session initiale.
+- Une session initiale signée-out ne doit pas effacer les brouillons anonymes : seul un véritable changement d'identité réinitialise l'espace visible. Les tests de non-régression couvrent ce comportement.
+- L'archive locale n'est réclamée par un compte qu'après transfert cloud sans conflits ni éléments orphelins. En cas de conflit, elle reste disponible et non attribuée.
+- Dernière Preview Vercel READY : `dpl_64QZ2oLmbttRRzqrwPoBRDavMaQX`, commit `e8e96905b0fc41e39d03239d6552cd0cfea445d6`, URL `https://genesis-benchmark-cd0ybv2n7-mgharfaouisaad-1213.vercel.app`. Cette Preview est antérieure au HEAD courant et ne doit pas être présentée comme la version la plus récente.
+- La création d'une nouvelle Preview pour le HEAD courant a été refusée par Vercel avec `402 payment_required` : quota gratuit de plus de 100 déploiements API atteint, nouvelle tentative possible après 24 h. Aucun déploiement supplémentaire n'a été créé ; aucun contournement ni changement de plan n'est engagé.
+
 ### Limites et suite
 1. Terminer les tests de récupération locale sur plusieurs comptes et navigateurs sans exposer de données entre comptes.
 2. Construire une suite d'intégration authentifiée avec comptes de test isolés ; ne pas utiliser de comptes métier ni créer de données persistantes dans la base partagée.
