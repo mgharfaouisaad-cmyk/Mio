@@ -118,3 +118,16 @@ Les retries ne doivent jamais recalculer silencieusement un run déjà publié. 
 ## 7. État
 
 Ce document n'est pas une migration SQL. Aucun objet n'a été créé dans Supabase, aucune donnée n'a été écrite, aucun bucket n'a été créé. La suite sûre est de transformer ce modèle en migration locale candidate et en tests statiques RLS/FK, puis de faire relire les contrats avant toute demande d'autorisation d'application distante.
+
+
+## 8. Contrôle des privilèges par défaut du schéma Mio
+
+L'audit PostgreSQL a relevé un privilège par défaut `authenticated=arwd` pour les nouvelles tables du schéma `mio` (INSERT, SELECT, UPDATE, DELETE). Une simple absence de politique RLS d'écriture ne doit donc pas être considérée comme une révocation de privilèges.
+
+Le candidat `supabase/mio/migrations/0006_mio_benchmark_foundation.sql` :
+- active RLS et crée uniquement des politiques SELECT owner-scoped ;
+- révoque explicitement INSERT/UPDATE/DELETE de `authenticated` sur les neuf tables ;
+- accorde explicitement SELECT ;
+- n'accorde rien à `anon` et ne crée aucune fonction SECURITY DEFINER.
+
+C'est volontairement une fondation en lecture seule. Les écritures ne seront autorisées qu'après définition des routes owner/project-scoped et de transactions ou RPC invoker/contrôlées qui protègent les transitions de cycle de vie, la revue, l'idempotence et la publication. Le candidat reste non appliqué et ne doit pas être considéré comme prêt pour production.
