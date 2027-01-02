@@ -130,7 +130,8 @@ assert.match(workspacePage, /if \(previousUserId !== nextUserId\)/, "every accou
 const identityHandlerStart = workspacePage.indexOf("const applyIdentity =");
 const identityHandlerEnd = workspacePage.indexOf("const { data: listener }", identityHandlerStart);
 assert.doesNotMatch(workspacePage.slice(identityHandlerStart, identityHandlerEnd), /if \(!user\) \{/, "initial signed-out session must preserve anonymous local drafts; only a real identity transition clears private state");
-assert.match(workspacePage, /localStorage\.setItem\(STORE, JSON\.stringify\(\{\s*projects: seedProjects, entries: seedEntries/s, "logout must clear the shared local workspace snapshot");
+assert.match(workspacePage, /if \(previousUserId !== nextUserId\) \{[\s\S]*setProjects\(seedProjects\)[\s\S]*setEntries\(seedEntries\)/, "a real identity transition must clear the previous workspace");
+assert.doesNotMatch(workspacePage.slice(identityHandlerStart, identityHandlerEnd), /localStorage\.setItem\(STORE/, "initial signed-out auth resolution must not overwrite anonymous drafts");
 assert.doesNotMatch(workspacePage, /const raw = previousUserId \? localStorage\.getItem\(preservedLocalStoreKey\(previousUserId\)\)/, "logout must not restore a private account backup into the shared workspace");
 assert.doesNotMatch(workspacePage.slice(workspacePage.indexOf("async function signOut()"), workspacePage.indexOf("// Legacy seed IDs")), /localStorage\.getItem\(preservedLocalStoreKey/, "sign-out handler must never read a private account backup into anonymous UI state");
 assert.match(workspacePage, /setLocalSnapshotAvailable\(Boolean\(nextUserId && localStorage\.getItem\(preservedLocalStoreKey\(nextUserId\)\)\)\)/, "a preserved backup must be surfaced only for the matching signed-in account");
