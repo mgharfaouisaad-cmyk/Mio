@@ -85,3 +85,14 @@ Les migrations historiques locales `supabase/mio/migrations/0001_genesis_core.sq
 ## État de publication
 
 La branche `mio-logical-isolation` porte les adaptations de code. Ne pas publier en production automatiquement. Le déploiement Vercel doit attendre la vérification des variables Mio dans l'environnement existant, les tests complets et une autorisation de publication.
+
+
+## Addendum de vérification — 2 janvier 2027
+- L'architecture reste l'Option B : projet Supabase partagé, schéma Mio logique dédié. Les variables NEXT_PUBLIC_MIO_SUPABASE_* pointent vers le projet audité et ne doivent pas être confondues avec les variables historiques Benchmark/EnterOS.
+- Le bucket mio-private-documents a été relu dans le catalogue : public=false, limite 10 485 760 octets et liste MIME limitée aux formats attendus.
+- Les quatre politiques Storage (mio_storage_owner_select, insert, update, delete) ont été relues ; elles limitent l'accès à authenticated et au préfixe auth.uid(). SELECT/UPDATE/DELETE contrôlent également le propriétaire Storage.
+- Deux avertissements Supabase de performance ciblent les politiques mio_conversations_owner_all et mio_conversation_messages_owner_all, dont le prédicat appelle directement auth.uid(). La migration candidate 0005_mio_rls_initplan_optimization.sql remplace seulement ces appels par (select auth.uid()), conformément au guide Supabase sur l'advisor 0003_auth_rls_initplan.
+- Cette migration candidate est versionnée dans la branche mais n'a pas été appliquée au projet distant. La liste des migrations distantes reste arrêtée à mio_request_idempotency.
+- Le code d'extraction documentaire vérifie maintenant le chemin complet propriétaire/projet/objet, la taille réelle et le MIME Storage lorsqu'il est fourni. Il indique explicitement si l'événement d'audit ou l'état d'échec n'a pas pu être persisté.
+- Les CI des commits applicatifs 0b1b9d1, 2330a61, 5b25efb, 8c17f22, daf0bed sont réussies sur les workflows contrôlés. La compilation est passée pour les deux workflows du commit 8c17f22.
+- Ces contrôles ne remplacent toujours pas les tests HTTP authentifiés à deux comptes ni le cycle Storage réel.
