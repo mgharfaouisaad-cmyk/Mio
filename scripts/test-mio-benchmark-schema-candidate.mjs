@@ -76,6 +76,7 @@ test("all nine tables carry owner_id, RLS and an authenticated owner SELECT poli
     assert.match(definition[1], /owner_id uuid not null references auth\.users\(id\)/i, table + " owner FK");
     assert.ok(migration.includes("alter table mio." + table + " enable row level security"));
     assert.ok(migration.includes("create policy mio_" + table + "_owner_select on mio." + table));
+    assert.ok(migration.includes("for select to authenticated using (owner_id = (select auth.uid()))"));
   }
 });
 
@@ -94,6 +95,7 @@ test("candidate grants read-only access until authenticated write paths are revi
   assert.match(migration, /grant select on[\s\S]*?to authenticated;/i);
   assert.doesNotMatch(migration, /^\\s*grant\\b[^;]*(insert|update|delete)/im);
   assert.doesNotMatch(migration, /for all to authenticated/i);
+  assert.doesNotMatch(migration, /for (insert|update|delete) to authenticated/i);
 });
 
 test("consent, evidence review, privacy and immutable artifact fingerprints are constrained", () => {
