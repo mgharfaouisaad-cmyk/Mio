@@ -218,3 +218,15 @@ La donnée est un snapshot daté, pas une synchronisation automatique. Toute mis
 - Tests : pertinence du contexte (métrique éducation), absence de contexte hors sujet, limites de taille, statut non approuvé, absence de calcul et frontière locale dans la route assistant.
 - CI sur le HEAD `116a30d31ed5636fe57cae556ec8e8e5f08e071e` : runs `53290047834` et `53290054861` réussis, typecheck, tests de noyau, catalogue, API, routes Mio et build Production.
 - Aucun appel du modèle IA, aucune mutation Supabase, aucune publication Benchmark. L'intégration assistant est préparée et testée statiquement ; un test navigateur authentifié réel reste à faire.
+
+
+## 15. Diagnostic explicable des préconditions — 2 janvier 2027
+
+- Module `src/lib/mio/benchmark-diagnostics.mjs` : pour un secteur/une activité, identifie les métriques héritées, dimensions exigées, dimensions absentes, statuts de revue, dénominateur manquant, normalisation manquante, seuil de confidentialité et actions recommandées.
+- L'API catalogue accepte `?industry=<code>&dimensions=<liste>` ; la liste de dimensions est bornée et validée. La réponse distingue explicitement `definitionReady` de la disponibilité d'une comparaison réelle.
+- La page affiche les préconditions et bloqueurs par indicateur. Elle n'affirme jamais qu'une comparaison est réellement prête : aucune cohorte, aucune entreprise et aucune observation réelle ne sont vérifiées par ce diagnostic.
+- Une correction sémantique a été appliquée après revue : le terme ambigu « prêt à comparer » a été remplacé par « définitions complètes » ; le contexte assistant précise `cohortVerified=false`.
+- Tests sur le snapshot réel : règles en attente restent bloquées même lorsque les dimensions sont fournies ; seuil de confidentialité minimum 10 et seuil renforcé conservés.
+- Test synthétique isolé : une règle/profil entièrement approuvés et des dimensions fournies passent uniquement le contrôle de définition, sans calculer de score ni prétendre qu'une cohorte réelle existe.
+- CI sur le HEAD `3fe85b9f68ccd2bcf510600f4c4e067916f379c8` : runs `53290587285` et `53290593245` réussis, typecheck, tous tests Mio/Benchmark et build Production.
+- Aucun score, percentile, agrégat, rapport ou donnée d'entreprise créé ; aucune mutation Supabase et aucun appel au moteur Benchmark historique.
