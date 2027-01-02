@@ -59,3 +59,17 @@ Le SQL Benchmark a été déplacé hors du répertoire de migrations vers `supab
 
 
 L'instantané descriptif des colonnes, contraintes, index, RLS, grants, fonctions et triggers relevés est consigné dans `docs/MIO_SCHEMA_BASELINE_SNAPSHOT.md`. Il décrit l'état actuel, sans prétendre reconstituer le SQL historique exact.
+
+
+## Relevé complémentaire — état Supabase et avertissements, 2 janvier 2027
+
+Un nouvel inventaire en lecture seule a été effectué sur le projet Supabase partagé `thrgplygafnwuntqyqoq`.
+
+- L'historique distant contient 50 migrations observées, dont les six migrations Mio déjà listées ci-dessus (fondation workspace, grants owner-scoped, exposition du schéma, limites bucket, conversations durables, idempotence).
+- L'inventaire détaillé du schéma `mio` retrouve les dix tables attendues, toutes avec RLS activé et zéro ligne au moment du relevé.
+- Les deux politiques RLS des conversations et messages déclenchent toujours l'avertissement `auth_rls_initplan` ; la candidate 0005 propose l'optimisation avec `(select auth.uid())`, mais elle n'est pas confirmée appliquée. Ne pas l'appliquer avant réconciliation du baseline et test sur une base isolée.
+- Les advisors signalent également quatre fonctions SECURITY DEFINER publiques accessibles à `anon`, sept fonctions SECURITY DEFINER accessibles à `authenticated`, et la protection des mots de passe compromis désactivée. Ces objets relèvent de Benchmark/EnterOS ou de la configuration Auth partagée ; ils ne sont pas modifiés dans le périmètre Mio. Toute remédiation doit être auditée et autorisée séparément pour éviter une régression des autres produits.
+- Les avertissements sur les fonctions publiques ne prouvent pas à eux seuls une vulnérabilité exploitable : les corps, contrôles de jetons, search_path, grants et chemins d'appel doivent être audités individuellement. Aucune révocation de privilège n'a été effectuée.
+- La reconstruction canonique des migrations Mio reste bloquée par l'absence, dans le dépôt, des sources exactes de toutes les migrations distantes. L'état de schéma actuel ne suffit pas à prouver l'ordre ni les opérations exactes qui l'ont produit.
+
+Aucun DDL, DML, changement de privilège, changement Auth, changement de bucket ou déploiement n'a été effectué pendant ce relevé.
