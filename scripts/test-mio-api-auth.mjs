@@ -59,6 +59,11 @@ assert.match(knowledgeApi, /isMioSameOriginMutation\(request\)/, "knowledge writ
 assert.match(knowledgeApi, /readMioJsonBody<KnowledgeMutation>/, "knowledge writes must parse bounded JSON");
 assert.match(knowledgeApi, /const allowed = \[.*delete_source/s, "knowledge API must use an explicit mutation allowlist");
 assert.match(knowledgeApi, /\.eq\(["\x27]owner_id["\x27],\s*user\.id\)/, "knowledge mutations must scope rows to the authenticated owner");
+assert.match(knowledgeApi, /let activityProjectId = projectId/, "activity project scope must be server-controlled");
+assert.match(knowledgeApi, /select\(["']id,project_id["']\).*\.eq\(["']owner_id["'],\s*user\.id\).*maybeSingle\(\)/s, "updates and deletes must load the owned record's real project scope before mutation");
+assert.match(knowledgeApi, /activityProjectId = existing\.project_id/, "activity must use the persisted record project, not caller-supplied projectId");
+assert.match(knowledgeApi, /project_id: activityProjectId/, "activity records must use the server-derived project scope");
+
 const knowledgeWrites = ["addDossier", "addMemory", "addSource", "supersedeMemory", "removeRecord", "editRecord"];
 for (const name of knowledgeWrites) {
   const start = knowledgeComponent.indexOf("async function " + name + "(");
