@@ -86,6 +86,7 @@ create table mio.benchmark_observations (
   owner_id uuid not null references auth.users(id) on delete cascade,
   study_id uuid not null,
   study_subject_id uuid not null,
+  request_id uuid,
   metric_code text not null,
   catalog_version text not null,
   metric_definition_version integer not null check (metric_definition_version > 0),
@@ -292,6 +293,9 @@ create index mio_benchmark_study_subjects_owner_study_status_idx
   on mio.benchmark_study_subjects(owner_id, study_id, participation_status);
 create index mio_benchmark_observations_owner_study_metric_period_idx
   on mio.benchmark_observations(owner_id, study_id, metric_code, period_start, period_end);
+create unique index mio_benchmark_observations_owner_request_uidx
+  on mio.benchmark_observations(owner_id, request_id)
+  where request_id is not null;
 create index mio_benchmark_analysis_runs_owner_study_created_idx
   on mio.benchmark_analysis_runs(owner_id, study_id, created_at desc);
 create index mio_benchmark_aggregate_slices_owner_study_run_status_idx
