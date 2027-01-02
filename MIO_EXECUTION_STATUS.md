@@ -788,3 +788,11 @@ Cet addendum prévaut sur les anciens états CI et les sections historiques ci-d
 - Décision produit nécessaire : règle pour les rapports/agrégats déjà publiés après retrait. Recommandation prudente : rétracter, recalculer sans le participant, republier seulement si le seuil reste atteint ; sinon retirer les résultats. Aucune règle n'a été encodée sans validation produit.
 - Aucun changement SQL ou applicatif pour B4 ; aucun DDL/DML distant, aucune migration, aucune donnée réelle, aucun changement de grants, aucun déploiement ni fusion.
 - Rapport B4 : `910042b4491d5a13c420d5a1d4e11046b3e8d287`.
+
+
+### Addendum — audit B5 des réviseurs, 2 janvier 2027
+- Revue de `evaluateBenchmarkObservationReview()`, du champ SQL `reviewed_by`, des routes Mio et des fonctions de contrôle de session.
+- Le validateur core autorise le propriétaire ou un `isPlatformAdmin` booléen fourni en argument ; il ne prouve pas la provenance de ce booléen. La FK `reviewed_by → auth.users` ne prouve aucun rôle ni lien à l'étude. Aucune table de réviseurs délégués ni route de revue n'existe encore ; seule la route catalogue est exposée.
+- Recommandation : dériver l'acteur de la session Supabase vérifiée, ne jamais accepter reviewerId/role depuis le client, propriétaire par défaut ; délégation via table dédiée si autorisée ; platform_admin vérifié depuis un registre/claim de confiance ; mutation revue atomique avec verrou observation/étude et événement d'audit.
+- Décision produit requise : revues strictement réservées au propriétaire ou réviseurs délégués autorisés ? Aucun schéma de rôle inventé ni endpoint de mutation ajouté avant cette décision.
+- Rapport B5 : `072e9f620901ffd28e158149efd2bdc54b95f845`. Aucun DDL/DML distant, aucune migration, aucune donnée Benchmark/EnterOS, aucun grant, aucun déploiement ni fusion.
