@@ -98,3 +98,36 @@ L'intégration dans Mio doit porter sur les capacités, les règles métier et l
 ## 7. État de preuve
 
 Audit effectué à partir des fichiers GitHub de la branche `main` et comparaison de l'arborescence avec `mio-logical-isolation`, le 2 janvier 2027. Aucune exécution des fonctions SQL Benchmark, aucun test E2E, aucune lecture de données métier et aucune modification Supabase n'ont été réalisés dans cet audit. Les points décrits comme fonctionnalités sont ceux démontrés par les interfaces, migrations et appels RPC visibles ; les formules internes des fonctions absentes restent à récupérer avant portage.
+
+
+## 8. Audit approfondi des fonctions SQL — lecture seule, 2 janvier 2027
+
+Les définitions ont été lues directement dans le projet Supabase partagé `thrgplygafnwuntqyqoq`. Aucun appel de fonction métier, aucune lecture de ligne d'entreprise/observation, aucune écriture et aucun DDL n'ont été exécutés.
+
+### Inventaire du référentiel observé
+- Nœuds actifs : 21 secteurs, 55 sous-secteurs, 31 activités.
+- Métriques globales actives : 62, réparties entre clients (10), finance (15), opérations (19), personnes (1), productivité (5), qualité (6), risque (1), durabilité (5).
+- Règles de comparaison actives : 62 en `pending_review`, 0 approuvée, 0 bloquée.
+- Profils méthodologiques activité/métrique : 119 en `pending_review`, 0 approuvé, 0 bloqué.
+- Ces statuts sont un état de configuration relevé au moment de l'audit ; ils ne constituent pas une validation scientifique des métriques.
+
+### Règles de calcul confirmées
+- `benchmark_calculate_study` est `SECURITY DEFINER`, exige explicitement le rôle `service_role`, verrouille l'étude et prend un advisory lock transactionnel ; agrège uniquement les observations numériques vérifiées, les participants actifs/terminés avec consentement, les métriques actives et les périodes/périmètres admissibles. Le seuil est `greatest(10, minimum_cohort_size)`.
+- `benchmark_score_study` est `SECURITY DEFINER`, mais vérifie le propriétaire pour les utilisateurs non service-role. Le scoring 1.2 calcule le percentile et tient compte du sens de la métrique ; les plages cibles sont traitées séparément.
+- `benchmark_generate_report` est invoker (pas SECURITY DEFINER), vérifie le propriétaire, et crée un snapshot de scores et d'agrégats publiés. Les métadonnées indiquent scoring 1.2 et agrégation 1.3.
+- L'unicité des observations est contrainte par (participant, métrique, période, dimension), ce qui empêche plusieurs lignes identiques dans un même compartiment de gonfler simplement le nombre de pairs.
+- Les changements de statut et de vérification sont encadrés par des triggers. Une observation nouvelle doit rester `unverified` ; sa vérification passe par le workflow contrôlé avec note.
+
+### Anomalies / blocages confirmés par le code et la configuration
+1. **Incohérence du matching hiérarchique dans le readiness.** `benchmark_calculate_study`, `benchmark_score_study` et `benchmark_study_comparison_eligibility` utilisent `benchmark_industry_scope_matches`. En revanche, `benchmark_study_readiness` conserve un test d'égalité stricte `s.industry_id = v_study.industry_id`. Un participant rattaché à une activité enfant peut donc être accepté par le matching hiérarchique et le calcul, mais ignoré par le contrôle readiness lorsque l'étude cible un secteur parent. Le contrôle readiness peut alors bloquer une cohorte qui serait admissible au calcul.
+2. **Readiness ne contrôle pas l'approbation méthodologique.** Le readiness compte les cohortes à partir des métriques actives et des observations vérifiées, sans joindre la règle de comparaison approuvée. Or le trigger `benchmark_aggregate_publication_guard` refuse toute agrégation publiée si la métrique n'a pas de règle active avec `review_status='approved'`.
+3. **Blocage de publication dans l'état actuel du catalogue.** Au relevé, les 62 règles actives sont toutes `pending_review` et aucune n'est approuvée. Le trigger de publication est bien attaché à `benchmark_aggregate_results`. Dans cet état, une agrégation destinée à être publiée est donc bloquée par le garde-fou méthodologique, même si le readiness annonce des cohortes admissibles. Ne pas contourner ce garde-fou ; les règles doivent être examinées et approuvées selon le processus de gouvernance.
+4. **Reprise de publication après échec partiel.** La fonction Edge passe l'étude à `analyzing`, calcule les scores, publie les agrégats (ce qui peut faire passer l'étude à `published`), puis crée le rapport. Si la création du rapport échoue après la publication des agrégats, une nouvelle tentative via la même fonction Edge est rejetée car l'étude est déjà `published`. La récupération de ce cas n'est pas démontrée par le code consulté. Un échec réseau après succès peut aussi empêcher le client de récupérer le résultat sans procédure dédiée.
+5. **CORS de la fonction Edge.** La fonction publie `Access-Control-Allow-Origin: *`. L'authentification Bearer et le contrôle propriétaire sont présents, mais la politique d'origine doit être réévaluée avant toute exposition élargie ; ne pas traiter CORS seul comme un contrôle d'autorisation.
+
+### Conséquence pour Mio
+- Ne pas porter les RPC ou le trigger tels quels.
+- Reproduire d'abord la logique de matching dans un module pur testé, puis aligner readiness, eligibility et calculation sur une même fonction canonique.
+- Le readiness doit intégrer l'état d'approbation des règles de comparaison et exposer explicitement les métriques bloquées.
+- Le pipeline de publication doit être modélisé comme une opération récupérable/idempotente, avec états intermédiaires et identifiant de publication.
+- Aucune métrique ne doit être présentée comme prête à comparer tant que ses règles et profils méthodologiques ne sont pas validés.
