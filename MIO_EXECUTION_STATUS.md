@@ -444,3 +444,14 @@ Cet addendum prévaut sur les anciens états CI et les sections historiques ci-d
 - Commit documentaire : `34d5e77be25bf6c4833c708790f4827bd570958f`.
 - Fournisseur IA toujours désactivé ; aucun appel IA payant, aucun test E2E authentifié, aucune modification de données Supabase, aucune publication.
 - Prochaine étape : enrichir le diagnostic métier de comparabilité (métriques applicables, données nécessaires, manques et recommandations) sans calculer de score, puis ajouter tests fonctionnels et UI.
+
+
+### Addendum — diagnostic explicable des préconditions Benchmark, 2 janvier 2027
+- Module `src/lib/mio/benchmark-diagnostics.mjs` ajouté : métriques héritées, dimensions requises/manquantes, état de revue, dénominateur, normalisation, seuil de confidentialité et actions recommandées.
+- API `/api/mio/benchmark/catalog?industry=<code>&dimensions=<liste>` étendue ; dimensions bornées/validées. UI affiche les préconditions et bloqueurs.
+- Sémantique corrigée : `definitionReady` signifie uniquement que les définitions et dimensions sont complètes ; ce n'est pas une preuve de cohorte ou de comparabilité réelle. `cohortVerified=false`, aucun score calculé.
+- Tests réels du catalogue : règles en attente restent bloquées même avec dimensions renseignées. Test synthétique contrôlé : méthode et dimensions approuvées passent uniquement la porte de définition ; aucun score n'est produit.
+- CI sur HEAD `3fe85b9f68ccd2bcf510600f4c4e067916f379c8` : runs `53290587285` et `53290593245` réussis, typecheck, tous tests Mio/Benchmark et build Production.
+- Documentation : `docs/GENESIS_BENCHMARK_CAPABILITY_AUDIT.md`, commit `3675a906a3b4f2b77e9fa6ed61d5e6b3467232dc`.
+- Aucun accès aux données d'entreprises/observations, aucune mutation Supabase, aucun appel de calcul/scoring/publication, aucun déploiement.
+- Prochaine étape : compléter l'audit des règles métier et des invariants de matching, puis concevoir les structures de données d'étude/cohorte dans Mio sans réutiliser les tables/RPC publiques Benchmark.
