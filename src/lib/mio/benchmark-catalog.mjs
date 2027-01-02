@@ -50,7 +50,14 @@ export function validateBenchmarkCatalogSnapshot(catalog) {
   uniqueBy(metricRecords, "code", "metric_code", blockers);
 
   const ruleMetricIds = new Set();
+  const taxonomyById = new Map(taxonomyRecords.map(node => [node.sourceId, node]));
+  const allowedValueTypes = new Set(["numeric", "percentage", "currency", "count", "duration", "score", "text", "boolean"]);
+  const allowedDirections = new Set(["higher_is_better", "lower_is_better", "target_range", "informational"]);
   for (const node of taxonomyRecords) {
+    if (!nonEmpty(node.sourceId) || !nonEmpty(node.code) || !nonEmpty(node.name)) {
+      blockers.push("taxonomy_identity_invalid");
+    }
+    if (node.parentSourceId === node.sourceId) blockers.push("taxonomy_self_parent:" + node.code);
     if (node.parentSourceId && !taxonomyIds.has(node.parentSourceId)) {
       blockers.push("taxonomy_parent_missing:" + node.code);
     }
@@ -70,17 +77,47 @@ export function validateBenchmarkCatalogSnapshot(catalog) {
       cursor = cursor.parentSourceId ? taxonomyRecords.find(parent => parent.sourceId === cursor.parentSourceId) : null;
     }
   }
+  for (const metric of metricRecords) {
+    if (!nonEmpty(metric.name) || !nonEmpty(metric.category) || !nonEmpty(metric.unit)) {
+      blockers.push("metric_definition_incomplete:" + metric.code);
+    }
+    if (metric.active !== true && metric.active !== false) blockers.push("metric_active_flag_invalid:" + metric.code);
+    if (!allowedValueTypes.has(metric.valueType)) blockers.push("metric_value_type_invalid:" + metric.code);
+    if (!allowedDirections.has(metric.direction)) blockers.push("metric_direction_invalid:" + metric.code);
+    if (!Number.isSafeInteger(metric.definitionVersion) || metric.definitionVersion < 1) {
+      blockers.push("metric_definition_version_invalid:" + metric.code);
+    }
+  }
   for (const rule of ruleRecords) {
     if (!metricIds.has(rule.metricSourceId)) blockers.push("comparison_rule_metric_missing");
     if (ruleMetricIds.has(rule.metricSourceId)) blockers.push("comparison_rule_duplicate:" + rule.metricSourceId);
     ruleMetricIds.add(rule.metricSourceId);
+    if (rule.active !== true && rule.active !== false) blockers.push("comparison_rule_active_flag_invalid");
+    if (!["approved", "pending_review", "blocked", "rejected"].includes(rule.reviewStatus)) {
+      blockers.push("comparison_rule_review_status_invalid");
+    }
+    if (!Number.isSafeInteger(rule.minimumSampleSize) || rule.minimumSampleSize < 1) {
+      blockers.push("comparison_rule_minimum_sample_invalid");
+    }
+    if (!Number.isSafeInteger(rule.definitionVersion) || rule.definitionVersion < 1) {
+      blockers.push("comparison_rule_definition_version_invalid");
+    }
   }
   for (const metricId of metricIds) {
     if (!ruleMetricIds.has(metricId)) blockers.push("comparison_rule_missing:" + metricId);
   }
+  const mappingPairs = new Set();
   for (const mapping of mappingRecords) {
     if (!taxonomyIds.has(mapping.industrySourceId)) blockers.push("mapping_industry_missing");
     if (!metricIds.has(mapping.metricSourceId)) blockers.push("mapping_metric_missing");
+    const pair = JSON.stringify([mapping.industrySourceId, mapping.metricSourceId]);
+    if (mappingPairs.has(pair)) blockers.push("industry_metric_mapping_duplicate:" + pair);
+    mappingPairs.add(pair);
+    if (!["core", "important", "optional"].includes(mapping.relevance)) blockers.push("mapping_relevance_invalid");
+    if (typeof mapping.requiredForProfile !== "boolean") blockers.push("mapping_required_flag_invalid");
+    if (!Number.isSafeInteger(mapping.definitionVersion) || mapping.definitionVersion < 1) {
+      blockers.push("mapping_definition_version_invalid");
+    }
   }
   const profilePairs = new Set();
   for (const profile of profileRecords) {
@@ -91,6 +128,16 @@ export function validateBenchmarkCatalogSnapshot(catalog) {
     profilePairs.add(pair);
     const node = taxonomyRecords.find(item => item.sourceId === profile.activitySourceId);
     if (node && node.nodeType !== profile.activityNodeType) blockers.push("activity_profile_node_type_mismatch");
+    if (!["activity", "subsector", "sector", "profession"].includes(profile.activityNodeType)) {
+      blockers.push("activity_profile_node_type_invalid");
+    }
+    if (!["approved", "pending_review", "blocked", "rejected"].includes(profile.comparisonReviewStatus)) {
+      blockers.push("activity_profile_review_status_invalid");
+    }
+    if (!Number.isSafeInteger(profile.minimumSampleSize) || profile.minimumSampleSize < 1) {
+      blockers.push("activity_profile_minimum_sample_invalid");
+    }
+    if (typeof profile.requiredForProfile !== "boolean") blockers.push("activity_profile_required_flag_invalid");
   }
 
   return {
