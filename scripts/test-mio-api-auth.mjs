@@ -117,6 +117,9 @@ assert.doesNotMatch(knowledgeComponent.slice(removeStart, removeEnd), /storage\.
 
 const workspacePage = await readFile(new URL("../src/app/mio/page.tsx", import.meta.url), "utf8");
 assert.match(workspacePage, /client\.auth\.onAuthStateChange/, "workspace account changes must invalidate previous private state");
+assert.ok(workspacePage.indexOf("client.auth.onAuthStateChange") < workspacePage.indexOf("client.auth.getUser"), "workspace must subscribe to the initial auth event before fallback identity lookup");
+assert.match(workspacePage, /let sessionInitialized = false/, "workspace must guard initial session resolution against stale auth lookups");
+assert.match(workspacePage, /if \(!sessionInitialized\) applyIdentity/, "fallback getUser must not overwrite an already delivered auth event");
 assert.match(workspacePage, /if \(previousUserId !== nextUserId\)/, "every account identity transition, including logout and first login, must reset the visible workspace");
 assert.match(workspacePage, /localStorage\.setItem\(STORE, JSON\.stringify\(\{\s*projects: seedProjects, entries: seedEntries/s, "logout must clear the shared local workspace snapshot");
 assert.doesNotMatch(workspacePage, /const raw = previousUserId \? localStorage\.getItem\(preservedLocalStoreKey\(previousUserId\)\)/, "logout must not restore a private account backup into the shared workspace");
