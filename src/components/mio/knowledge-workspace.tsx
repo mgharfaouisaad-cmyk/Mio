@@ -164,6 +164,7 @@ export default function MioKnowledgeWorkspace() {
     if (!expectedMime || (file.type && file.type !== expectedMime)) { setError("Format ou type MIME non autorisé."); return; }
     setBusy(true); setError(""); setMessage("");
     let uploadPath = "";
+    let finalizeStarted = false;
     try {
       const metadata = { filename: file.name, mimeType: expectedMime, sizeBytes: file.size, projectId: projectId || null, dossierId: dossierId || null };
       const prepareResponse = await fetch("/api/mio/documents/file", {
@@ -176,6 +177,9 @@ export default function MioKnowledgeWorkspace() {
       const uploaded = await client.storage.from(BUCKET).uploadToSignedUrl(prepared.path, prepared.token, file, { contentType: expectedMime });
       if (uploaded.error) throw new Error("Téléversement privé impossible : " + uploaded.error.message);
 
+      // Once finalization is sent, its outcome may be unknown after a network failure.
+      // Never race that in-flight server operation with an abort that deletes the Storage object.
+      finalizeStarted = true;
       const finalizeResponse = await fetch("/api/mio/documents/file", {
         method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "finalize", path: prepared.path, ...metadata }),
@@ -200,12 +204,14 @@ export default function MioKnowledgeWorkspace() {
       if (finalized.activityLogged === false) setMessage("Document enregistré ; journal d’activité à vérifier.");
       await load();
     } catch (e) {
-      if (uploadPath) {
+      if (uploadPath && !finalizeStarted) {
         const cleanup = await fetch("/api/mio/documents/file", {
           method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ action: "abort", path: uploadPath }),
         });
         if (!cleanup.ok) setMessage("Le téléversement a échoué et le nettoyage du fichier temporaire doit être vérifié.");
+      } else if (uploadPath && finalizeStarted) {
+        setMessage("Résultat de la finalisation incertain : le fichier n’a pas été supprimé. Actualisez la bibliothèque avant de réessayer.");
       }
       setError(e instanceof Error ? e.message : "Téléversement impossible.");
     } finally { setBusy(false); }
