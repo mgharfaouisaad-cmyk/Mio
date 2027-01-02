@@ -125,6 +125,10 @@ test("observation adapter validates owner, study, evidence, dates and review com
     /benchmark_owner_scope_mismatch/,
   );
   assert.throws(
+    () => mapBenchmarkObservationRow(observationRow({ study_id: SUBJECT }), { ownerId: OWNER, studyId: STUDY }),
+    /benchmark_study_scope_mismatch/,
+  );
+  assert.throws(
     () => mapBenchmarkObservationRow(observationRow({ source_url: "javascript:alert(1)" }), { ownerId: OWNER, studyId: STUDY }),
     /benchmark_source_url_invalid/,
   );
@@ -185,6 +189,14 @@ test("analysis, aggregate, report and publication adapters preserve immutable ha
     status: "published", published_at: NOW,
   }, { ownerId: OWNER, studyId: STUDY, methodologyApproved: true });
   assert.equal(publication.status, "published");
+  assert.throws(
+    () => mapBenchmarkPublicationRow({
+      id: PUBLICATION, owner_id: OWNER, study_id: STUDY, analysis_run_id: RUN,
+      report_id: REPORT, input_fingerprint: FINGERPRINT, idempotency_key_hash: CHECKSUM,
+      status: "published", published_at: NOW,
+    }, { ownerId: OWNER, studyId: STUDY }),
+    /benchmark_methodology_not_approved/,
+  );
 });
 
 test("individual scores require explicit private-view authorization and valid score bounds", () => {
@@ -203,6 +215,13 @@ test("individual scores require explicit private-view authorization and valid sc
     /benchmark_individual_score_view_not_allowed/,
   );
   assert.equal(mapBenchmarkSubjectScoreRow(row, { ownerId: OWNER, studyId: STUDY, allowPrivateScores: true, methodologyApproved: true }).performanceScore, 75);
+  assert.throws(
+    () => mapBenchmarkSubjectScoreRow(row, {
+      ownerId: OWNER, studyId: STUDY, allowPrivateScores: true, methodologyApproved: true,
+      metricMinimumSampleSize: 15,
+    }),
+    /benchmark_score_below_privacy_threshold/,
+  );
   assert.throws(
     () => mapBenchmarkSubjectScoreRow({ ...row, percentile_rank: 101 }, { ownerId: OWNER, studyId: STUDY, allowPrivateScores: true, methodologyApproved: true }),
     /benchmark_score_percentile_invalid/,
