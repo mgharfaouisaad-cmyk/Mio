@@ -122,11 +122,30 @@ test("benchmark lifecycle state machines are enforced by invoker triggers", () =
   assert.match(migration, /old_status = 'running' and new_status in \('completed', 'failed'\)/);
   assert.match(migration, /old_status = 'not_started' and new_status = 'running'/);
   assert.match(migration, /old_status = 'pending' and new_status = 'running'/);
+  assert.match(migration, /create function mio\.enforce_benchmark_lifecycle_initial_state\(\)/);
+  assert.match(migration, /benchmark_lifecycle_initial_state_invalid/);
+  for (const trigger of [
+    "benchmark_studies",
+    "benchmark_study_subjects",
+    "benchmark_observations",
+    "benchmark_analysis_runs",
+    "benchmark_aggregate_slices",
+    "benchmark_reports",
+    "benchmark_publications",
+  ]) {
+    assert.ok(migration.includes("create trigger mio_" + trigger + "_initial_state"));
+  }
+
   assert.match(migration, /benchmark_lifecycle_transition_invalid/);
   assert.match(migration, /benchmark_lifecycle_terminal_state_immutable/);
   assert.match(migration, /benchmark_analysis_snapshot_immutable/);
   assert.match(migration, /benchmark_aggregate_values_immutable/);
   assert.match(migration, /benchmark_publication_artifact_precondition_failed/);
+  assert.match(migration, /benchmark_run_study_not_analyzing/);
+  assert.match(migration, /benchmark_report_run_not_completed/);
+  assert.match(migration, /benchmark_publication_artifact_not_ready/);
+  assert.match(migration, /benchmark_study_publication_missing/);
+  assert.match(migration, /benchmark_published_study_immutable/);
 });
 
 test("candidate grants read-only access until authenticated write paths are reviewed", () => {
