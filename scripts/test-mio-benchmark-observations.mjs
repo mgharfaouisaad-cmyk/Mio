@@ -248,3 +248,23 @@ test("rejection may be recorded with a reason; verified observations cannot be r
   });
   assert.ok(repeat.blockers.includes("observation_not_pending_review"));
 });
+
+
+test("dimension keys are canonical and cannot collide through delimiter characters", () => {
+  const first = validateBenchmarkObservationSubmission({
+    ...validInput,
+    comparisonRule: { ...validInput.comparisonRule, requiredDimensions: ["a"] },
+    activityProfile: { ...validInput.activityProfile, requiredDimensions: ["a"] },
+    submission: { ...validInput.submission, dimensions: { a: "x|b=y " } },
+  });
+  const second = validateBenchmarkObservationSubmission({
+    ...validInput,
+    comparisonRule: { ...validInput.comparisonRule, requiredDimensions: ["a", "b"] },
+    activityProfile: { ...validInput.activityProfile, requiredDimensions: ["a", "b"] },
+    submission: { ...validInput.submission, dimensions: { a: "x", b: "y" } },
+  });
+  assert.equal(first.valid, true);
+  assert.equal(second.valid, true);
+  assert.equal(first.normalized.dimensionKey, JSON.stringify({ a: "x|b=y" }));
+  assert.notEqual(first.normalized.dimensionKey, second.normalized.dimensionKey);
+});
