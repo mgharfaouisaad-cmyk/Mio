@@ -134,8 +134,15 @@ export async function POST(request: Request) {
     }
     entriesSaved++;
   }
+  const [savedProjects, savedEntries] = await Promise.all([
+    db.from("projects").select("id,updated_at").eq("owner_id", user.id).in("id", (projects as ProjectInput[]).map(row => row.id)),
+    db.from("work_items").select("id,updated_at").eq("owner_id", user.id).in("id", (entries as EntryInput[]).map(row => row.id)),
+  ]);
+  if (savedProjects.error || savedEntries.error) return NextResponse.json({ error: "Lecture des versions après synchronisation impossible." }, { status: 503 });
+  const projectVersions = Object.fromEntries((savedProjects.data ?? []).map(row => [row.id, row.updated_at ?? null]));
+  const entryVersions = Object.fromEntries((savedEntries.data ?? []).map(row => [row.id, row.updated_at ?? null]));
   const { error: activityError } = await db.from("activity").insert({ owner_id: user.id, project_id: null, entity_type: "system", entity_id: null, action: "workspace_synced", details: { projects: projectsSaved, work_items: entriesSaved, concurrency: "server_compare_and_set" } });
-  return NextResponse.json({ projectsSaved, entriesSaved, activityLogged: !activityError, concurrency: "server_compare_and_set" });
+  return NextResponse.json({ projectsSaved, entriesSaved, activityLogged: !activityError, concurrency: "server_compare_and_set", projectVersions, entryVersions });
 }
 
 export async function DELETE(request: Request) {
