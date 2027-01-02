@@ -167,6 +167,11 @@ test("aggregate cohort counts require distinct verified and consented subjects",
   assert.match(migration, /ss\.participation_status in \('active', 'completed'\)/);
   assert.match(migration, /actual_cohort < greatest\(10, study_minimum\)/);
   assert.match(migration, /new\.cohort_size := actual_cohort/);
+  assert.match(migration, /cohort_fingerprint text not null check/);
+  assert.match(migration, /md5\(coalesce\(string_agg\(distinct ss\.subject_id::text/);
+  assert.match(migration, /old\.cohort_fingerprint is distinct from actual_fingerprint/);
+  assert.match(migration, /benchmark_aggregate_cohort_changed_reanalysis_required/);
+  assert.match(migration, /a\.cohort_fingerprint <> cohort\.actual_fingerprint/);
   assert.match(migration, /benchmark_aggregate_slices_cohort_guard/);
   assert.match(migration, /benchmark_publication_cohort_revalidation_failed/);
   assert.match(migration, /for update/);
