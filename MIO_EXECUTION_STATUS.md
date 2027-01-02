@@ -740,3 +740,11 @@ Cet addendum prévaut sur les anciens états CI et les sections historiques ci-d
 - Rapport créé : `docs/MIO_BENCHMARK_TRANSACTIONAL_LIFECYCLE_AUDIT.md`, détaillant les invariants manquants, les transactions atomiques et les tests PostgreSQL requis.
 - Aucun endpoint de mutation ajouté, aucun SQL candidat modifié, aucune migration appliquée, aucun DDL/DML distant, aucune lecture de données Benchmark réelles, aucun changement de grants, aucun Storage, aucun déploiement et aucune fusion.
 - Prochaine étape : transformer les blocages B1–B7 en corrections du candidat SQL et tests statiques, puis mettre en place une validation PostgreSQL jetable/isolée avant de concevoir la première route transactionnelle. Ne pas utiliser le projet Supabase partagé pour les tests.
+
+
+### Addendum — correction de cohérence publication/rapport Benchmark, 2 janvier 2027
+- Correction ciblée du candidat SQL non appliqué : ajout de la clé unique `(id, analysis_run_id, study_id, owner_id)` sur les rapports et extension de la FK publication/rapport pour inclure `analysis_run_id`. Cela interdit de publier un rapport attaché à un autre run de la même étude.
+- Ajout du test statique `publication report must belong to the exact analysis run` dans `scripts/test-mio-benchmark-schema-candidate.mjs`.
+- Commits code : `7e08138f78df7923342f06f8aeea414f79c5d48c` (candidat SQL) et `ecb927e064f6ce4d1a7a9eb28214989e75e1c138` (test). Rapport d'audit mis à jour par commit `85e7c6e67cd447d86f478fb3777827043488d4fd`.
+- La correction est uniquement statique à ce stade ; aucune exécution PostgreSQL ni preuve d'application de la contrainte. Les workflows CI du HEAD après ces commits doivent être vérifiés avant de déclarer la correction validée.
+- B2–B7 restent des blocages de conception avant toute route de mutation. Aucun DDL/DML distant, aucune migration appliquée, aucune donnée Benchmark/EnterOS, aucun changement de grants, aucun déploiement et aucune fusion.
