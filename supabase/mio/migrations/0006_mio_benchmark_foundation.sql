@@ -344,6 +344,20 @@ create policy mio_benchmark_reports_owner_select on mio.benchmark_reports
 create policy mio_benchmark_publications_owner_select on mio.benchmark_publications
   for select to authenticated using (owner_id = (select auth.uid()));
 
+-- The current mio schema default ACL grants authenticated arwd on new tables.
+-- Explicitly remove direct writes until the owner-checked API/RPC paths exist.
+revoke insert, update, delete on
+  mio.benchmark_studies,
+  mio.benchmark_subjects,
+  mio.benchmark_study_subjects,
+  mio.benchmark_observations,
+  mio.benchmark_analysis_runs,
+  mio.benchmark_aggregate_slices,
+  mio.benchmark_subject_scores,
+  mio.benchmark_reports,
+  mio.benchmark_publications
+from authenticated;
+
 grant select on
   mio.benchmark_studies,
   mio.benchmark_subjects,
