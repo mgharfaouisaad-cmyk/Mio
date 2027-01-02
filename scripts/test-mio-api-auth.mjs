@@ -125,7 +125,7 @@ const workspacePage = await readFile(new URL("../src/app/mio/page.tsx", import.m
 assert.match(workspacePage, /client\.auth\.onAuthStateChange/, "workspace account changes must invalidate previous private state");
 assert.ok(workspacePage.indexOf("client.auth.onAuthStateChange") < workspacePage.indexOf("client.auth.getUser"), "workspace must subscribe to the initial auth event before fallback identity lookup");
 assert.match(workspacePage, /let sessionInitialized = false/, "workspace must guard initial session resolution against stale auth lookups");
-assert.match(workspacePage, /if \(!sessionInitialized\) applyIdentity/, "fallback getUser must not overwrite an already delivered auth event");
+assert.match(workspacePage, /if \(!sessionInitialized && result\.data\.user\) applyIdentity\(result\.data\.user\)/, "only a positive user lookup may resolve before INITIAL_SESSION; a null fallback must not reveal anonymous drafts");
 assert.match(workspacePage, /if \(previousUserId !== nextUserId\)/, "every account identity transition, including logout and first login, must reset the visible workspace");
 const identityHandlerStart = workspacePage.indexOf("const applyIdentity =");
 const identityHandlerEnd = workspacePage.indexOf("const { data: listener }", identityHandlerStart);
