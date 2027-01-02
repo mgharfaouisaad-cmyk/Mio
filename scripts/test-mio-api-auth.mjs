@@ -241,7 +241,7 @@ assert.match(docLifecycleUploadFlow, /if \(uploadPath && !finalizeStarted\)/, "t
 
 
 const idempotencyMigration = await readFile(new URL("../supabase/mio/migrations/0004_mio_request_idempotency.sql", import.meta.url), "utf8");
-assert.match(idempotencyMigration, /create unique index if not exists mio_conversation_messages_request_id_uidx[\\s\\S]*on mio\\.conversation_messages \\(owner_id, \\(metadata ->> 'request_id'\\)\\)[\\s\\S]*where role = 'user' and metadata \\? 'request_id'/, "request IDs must be unique per owner at the database boundary");
+assert.ok(idempotencyMigration.includes("create unique index if not exists mio_conversation_messages_request_id_uidx") && idempotencyMigration.includes("on mio.conversation_messages (owner_id, (metadata ->> 'request_id'))") && idempotencyMigration.includes("where role = 'user' and metadata ? 'request_id'"), "request IDs must be unique per owner at the database boundary");
 
 const historyFixture = [
   { id: "u1", role: "user", created_at: "2027-01-02T10:00:00.000Z", metadata: { request_id: "r1", delivery_status: "awaiting_assistant" } },
