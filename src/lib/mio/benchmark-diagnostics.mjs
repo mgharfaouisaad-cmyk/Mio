@@ -14,7 +14,7 @@ export function diagnoseBenchmarkComparability(catalog, industryCode, availableD
       industryCode,
       blockers: ["industry_not_found"],
       metrics: [],
-      summary: { totalMetrics: 0, readyForComparison: 0, methodologyBlocked: 0, missingDimensions: 0 },
+      summary: { totalMetrics: 0, definitionReady: 0, methodologyBlocked: 0, missingDimensions: 0 },
       scoringEnabledInMio: false,
     };
   }
@@ -79,7 +79,7 @@ export function diagnoseBenchmarkComparability(catalog, industryCode, availableD
       activityProfileStatus: storedProfile?.comparisonReviewStatus ?? "missing_profile",
       methodologyBlockers: methodology.blockers,
       privacyThreshold,
-      readyForComparison: methodology.eligible && missingDimensions.length === 0,
+      definitionReady: methodology.eligible && missingDimensions.length === 0,
       recommendedActions,
     };
   });
@@ -91,13 +91,14 @@ export function diagnoseBenchmarkComparability(catalog, industryCode, availableD
     metrics,
     summary: {
       totalMetrics: metrics.length,
-      readyForComparison: metrics.filter(metric => metric.readyForComparison).length,
+      definitionReady: metrics.filter(metric => metric.definitionReady).length,
       methodologyBlocked: metrics.filter(metric => metric.methodologyBlockers.length > 0).length,
       missingDimensions: metrics.filter(metric => metric.missingDimensions.length > 0).length,
     },
     scoringEnabledInMio: false,
     limitations: [
-      "Diagnostic de préparation uniquement ; aucun score, percentile ou agrégat n'est calculé.",
+      "Diagnostic des définitions et dimensions uniquement ; aucune cohorte réelle ni donnée d'entreprise n'a été vérifiée.",
+      "Aucun score, percentile ou agrégat n'est calculé.",
       "Le seuil de confidentialité porte sur les organisations distinctes, jamais sur le nombre de lignes.",
       "Les règles et profils en attente de validation ne sont pas comparables.",
     ],
