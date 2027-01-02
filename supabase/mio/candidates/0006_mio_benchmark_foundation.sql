@@ -309,6 +309,49 @@ create index mio_benchmark_publications_owner_study_status_idx
   on mio.benchmark_publications(owner_id, study_id, status);
 
 
+-- New lifecycle rows must begin in their single permitted initial state.
+create function mio.enforce_benchmark_lifecycle_initial_state()
+returns trigger
+language plpgsql
+set search_path = pg_catalog, mio
+as $
+declare
+  row_data jsonb := to_jsonb(new);
+  initial_status text;
+  expected_status text;
+begin
+  if tg_table_name = 'benchmark_studies' then
+    initial_status := row_data ->> 'status';
+    expected_status := 'draft';
+  elsif tg_table_name = 'benchmark_study_subjects' then
+    initial_status := row_data ->> 'participation_status';
+    expected_status := 'invited';
+  elsif tg_table_name = 'benchmark_observations' then
+    initial_status := row_data ->> 'verification_status';
+    expected_status := 'unverified';
+  elsif tg_table_name = 'benchmark_analysis_runs' then
+    initial_status := row_data ->> 'status';
+    expected_status := 'queued';
+  elsif tg_table_name = 'benchmark_aggregate_slices' then
+    initial_status := row_data ->> 'status';
+    expected_status := 'draft';
+  elsif tg_table_name = 'benchmark_reports' then
+    initial_status := row_data ->> 'status';
+    expected_status := 'not_started';
+  elsif tg_table_name = 'benchmark_publications' then
+    initial_status := row_data ->> 'status';
+    expected_status := 'pending';
+  else
+    raise exception using errcode = '23514', message = 'benchmark_lifecycle_insert_table_unsupported';
+  end if;
+
+  if initial_status is distinct from expected_status then
+    raise exception using errcode = '23514', message = 'benchmark_lifecycle_initial_state_invalid';
+  end if;
+  return new;
+end;
+$;
+
 -- Enforce lifecycle transitions at the database boundary. This is an invoker
 -- trigger: it adds no privilege escalation and does not grant table writes.
 create function mio.enforce_benchmark_lifecycle_transition()
@@ -504,6 +547,13 @@ begin
     end if;
   end if;
 
+  if tg_table_name = 'benchmark_studies' and old_status = 'published' then
+    if (new_row - array['status', 'updated_at']::text[])
+      is distinct from (old_row - array['status', 'updated_at']::text[]) then
+      raise exception using errcode = '23514', message = 'benchmark_published_study_immutable';
+    end if;
+  end if;
+
   -- Once a run is created its identity and input snapshot cannot drift.
   if tg_table_name = 'benchmark_analysis_runs'
     and ((new_row ->> 'run_id') is distinct from (old_row ->> 'run_id')
@@ -535,6 +585,28 @@ begin
   return new;
 end;
 $;
+
+create trigger mio_benchmark_studies_initial_state
+  before insert on mio.benchmark_studies
+  for each row execute function mio.enforce_benchmark_lifecycle_initial_state();
+create trigger mio_benchmark_study_subjects_initial_state
+  before insert on mio.benchmark_study_subjects
+  for each row execute function mio.enforce_benchmark_lifecycle_initial_state();
+create trigger mio_benchmark_observations_initial_state
+  before insert on mio.benchmark_observations
+  for each row execute function mio.enforce_benchmark_lifecycle_initial_state();
+create trigger mio_benchmark_analysis_runs_initial_state
+  before insert on mio.benchmark_analysis_runs
+  for each row execute function mio.enforce_benchmark_lifecycle_initial_state();
+create trigger mio_benchmark_aggregate_slices_initial_state
+  before insert on mio.benchmark_aggregate_slices
+  for each row execute function mio.enforce_benchmark_lifecycle_initial_state();
+create trigger mio_benchmark_reports_initial_state
+  before insert on mio.benchmark_reports
+  for each row execute function mio.enforce_benchmark_lifecycle_initial_state();
+create trigger mio_benchmark_publications_initial_state
+  before insert on mio.benchmark_publications
+  for each row execute function mio.enforce_benchmark_lifecycle_initial_state();
 
 create trigger mio_benchmark_studies_lifecycle
   before update on mio.benchmark_studies
