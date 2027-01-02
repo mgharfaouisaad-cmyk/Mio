@@ -343,3 +343,14 @@ Cet addendum prévaut sur les anciens états CI et les sections historiques ci-d
 - HEAD actuel après vérification CI : `7bf3749fe377ed13ba6834cdfc7fb85288027707`. PR #16 toujours ouverte, brouillon et non fusionnée.
 - Les tests d'intégration avec deux sessions authentifiées distinctes ne peuvent pas être déclarés exécutés : aucun compte de test autorisé n'est disponible dans l'environnement courant. Aucun identifiant, mot de passe ou secret n'a été demandé ni ajouté.
 - Les migrations `0005` et le reste du schéma restent non appliqués à distance ; aucune modification des données ou Storage Supabase.
+
+
+### Addendum — récupération locale sécurisée, 2 janvier 2027
+- Audit confirmé : l'interface de récupération des archives locales non attribuées est bien présente dans `src/app/mio/page.tsx`, avec sélection, prévisualisation, confirmation explicite et transfert sans écrasement.
+- Commit `d19cbca` : si une archive historique est déjà entièrement réconciliée avec le cloud et qu'aucune ligne nouvelle n'est à créer, l'utilisateur peut tout de même confirmer la clôture locale de l'archive ; aucun enregistrement cloud supplémentaire n'est écrit.
+- Commit `fd8ce48` : test statique garantissant cette confirmation sans écriture.
+- Commit `7934091` : le parseur rejette désormais une archive entière si un seul projet ou élément est malformé ; il ne filtre plus silencieusement des lignes qui pourraient sinon être écartées lors de la récupération.
+- Commit `8ef5c71` : test de non-régression pour les archives partiellement malformées.
+- CI vérifiée : les deux workflows des commits `d19cbca`, `fd8ce48`, `7934091` et `8ef5c71` sont réussis, compilation de production comprise.
+- HEAD code vérifié : `8ef5c710e8ba17be8428b8d5db67b5d27d882bda`. PR #16 toujours ouverte, brouillon et non fusionnée.
+- Le test d'intégration avec deux sessions Auth réelles et le test réel upload/download/delete Storage restent à réaliser dans un environnement de test autorisé. Aucune donnée distante, archive locale de l'utilisateur ou configuration Supabase n'a été modifiée.
