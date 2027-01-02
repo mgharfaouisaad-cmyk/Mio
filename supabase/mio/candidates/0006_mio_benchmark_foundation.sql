@@ -314,7 +314,7 @@ create function mio.enforce_benchmark_lifecycle_initial_state()
 returns trigger
 language plpgsql
 set search_path = pg_catalog, mio
-as $
+as $mio$
 declare
   row_data jsonb := to_jsonb(new);
   initial_status text;
@@ -350,7 +350,7 @@ begin
   end if;
   return new;
 end;
-$;
+$mio$;
 
 -- Enforce lifecycle transitions at the database boundary. This is an invoker
 -- trigger: it adds no privilege escalation and does not grant table writes.
@@ -358,7 +358,7 @@ create function mio.enforce_benchmark_lifecycle_transition()
 returns trigger
 language plpgsql
 set search_path = pg_catalog, mio
-as $
+as $mio$
 declare
   old_row jsonb := to_jsonb(old);
   new_row jsonb := to_jsonb(new);
@@ -584,7 +584,7 @@ begin
 
   return new;
 end;
-$;
+$mio$;
 
 create trigger mio_benchmark_studies_initial_state
   before insert on mio.benchmark_studies
