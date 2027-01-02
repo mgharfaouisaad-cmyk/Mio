@@ -53,9 +53,15 @@ test("study/project and child relations preserve composite owner foreign keys", 
 
 test("consent, verification, privacy and report publication constraints are explicit", () => {
   assert.match(migration, /not consent_to_aggregate or participation_consent_status = 'accepted'/i);
+  assert.match(migration, /participation_status not in \('active', 'completed'\) or participation_consent_status = 'accepted'/i);
+  assert.match(migration, /participation_status <> 'withdrawn' or participation_consent_status = 'withdrawn'/i);
   assert.match(migration, /verification_status in \('unverified', 'verified', 'rejected'\)/i);
   assert.match(migration, /cohort_size integer not null check \(cohort_size >= 10\)/i);
   assert.match(migration, /peer_count integer not null check \(peer_count >= 10\)/i);
-  assert.match(migration, /status <> 'completed' or \(storage_path is not null and checksum is not null\)/i);
+  assert.match(migration, /status <> 'completed'[\s\S]*?checksum ~ '\^\[0-9a-f\]\{64\}\
+  assert.match(migration, /unique \(owner_id, study_id, idempotency_key_hash\)/i);
+});
+/i);
+  assert.match(migration, /status = 'completed' and completed_at is not null/i);
   assert.match(migration, /unique \(owner_id, study_id, idempotency_key_hash\)/i);
 });
