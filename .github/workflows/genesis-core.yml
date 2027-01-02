@@ -27,6 +27,7 @@ jobs:
       - run: npm run test:mio-benchmark-lifecycle
       - run: npm run test:mio-benchmark-observations
       - run: npm run test:mio-benchmark-publication
+      - run: npm run test:mio-benchmark-schema
       - run: npm run test:mio-provider
       - run: npm run test:mio-sync-version
       - run: npm run build
