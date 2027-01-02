@@ -42,6 +42,8 @@ jobs:
         run: npm run test:mio-benchmark-lifecycle
       - name: Mio Benchmark observation submission and review tests
         run: npm run test:mio-benchmark-observations
+      - name: Mio retry-safe Benchmark publication tests
+        run: npm run test:mio-benchmark-publication
       - name: Mio dedicated AI provider guard tests
         run: npm run test:mio-provider
       - name: Mio optimistic sync version tests
