@@ -247,6 +247,12 @@ Décision produit confirmée le 31 décembre 2026 :
 - Un EXPLAIN exécuté sous le rôle `authenticated` avec un claim JWT synthétique montre le filtre RLS `owner_id = auth.uid()` sur les deux tables.
 - Ces contrôles de catalogue et plans SQL ne remplacent pas un test multi-comptes avec vraies sessions HTTP.
 
+### Vérification Storage en lecture seule
+- Bucket `mio-private-documents` confirmé privé, limite 10 MiB et allowlist MIME contrôlée (PDF, images, texte et formats Office autorisés).
+- Quatre politiques Storage dédiées couvrent SELECT, INSERT, UPDATE et DELETE pour le rôle `authenticated`, avec préfixe de chemin égal à `auth.uid()` ; SELECT/UPDATE/DELETE vérifient aussi le propriétaire Storage.
+- Zéro objet dans le bucket au moment du contrôle.
+- Les contrôles SQL confirment la configuration, pas encore le cycle HTTP réel de ticket signé, upload, finalisation, téléchargement et suppression. RLS n'est pas FORCE sur les tables Mio ; l'application ne doit donc jamais introduire de client privilégié pour les parcours utilisateurs.
+
 ### Limites et suite
 1. Terminer les tests de récupération locale sur plusieurs comptes et navigateurs sans exposer de données entre comptes.
 2. Construire une suite d'intégration authentifiée avec comptes de test isolés ; ne pas utiliser de comptes métier ni créer de données persistantes dans la base partagée.
