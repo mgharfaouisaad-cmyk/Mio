@@ -486,3 +486,14 @@ Cet addendum prévaut sur les anciens états CI et les sections historiques ci-d
 - Contrat documenté dans `docs/MIO_BENCHMARK_OBSERVATION_CONTRACT.md`, audit détaillé dans `docs/GENESIS_BENCHMARK_CAPABILITY_AUDIT.md`, commit `79bd26467925a4348a0673ff101608fd07d6cd5c`.
 - Aucun endpoint de mutation, aucune écriture Supabase, aucun participant/observation/revue réelle, aucun appel au moteur Benchmark historique.
 - Prochaine étape : vérifier les contrats de rapport/publication et concevoir les API de lecture/écriture sous autorisation explicite, sans migration distante.
+
+
+### Addendum — contrat de soumission/revue d'observations, 2 janvier 2027
+- Validation pure de soumission et revue dans `src/lib/mio/benchmark-observations.mjs` : participant actif et consentement de participation accepté, métrique active/numérique/mappée, règle et profil présents, scope/pays/période, source HTTP(S) sans credentials, dimensions requises et valeurs scalaires.
+- La collecte pilote peut continuer si la méthode est pending, avec `methodologyPending=true` ; aucune agrégation possible avant approbation globale + profil activité/métrique. Consentement d'agrégation reste distinct.
+- Revue : owner ou platform_admin, observation unverified, décision verified/rejected, note 12–2000 caractères ; verified exige preuve, valeur numérique et période valide.
+- Tests `scripts/test-mio-benchmark-observations.mjs` ajoutés et exécutés dans les deux workflows.
+- CI sur HEAD code `0071d1a05f8120646af15b3f524bf538c6c61df1` : runs `53291509077` et `53291514529` réussis, typecheck, tous tests Mio/Benchmark et build Production.
+- Documentation : `docs/MIO_BENCHMARK_OBSERVATION_CONTRACT.md` et `docs/GENESIS_BENCHMARK_CAPABILITY_AUDIT.md`, commit `3b71f280e9f822c5f440fd186a0439bd8694c2d1`.
+- Aucune route de mutation, aucune persistance, aucune donnée d'entreprise/participant/observation créée ; aucune mutation Supabase.
+- Prochaine étape : concevoir les API authentifiées et les transactions de persistance seulement après audit des relations et invariants, sans appliquer de migration distante.
