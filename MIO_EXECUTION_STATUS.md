@@ -314,3 +314,11 @@ Cet addendum prévaut sur les anciens états CI et les sections historiques ci-d
 - PR #16 reste `OPEN`, `DRAFT`, non fusionnée.
 - Aucune Preview Vercel nouvelle, aucun déploiement Production, aucun achat, aucune activation de fournisseur IA.
 - Le test HTTP/Auth réel avec deux sessions distinctes et le cycle Storage réel ne sont toujours pas démontrés ; les tests CI actuels sont des tests statiques, de régression et smoke HTTP local sans session authentifiée.
+
+
+### Addendum de continuité — 2 janvier 2027, après mise à jour documentaire
+- HEAD branche : cc4be138c545fe09d62fac6fe6663d529984e28b au moment de la mise à jour ; les documents d'exécution et de configuration reflètent maintenant l'Option B (isolation logique sur le projet partagé) et les derniers contrôles Storage/RLS.
+- .env.example ne prétend plus que Mio exige un projet Supabase dédié physiquement ; il indique le projet partagé audité et les variables séparées de Mio.
+- docs/MIO_SUPABASE_SETUP.md contient le dernier relevé bucket, politiques Storage, avertissements RLS et statut non-appliqué de la migration candidate 0005.
+- CI des deux workflows sur le code 8c17f22 : succès. CI des commits documentaires cc4be138 et a2889998 encore en cours au dernier contrôle ; le run du commit 0ca68a31058e07b113af359b84f950bce75bf431 est en file d'attente.
+- PR #16 demeure ouverte, brouillon et non fusionnée. Aucun déploiement ni changement distant de schéma n'a été effectué.
