@@ -722,3 +722,11 @@ Cet addendum prévaut sur les anciens états CI et les sections historiques ci-d
 - Correction de l'assertion vers une classe regex correcte couvrant tout caractère (`[\s\S]`) dans `scripts/test-mio-benchmark-schema-candidate.mjs`, commit `5f66f92f10c8fc61d7771ee4a15405af09d058f2`.
 - Le workflow push du nouveau HEAD est en cours au moment de cette note ; le résultat n'est pas anticipé. La correction sera considérée validée seulement après les workflows Push et Pull Request.
 - Aucun code SQL candidat modifié, aucune migration appliquée, aucune donnée distante modifiée, aucun déploiement ni merge. PR #16 reste OPEN/DRAFT.
+
+
+### Addendum — CI finalisée après correction du test d'index, 2 janvier 2027
+- Le commit correctif `5f66f92f10c8fc61d7771ee4a15405af09d058f2` a réussi sur les deux événements : push `53296971136` et pull request `53296975043`.
+- Le commit documentaire `373a77dc032fc1ec00efa4ec4bc8e8df35754541` a également réussi sur les deux événements : push `53297004577` et pull request `53297009538`. Le job `build` est terminé avec succès, y compris l'ensemble des tests Mio/Benchmark, les smoke tests HTTP/origin et le build Production.
+- La correction regex a donc été validée par les deux workflows sur le code et par les deux workflows sur le HEAD documentaire. Aucun échec résiduel sur ces HEADs.
+- Aucun DDL/DML distant, aucune migration candidate appliquée, aucune opération Storage, aucun accès aux observations Benchmark réelles, aucun déploiement ni merge. PR #16 toujours OPEN/DRAFT.
+- Prochaine étape : poursuivre la conception transactionnelle du cycle de vie Benchmark, avec priorité aux invariants d'écriture et à l'idempotence réelle avant d'ajouter une route.
