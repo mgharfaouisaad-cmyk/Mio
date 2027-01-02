@@ -529,3 +529,17 @@ Cet addendum prévaut sur les anciens états CI et les sections historiques ci-d
 - Audit du pipeline historique : Edge `genesis-benchmark-publish` v2 peut laisser l'étude publiée si la génération du rapport échoue ; la relance est alors refusée. Détails dans section 20 de l'audit.
 - Aucun appel Edge/RPC, aucun calcul, rapport ou publication, aucune modification Supabase.
 - Prochaine étape : définir les contrats de persistance et API authentifiées de l'étude, du rapport et de l'idempotence, sans appliquer de migration distante.
+
+
+### Addendum — hardening du noyau/catalogue et modèle de persistance, 2 janvier 2027
+- CI des commits `160ec4b60c51f9e2b069e37a2d90f359ab09190a` (runs `53292109178`, `53292112054`) et `0ab0085caab23ee9ef69967b48e3d507a0c6a1b3` (runs `53292361010`, `53292356491`) : les deux workflows ont réussi, typecheck/tests/build inclus.
+- Le test observation du commit intermédiaire `f1d3bf80` a échoué car l'attente utilisait l'ancien encodage de dimension ; le contrat a été passé à une clé JSON canonique et le test a été mis à jour. Le run antérieur en échec n'est pas considéré comme validation.
+- Durcissement du matching sectoriel : refus des identifiants de nœuds dupliqués et des cycles dans toute la chaîne d'ascendance, même au-dessus du nœud cible ; identifiants de sujets normalisés pour le seuil de cohorte.
+- Les clés de dimensions/cohortes sont désormais encodées en JSON déterministe afin d'éviter les collisions par séparateurs `|` ou `=`.
+- Validation du snapshot durcie contre les entrées non-objet et les profils activité/métrique dupliqués ; tests dédiés ajoutés.
+- Audit du schéma `mio` en lecture seule : 10 tables, toutes avec `owner_id`, 8 avec `project_id`, RLS activé sur les 10 ; aucune table Benchmark existante ; relations projet par FK composite owner/project.
+- Proposition documentaire `docs/MIO_BENCHMARK_DATA_MODEL.md` : études, sujets, participants/consentements, observations, analyses immuables, agrégats, scores privés, rapports et publications idempotentes ; aucune migration SQL n'a été appliquée ou créée dans Supabase.
+- Détails ajoutés à `docs/GENESIS_BENCHMARK_CAPABILITY_AUDIT.md`, commit `019d83438d3f0b2344c88e1c90be8c37f5a19534`.
+- Les validations CI pour les commits de durcissement après `0ab0085` sont encore en cours au moment de cette note ; aucun succès n'est anticipé.
+- Aucun appel RPC métier Benchmark, aucune lecture de données individuelles, aucune mutation Supabase, aucun stockage d'observation, aucune migration distante, aucun déploiement et aucune fusion.
+- Prochaine étape : terminer les runs CI du HEAD courant, puis préparer une migration locale candidate strictement dans le schéma `mio`, assortie de tests FK/RLS et de contrôles de cohérence, sans application distante.
