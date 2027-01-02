@@ -1,37 +1,59 @@
-import type {
-  MioBenchmarkActivityProfile,
-  MioBenchmarkIndustryNode,
-  MioBenchmarkMetric,
-} from "./benchmark-core.mjs";
+import type { MioBenchmarkMetric } from "./benchmark-core.mjs";
+
+export type MioBenchmarkCatalogNode = {
+  sourceId: string;
+  code: string;
+  name: string;
+  parentSourceId: string | null;
+  taxonomyVersion: string;
+  nodeType: string;
+  description: string | null;
+  localizedNames: Record<string, string> | null;
+  metadata: Record<string, unknown> | null;
+  sortOrder: number;
+  active: boolean;
+};
+
+export type MioBenchmarkCatalogMetric = MioBenchmarkMetric & {
+  sourceId: string;
+  code: string;
+  name: string;
+  category: string;
+  description: string | null;
+  unit: string;
+  direction: string;
+  targetMin: number | null;
+  targetMax: number | null;
+  definitionVersion: number;
+  metadata: Record<string, unknown> | null;
+};
+
+export type MioBenchmarkCatalogActivityProfile = {
+  activitySourceId: string;
+  activityCode: string;
+  activityName: string;
+  activityNodeType: string;
+  metricSourceId: string;
+  metricCode: string;
+  relevance: string;
+  requiredForProfile: boolean;
+  methodologyNote: string | null;
+  normalizationMethod: string | null;
+  canonicalUnit: string | null;
+  denominator: string | null;
+  periodGranularity: string | null;
+  requiredDimensions: unknown[] | null;
+  minimumSampleSize: number;
+  comparisonReviewStatus: string;
+  comparisonMethodology: string | null;
+};
 
 export type MioBenchmarkCatalogSnapshot = {
   catalogVersion: string;
   capturedAt: string;
   source: string;
-  taxonomy: Array<MioBenchmarkIndustryNode & {
-    sourceId: string;
-    code: string;
-    name: string;
-    nodeType: string;
-    description: string | null;
-    localizedNames: Record<string, string> | null;
-    metadata: Record<string, unknown> | null;
-    sortOrder: number;
-    taxonomyVersion: string;
-  }>;
-  metrics: Array<MioBenchmarkMetric & {
-    sourceId: string;
-    code: string;
-    name: string;
-    category: string;
-    description: string | null;
-    unit: string;
-    direction: string;
-    targetMin: number | null;
-    targetMax: number | null;
-    definitionVersion: number;
-    metadata: Record<string, unknown> | null;
-  }>;
+  taxonomy: MioBenchmarkCatalogNode[];
+  metrics: MioBenchmarkCatalogMetric[];
   comparisonRules: Array<{
     metricSourceId: string;
     normalizationMethod: string | null;
@@ -53,17 +75,7 @@ export type MioBenchmarkCatalogSnapshot = {
     methodologyNote: string | null;
     definitionVersion: number;
   }>;
-  activityProfiles: Array<MioBenchmarkActivityProfile & {
-    activityCode: string;
-    activityName: string;
-    activityNodeType: string;
-    metricCode: string;
-    relevance: string;
-    requiredForProfile: boolean;
-    methodologyNote: string | null;
-    requiredDimensions: unknown[] | null;
-    comparisonMethodology: string | null;
-  }>;
+  activityProfiles: MioBenchmarkCatalogActivityProfile[];
 };
 
 export function validateBenchmarkCatalogSnapshot(catalog: MioBenchmarkCatalogSnapshot): {
@@ -82,17 +94,17 @@ export function getBenchmarkMetricsForIndustry(
   catalog: MioBenchmarkCatalogSnapshot,
   industryCodeOrId: string
 ): Array<{
-  metric: MioBenchmarkCatalogSnapshot["metrics"][number];
+  metric: MioBenchmarkCatalogMetric;
   mapping: MioBenchmarkCatalogSnapshot["industryMetricMappings"][number];
-  mappedAt: MioBenchmarkCatalogSnapshot["taxonomy"][number];
-  activityProfile: MioBenchmarkCatalogSnapshot["activityProfiles"][number] | null;
+  mappedAt: MioBenchmarkCatalogNode;
+  activityProfile: MioBenchmarkCatalogActivityProfile | null;
 }>;
 
 export function getBenchmarkActivityProfile(
   catalog: MioBenchmarkCatalogSnapshot,
   industryCodeOrId: string,
   metricCodeOrId: string
-): MioBenchmarkCatalogSnapshot["activityProfiles"][number] | null;
+): MioBenchmarkCatalogActivityProfile | null;
 
 export function getBenchmarkCatalogSummary(catalog: MioBenchmarkCatalogSnapshot): {
   taxonomyNodes: number;
