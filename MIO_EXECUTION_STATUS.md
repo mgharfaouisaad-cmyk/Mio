@@ -433,3 +433,14 @@ Cet addendum prévaut sur les anciens états CI et les sections historiques ci-d
 - Documentation : `docs/GENESIS_BENCHMARK_CAPABILITY_AUDIT.md`, commit `275e134f15287ab69bbf6c80d69b5929302f55eb`.
 - Pas de test navigateur réel authentifié ; pas de score, rapport, étude, observation, agrégat ou donnée métier créée. Pas de modification Supabase, Benchmark ou EnterOS.
 - Prochaine étape : intégrer le catalogue et les règles de comparabilité au contexte métier de Mio, puis construire le diagnostic de comparabilité explicable ; les calculs de score restent bloqués jusqu'à validation méthodologique.
+
+
+### Addendum — contexte Benchmark dans l'assistant Mio, 2 janvier 2027
+- `getBenchmarkCatalogContext` ajouté au module catalogue : sélection lexicale bornée de métriques et secteurs, formule/unité/direction, statuts, profils, seuils de confidentialité et limites explicites.
+- Le contexte est absent pour une requête sans rapport ; les demandes explicites Benchmark reçoivent un résumé court. Les méthodes non approuvées restent non comparables et Mio ne calcule aucun score.
+- `src/app/api/mio/assist/route.ts` injecte le référentiel local dans `benchmark_reference` et encadre son usage dans le system prompt. Aucun accès au schéma Benchmark public ni aux RPC.
+- Tests étendus : contexte pertinent pour l'indicateur de présence des élèves, absence de contexte hors sujet, limites de taille, scoring désactivé, intégration dans l'assistant et absence d'appels Benchmark.
+- CI sur HEAD `116a30d31ed5636fe57cae556ec8e8e5f08e071e` : runs `53290047834` et `53290054861` réussis, typecheck, tous tests Mio/Benchmark et build Production.
+- Commit documentaire : `34d5e77be25bf6c4833c708790f4827bd570958f`.
+- Fournisseur IA toujours désactivé ; aucun appel IA payant, aucun test E2E authentifié, aucune modification de données Supabase, aucune publication.
+- Prochaine étape : enrichir le diagnostic métier de comparabilité (métriques applicables, données nécessaires, manques et recommandations) sans calculer de score, puis ajouter tests fonctionnels et UI.
