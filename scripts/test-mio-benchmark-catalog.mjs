@@ -6,6 +6,7 @@ import {
   getBenchmarkMetricsForIndustry,
   getBenchmarkActivityProfile,
   getBenchmarkCatalogSummary,
+  getBenchmarkCatalogContext,
 } from "../src/lib/mio/benchmark-catalog.mjs";
 
 const catalog = JSON.parse(await readFile(
@@ -100,4 +101,21 @@ test("unknown and inactive industry nodes return no inherited metrics", () => {
   assert.ok(mappedNode);
   mappedNode.active = false;
   assert.deepEqual(getBenchmarkMetricsForIndustry(inactive, mappedNode.code), []);
+});
+
+test("Benchmark assistant context is relevant, bounded and explicit about review limits", () => {
+  assert.equal(getBenchmarkCatalogContext(catalog, "bonjour"), null);
+  const context = getBenchmarkCatalogContext(catalog, "benchmark éducation taux de présence");
+  assert.ok(context);
+  assert.equal(context.scoringEnabledInMio, false);
+  assert.ok(context.relevantMetrics.some(metric => metric.code === "education_attendance_rate"));
+  assert.ok(context.relevantMetrics.every(metric => metric.availableForComparison === false));
+  assert.ok(context.limitations.some(item => item.includes("aucun score")));
+});
+
+test("explicit Benchmark request receives a small summary even without a matching KPI term", () => {
+  const context = getBenchmarkCatalogContext(catalog, "explique Benchmark");
+  assert.ok(context);
+  assert.ok(context.relevantMetrics.length <= 8);
+  assert.ok(context.relevantIndustries.length <= 4);
 });
