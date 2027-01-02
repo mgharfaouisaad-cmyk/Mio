@@ -5,8 +5,8 @@ import { evaluateBenchmarkPublicationReadiness } from "../src/lib/mio/benchmark-
 const base = {
   study: { status: "analyzing", visibility: "aggregated" },
   analysis: { status: "completed", runId: "analysis-1", inputFingerprint: "sha256:input-1" },
-  report: { status: "failed", runId: "analysis-1", artifactId: null, checksum: null },
-  publication: { status: "not_published", idempotencyKey: null },
+  report: { status: "failed", runId: "analysis-1", inputFingerprint: "sha256:input-1", artifactId: null, checksum: null },
+  publication: { status: "not_published", idempotencyKey: null, inputFingerprint: null },
   idempotencyKey: "publish-request-1",
   methodologyApproved: true,
   eligibleCohortCount: 1,
@@ -29,6 +29,7 @@ test("publication is allowed only after a report artifact for the same analysis 
     report: {
       status: "completed",
       runId: "analysis-1",
+      inputFingerprint: "sha256:input-1",
       artifactId: "report-1",
       checksum: "sha256:report-1",
     },
@@ -44,6 +45,7 @@ test("report from a different analysis run cannot be published", () => {
     report: {
       status: "completed",
       runId: "analysis-old",
+      inputFingerprint: "sha256:input-1",
       artifactId: "report-old",
       checksum: "sha256:old",
     },
@@ -111,6 +113,7 @@ test("private publication still requires a completed private report", () => {
     report: {
       status: "completed",
       runId: "analysis-1",
+      inputFingerprint: "sha256:input-1",
       artifactId: "private-report-1",
       checksum: "sha256:private",
     },
@@ -127,7 +130,7 @@ test("published requests are idempotent and cannot republish artifacts", () => {
   const replay = evaluateBenchmarkPublicationReadiness({
     ...base,
     study: { status: "published", visibility: "aggregated" },
-    publication: { status: "published", idempotencyKey: "publish-request-1" },
+    publication: { status: "published", idempotencyKey: "publish-request-1", inputFingerprint: "sha256:input-1" },
   });
   assert.equal(replay.alreadyPublished, true);
   assert.equal(replay.idempotentReplay, true);
@@ -136,7 +139,7 @@ test("published requests are idempotent and cannot republish artifacts", () => {
   const differentKey = evaluateBenchmarkPublicationReadiness({
     ...base,
     study: { status: "published", visibility: "aggregated" },
-    publication: { status: "published", idempotencyKey: "other-key" },
+    publication: { status: "published", idempotencyKey: "other-key", inputFingerprint: "sha256:input-1" },
   });
   assert.equal(differentKey.alreadyPublished, true);
   assert.equal(differentKey.idempotentReplay, false);
@@ -156,4 +159,34 @@ test("missing idempotency key or incomplete analysis blocks report generation", 
   });
   assert.ok(incomplete.blockers.includes("analysis_not_completed"));
   assert.equal(incomplete.canStartReport, false);
+});
+
+test("completed report must match the analysis input fingerprint", () => {
+  const result = evaluateBenchmarkPublicationReadiness({
+    ...base,
+    report: {
+      status: "completed",
+      runId: "analysis-1",
+      inputFingerprint: "sha256:stale-input",
+      artifactId: "report-stale",
+      checksum: "sha256:report-stale",
+    },
+  });
+  assert.equal(result.canPublish, false);
+  assert.ok(result.blockers.includes("report_analysis_fingerprint_mismatch"));
+});
+
+test("partial report artifacts must be reconciled before a retry", () => {
+  const result = evaluateBenchmarkPublicationReadiness({
+    ...base,
+    report: {
+      status: "failed",
+      runId: "analysis-1",
+      inputFingerprint: "sha256:input-1",
+      artifactId: "partial-report",
+      checksum: null,
+    },
+  });
+  assert.equal(result.canRetryReport, false);
+  assert.ok(result.blockers.includes("report_partial_artifact_cleanup_required"));
 });
