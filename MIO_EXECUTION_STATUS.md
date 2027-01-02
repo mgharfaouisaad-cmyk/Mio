@@ -390,3 +390,12 @@ Cet addendum prévaut sur les anciens états CI et les sections historiques ci-d
 - Détails ajoutés à `docs/GENESIS_BENCHMARK_CAPABILITY_AUDIT.md`, commit `0d4ceb49a1df9bf05693469e4b539133b32ab8e2`.
 - Aucun appel de calcul/scoring/publication, aucune donnée individuelle consultée, aucune modification Supabase.
 - Prochaine étape : inventorier la structure et la couverture des mappings activité ↔ métrique, puis définir les tests de référence et la conception du moteur comparatif pur de Mio.
+
+
+### Addendum — couverture des mappings Benchmark, 2 janvier 2027
+- Contrôle agrégé du mapping : 59 mappings actifs sur 34 nœuds, tous des sous-secteurs ; 52/62 métriques actives ont un mapping, 10 n'en ont aucun.
+- Profils méthodologiques : 119 profils sur 59 nœuds (34 sous-secteurs et 25 activités). Sur 31 activités actives, 25 ont au moins un profil ; 6 n'en ont pas.
+- Les 119 profils se rattachent à un nœud de taxonomie existant ; aucun identifiant orphelin dans ce contrôle.
+- Détails ajoutés à `docs/GENESIS_BENCHMARK_CAPABILITY_AUDIT.md`, commit `51d1cfba144b4f1da6ae789dbbe2967dcdcc77c0`.
+- Aucun enregistrement métier consulté ou modifié ; aucun DDL, appel de calcul, scoring ou publication.
+- Prochaine étape : définir les invariants métier et un moteur comparatif pur dans Mio, en commençant par le modèle typé de métrique, les unités, les dénominateurs, la normalisation et la couverture sectorielle ; ne pas activer de comparaison tant que les méthodes restent non approuvées.
