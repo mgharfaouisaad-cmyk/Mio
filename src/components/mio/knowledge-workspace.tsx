@@ -15,15 +15,6 @@ type WorkItem = { id: string; title: string; content: string | null; kind: strin
 type ActivityRow = { id: number; project_id: string | null; entity_type: string; entity_id: string | null; action: string; details: Record<string, unknown>; created_at: string };
 type Tab = "dossiers" | "memories" | "sources" | "documents";
 
-const BUCKET = "mio-private-documents";
-const MAX_FILE_SIZE = 10 * 1024 * 1024;
-const MIME_BY_EXT: Record<string, string> = {
-  pdf: "application/pdf", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg",
-  webp: "image/webp", txt: "text/plain",
-  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-  xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-  pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-};
 const DOSSIER_STATUSES = ["open", "in_progress", "blocked", "completed", "archived"];
 
 export default function MioKnowledgeWorkspace() {
@@ -56,8 +47,6 @@ export default function MioKnowledgeWorkspace() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
-
-  const db = client?.schema("mio");
 
   const clearPrivateData = useCallback(() => {
     // Invalidate any in-flight request before clearing the previous account's private data.
@@ -123,12 +112,6 @@ export default function MioKnowledgeWorkspace() {
   function resetForm() {
     setTitle(""); setDescription(""); setContent(""); setSourceUri(""); setExcerpt("");
     setDossierId(""); setMemorySourceId("");
-  }
-
-  async function logActivity(entityType: string, entityId: string | null, action: string, details: Record<string, unknown> = {}) {
-    if (!db || !userId) return;
-    const { error: logError } = await db.from("activity").insert({ owner_id: userId, project_id: projectId || null, entity_type: entityType, entity_id: entityId, action, details });
-    if (logError) console.warn("Mio activity log:", logError.message);
   }
 
   async function addDossier() {
