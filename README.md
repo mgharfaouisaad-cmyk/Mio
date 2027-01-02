@@ -1,12 +1,14 @@
 # GENESIS CORE — Mio
 
-GENESIS CORE est l'espace de travail interne et privé de Mio : projets, dossiers, tâches, décisions, mémoire structurée, conversations persistantes et bibliothèque documentaire. Mio n'est pas un SaaS public et n'est pas destiné à accueillir des comptes externes.
+GENESIS CORE est l'espace de travail interne de Mio : projets, dossiers, tâches, décisions, mémoire structurée, conversations persistantes et bibliothèque documentaire. Mio n'est pas un SaaS public et n'est pas destiné à accueillir des comptes externes.
 
 ## Dépôt et branche
-- Dépôt : `mgharfaouisaad-cmyk/genesis-benchmark`.
-- Branche de travail : `mio-core`.
-- PR #15 : ouverte en brouillon ; ne pas fusionner sans revue et validation explicites.
+- Dépôt : `mgharfaouisaad-cmyk/Mio`.
+- Branche de travail : `mio-logical-isolation`.
+- Branche de base : `mio-core`.
+- PR #16 : ouverte en brouillon ; ne pas fusionner sans revue et validation explicites.
 - `main` est préservée.
+- Visibilité GitHub observée le 2 janvier 2027 : publique. Cette visibilité n'est pas modifiée par ce dépôt de code ; toute décision de confidentialité doit être prise dans les paramètres GitHub avec les droits d'administration appropriés.
 
 ## Stack
 - Next.js 15, React 19, TypeScript.
@@ -45,7 +47,7 @@ npm run dev
 - Aucun accès automatique aux conversations ChatGPT ni aux comptes externes.
 
 ## Migrations
-Les fichiers `supabase/mio/migrations/0001_*` et `0002_*` décrivent une ancienne architecture `public.gc_*` et ne doivent pas être appliqués. Les migrations du schéma Mio réellement appliquées sur l'environnement partagé ne sont pas toutes présentes sous forme de sources reproductibles dans ce dépôt. Leur reconstruction et leur revue sont nécessaires avant installation sur un projet dédié.
+Les fichiers `supabase/mio/migrations/0001_*` et `0002_*` décrivent une ancienne architecture `public.gc_*` et ne doivent pas être appliqués. Les migrations du schéma Mio réellement appliquées sur l'environnement partagé ne sont pas toutes présentes sous forme de sources reproductibles dans ce dépôt. Leur reconstruction et leur revue sont nécessaires avant installation sur un projet dédié. La migration candidate Benchmark `0006_mio_benchmark_foundation.sql` n'est pas appliquée ; l'historique local/distant doit être réconcilié avant toute application.
 
 ## Garde-fous
 - Ne pas toucher aux ressources Benchmark/EnterOS ni à leurs migrations.
