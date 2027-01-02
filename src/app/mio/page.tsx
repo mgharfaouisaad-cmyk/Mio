@@ -181,31 +181,7 @@ export default function MioWorkspace() {
         setLegacyRecoverySource(null);
         setSelectedLegacySnapshotId("");
       }
-      if (!user) {
-        assistantRequestRef.current?.abort();
-        assistantRequestRef.current = null;
-        setAssistantBusy(false);
-        setAssistantMessages([]);
-        setConversations([]);
-        setActiveConversationId("");
-        setConversationError("");
-        setAssistantError("");
-        setCloudConnected(false);
-        setCloudEmpty(false);
-        setTransferPreview(null);
-        // Do not restore a private account backup into the shared, anonymous workspace.
-        // It remains keyed by owner and is offered again only after that same owner signs in.
-        setProjects(seedProjects);
-        setEntries(seedEntries);
-        setActive(seedProjects[0]?.id ?? "");
-        setLocalSnapshotAvailable(false);
-        try {
-          localStorage.setItem(STORE, JSON.stringify({
-            projects: seedProjects, entries: seedEntries, active: seedProjects[0]?.id ?? "",
-            deletedSeedProjects: [], deletedSeedEntries: [],
-          }));
-        } catch { /* Private data is still cleared from the active UI if local storage is unavailable. */ }
-      }
+
 
     };
     const { data: listener } = client.auth.onAuthStateChange((_event: AuthChangeEvent, session: Session | null) => {
