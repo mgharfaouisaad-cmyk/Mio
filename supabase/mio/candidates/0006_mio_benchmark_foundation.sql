@@ -272,19 +272,6 @@ create table mio.benchmark_reports (
     )
 );
 
-      )
-    ),
-  constraint mio_benchmark_reports_checksum_ck
-    check (checksum is null or checksum ~ '^[0-9a-f]{64}
-    check (
-      status <> 'completed'
-      or (
-        storage_path is not null and char_length(btrim(storage_path)) > 0
-        and checksum ~ '^[0-9a-f]{64}$'
-      )
-    )
-);
-
 create table mio.benchmark_publications (
   id uuid primary key default gen_random_uuid(),
   owner_id uuid not null references auth.users(id) on delete cascade,
