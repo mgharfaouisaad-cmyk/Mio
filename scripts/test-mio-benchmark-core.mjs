@@ -74,6 +74,16 @@ test("industry scope rejects siblings, inactive nodes, missing nodes and cycles"
   assert.equal(benchmarkIndustryScopeMatches("missing", "sector-a", industryNodes), false);
   assert.equal(benchmarkIndustryScopeMatches("cycle-a", "sector-a", industryNodes), false);
   assert.equal(benchmarkIndustryScopeMatches(null, "sector-a", industryNodes), false);
+  assert.equal(benchmarkIndustryScopeMatches("sector-a", "sector-a", [
+    { id: "sector-a", parentId: null, active: true },
+    { id: "sector-a", parentId: null, active: true },
+  ]), false);
+  assert.equal(benchmarkIndustryScopeMatches("activity-a1x", "sector-a", [
+    { id: "sector-a", parentId: "cycle-a", active: true },
+    { id: "cycle-a", parentId: "cycle-b", active: true },
+    { id: "cycle-b", parentId: "cycle-a", active: true },
+    { id: "activity-a1x", parentId: "sector-a", active: true },
+  ]), false);
 });
 
 test("privacy threshold is never below ten and honors stricter study or metric minima", () => {
@@ -217,6 +227,7 @@ test("cohort privacy threshold counts distinct subjects, not observation rows", 
     evaluateBenchmarkCohortEligibility(tenUnique, 12, 5),
     { eligible: false, distinctSubjectCount: 10, threshold: 12 },
   );
+  assert.equal(evaluateBenchmarkCohortEligibility(["org-1", " org-1 "], 0, 0).distinctSubjectCount, 1);
 });
 
 
