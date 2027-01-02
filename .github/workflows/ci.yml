@@ -34,7 +34,7 @@ jobs:
         run: npm run test:mio-provider
       - name: Mio optimistic sync version tests
         run: npm run test:mio-sync-version
-      - name: Production build
-        run: npm run build
       - name: Mio HTTP route and origin-boundary smoke test
         run: node scripts/test-mio-http-boundaries.mjs
+      - name: Production build
+        run: npm run build
