@@ -98,6 +98,12 @@ assert.match(knowledgeApi, /select\(["']id,project_id["']\).*\.eq\(["']owner_id[
 assert.match(knowledgeApi, /activityProjectId = existing\.project_id/, "activity must use the persisted record project, not caller-supplied projectId");
 assert.match(knowledgeApi, /project_id: activityProjectId/, "activity records must use the server-derived project scope");
 
+assert.match(knowledgeApi, /if \(!validText\(body\.content, 20000\)\)[\s\S]*Le contenu de la mémoire est obligatoire/, "new memories must reject empty or whitespace-only content at the server boundary");
+assert.match(knowledgeApi, /\.eq\(["']id["'],\s*sourceId\)\.eq\(["']owner_id["'],\s*user\.id\)/, "memory source references must belong to the authenticated owner");
+assert.match(knowledgeApi, /data\.project_id !== projectId/, "memory source references must not cross project boundaries");
+assert.match(knowledgeApi, /\.eq\(["']id["'],\s*body\.id\)\.eq\(["']owner_id["'],\s*user\.id\)/, "knowledge updates and deletes must remain owner-scoped");
+
+
 const knowledgeWrites = ["addDossier", "addMemory", "addSource", "supersedeMemory", "removeRecord", "editRecord"];
 for (const name of knowledgeWrites) {
   const start = knowledgeComponent.indexOf("async function " + name + "(");
