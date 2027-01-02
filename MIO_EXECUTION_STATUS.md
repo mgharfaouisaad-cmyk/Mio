@@ -283,3 +283,34 @@ Décision produit confirmée le 31 décembre 2026 :
 4. Tester Storage réel (upload signé, lecture signée, suppression, nettoyage d'orphelins) en environnement de test.
 5. Ensuite seulement, intégrer les capacités Benchmark, puis EnterOS, sans fusion des infrastructures ou secrets.
 6. Réaliser les tests E2E finaux ; maintenir PR #16 ouverte en brouillon et ne pas déployer Production.
+
+
+## Addendum — reprise du 2 janvier 2027 (état actualisé)
+Cet addendum prévaut sur les anciens états CI et les sections historiques ci-dessus.
+
+### Changements applicatifs et tests
+- `3470ed12`: la route assistant vérifie désormais le résultat de persistance du statut de livraison ; elle ne déclare plus un tour terminé si l'état durable n'a pas été enregistré.
+- `13167f0`: tests de non-régression des échecs de persistance du statut.
+- `9a970c1`: premiers tests de migration d'idempotence et de réconciliation de l'historique ; une assertion trop stricte a été corrigée au commit `7f163b3`.
+- `29a6292`: tests d'archives locales — non-duplication, authentification avant récupération, non-réattribution, rejet des archives malformées. Les deux workflows CI de ce commit sont réussis.
+- `0b1b9d1`: extraction documentaire durcie ; validation du chemin complet propriétaire/projet/objet et concordance de taille/MIME avec le fichier réel.
+- `2330a61`: tests associés. Les deux workflows CI sont réussis, y compris la compilation de production.
+- `994a6b0`: ajout dans le dépôt d'une migration candidate d'optimisation des deux politiques RLS conversation Mio, en remplaçant `auth.uid()` direct par `(select auth.uid())`.
+- `daf0bed`: tests statiques confirmant que cette migration ne touche que les deux politiques Mio. Les deux workflows CI sont réussis.
+- `5b25efb`: l'extraction retourne explicitement l'échec de journalisation d'activité et vérifie que l'état d'échec a réellement été sauvegardé avant de l'annoncer.
+- `8c17f22`: tests de non-régression correspondants. Au dernier contrôle, le workflow PR est réussi ; le workflow push termine encore sa compilation de production.
+
+### Supabase — vérifications en lecture seule
+- Le projet partagé `thrgplygafnwuntqyqoq` reste `ACTIVE_HEALTHY`.
+- Les dix tables Mio sont présentes avec RLS activé ; aucune ligne métier n'était présente au relevé précédent.
+- Les migrations distantes Mio enregistrées vont jusqu'à `mio_request_idempotency` (`0004`). La migration candidate `0005_mio_rls_initplan_optimization.sql` n'a PAS été appliquée à Supabase.
+- Lecture de `pg_policies` : les deux politiques des conversations utilisent encore `owner_id = auth.uid()` directement. L'avertissement de performance Supabase concerne exactement ces deux politiques ; la migration candidate conserve le même périmètre d'accès et optimise uniquement l'évaluation par requête.
+- Bucket `mio-private-documents` confirmé privé, limite 10 MiB et MIME autorisés. Les quatre politiques Storage Mio restent limitées au rôle authentifié et au préfixe utilisateur.
+- Les avertissements SECURITY DEFINER de Benchmark/EnterOS et l'avertissement global de protection des mots de passe compromis ne sont pas dans le périmètre de correction Mio et n'ont pas été modifiés.
+- Aucun DDL, migration, compte de test, fichier ou ligne métier n'a été créé/modifié dans Supabase durant cette reprise.
+
+### État de branche / garde-fous
+- HEAD actuel de la branche `mio-logical-isolation` : `8c17f22d537bbb374a75a8be0c8b69b0a7b47b34`.
+- PR #16 reste `OPEN`, `DRAFT`, non fusionnée.
+- Aucune Preview Vercel nouvelle, aucun déploiement Production, aucun achat, aucune activation de fournisseur IA.
+- Le test HTTP/Auth réel avec deux sessions distinctes et le cycle Storage réel ne sont toujours pas démontrés ; les tests CI actuels sont des tests statiques, de régression et smoke HTTP local sans session authentifiée.
