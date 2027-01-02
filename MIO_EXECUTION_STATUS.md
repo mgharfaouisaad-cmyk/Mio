@@ -748,3 +748,13 @@ Cet addendum prévaut sur les anciens états CI et les sections historiques ci-d
 - Commits code : `7e08138f78df7923342f06f8aeea414f79c5d48c` (candidat SQL) et `ecb927e064f6ce4d1a7a9eb28214989e75e1c138` (test). Rapport d'audit mis à jour par commit `85e7c6e67cd447d86f478fb3777827043488d4fd`.
 - La correction est uniquement statique à ce stade ; aucune exécution PostgreSQL ni preuve d'application de la contrainte. Les workflows CI du HEAD après ces commits doivent être vérifiés avant de déclarer la correction validée.
 - B2–B7 restent des blocages de conception avant toute route de mutation. Aucun DDL/DML distant, aucune migration appliquée, aucune donnée Benchmark/EnterOS, aucun changement de grants, aucun déploiement et aucune fusion.
+
+
+### Addendum — machine à états Benchmark, 2 janvier 2027
+- CI du lot précédent (HEAD `ef11fa5c1f5d589a60ae94e07cdd160f12752f88`) : Push `53298841340` et PR `53298846324` réussis.
+- Priorité B2 traitée dans le candidat non appliqué : états initiaux imposés à l'INSERT, transitions autorisées limitées par table, états terminaux figés, snapshots/fingerprints immuables et préconditions inter-tables pour run, rapport, agrégat, publication et étude publiée.
+- Fonctions invoker sans SECURITY DEFINER : `mio.enforce_benchmark_lifecycle_initial_state()` et `mio.enforce_benchmark_lifecycle_transition()`. Triggers ajoutés aux sept tables lifecycle concernées. Tests statiques ajoutés dans `scripts/test-mio-benchmark-schema-candidate.mjs`.
+- Commits du lot : `f9f81bd` (transitions), `c3c3ce8` (mapping des colonnes statut), `72068ef` (tests), `f93f81b` (préconditions), `8833e80` (états initiaux/étude publiée), `d398e4c` (assertions tests). Rapport d'audit : `5a50b236c59857351316e959088dc7aecd3a12f9`.
+- Vérification de portée : seul le candidat SQL Mio, son test statique, le rapport d'audit et le journal d'exécution sont modifiés. Aucun endpoint de mutation, aucun DDL/DML distant, aucune migration appliquée, aucune donnée Benchmark/EnterOS, aucun grant modifié, aucun déploiement ni fusion.
+- Limite importante : les tests restent statiques. Les lectures de précondition des triggers ne remplacent pas les verrous `FOR UPDATE` et les transactions atomiques contre les courses concurrentes. B3–B7 restent ouverts. La validation PostgreSQL sur base jetable est obligatoire avant de considérer ce candidat exécutable.
+- HEAD de code/test à contrôler : `d398e4c77c35c4e69255e40c36a145fc21f40d5f`; les workflows Push/PR sont en cours au moment de cette entrée.
