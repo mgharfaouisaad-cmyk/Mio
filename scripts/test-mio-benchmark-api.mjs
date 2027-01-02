@@ -18,6 +18,10 @@ const workspace = await readFile(
   new URL("../src/app/mio/page.tsx", import.meta.url),
   "utf8",
 );
+const assistRoute = await readFile(
+  new URL("../src/app/api/mio/assist/route.ts", import.meta.url),
+  "utf8",
+);
 
 test("Benchmark catalog API requires the authenticated Mio server session", () => {
   assert.match(route, /getSupabaseServerClient/);
@@ -55,4 +59,12 @@ test("Benchmark explorer is reachable from Mio and does not present unapproved s
   assert.match(page, /methodologyBlockers/);
   assert.match(page, /availableForComparison/);
   assert.doesNotMatch(page, /benchmark_score_study|benchmark_calculate_study|benchmark_generate_report/i);
+});
+
+test("Mio assistant receives only the local Benchmark reference context", () => {
+  assert.match(assistRoute, /getBenchmarkCatalogContext/);
+  assert.match(assistRoute, /benchmark_reference/);
+  assert.match(assistRoute, /benchmarkCatalogData/);
+  assert.match(assistRoute, /Ne calcule jamais de score/);
+  assert.doesNotMatch(assistRoute, /benchmark_score_study|benchmark_calculate_study|benchmark_generate_report/i);
 });
