@@ -119,3 +119,26 @@ test("explicit Benchmark request receives a small summary even without a matchin
   assert.ok(context.relevantMetrics.length <= 8);
   assert.ok(context.relevantIndustries.length <= 4);
 });
+
+
+test("catalog validation rejects malformed records and duplicate activity profiles without throwing", () => {
+  const malformed = structuredClone(catalog);
+  malformed.taxonomy.push(null);
+  malformed.metrics.push("not-a-metric");
+  malformed.comparisonRules.push(null);
+  malformed.industryMetricMappings.push(null);
+  malformed.activityProfiles.push(null);
+  const malformedResult = validateBenchmarkCatalogSnapshot(malformed);
+  assert.equal(malformedResult.valid, false);
+  assert.ok(malformedResult.blockers.includes("taxonomy_entry_invalid"));
+  assert.ok(malformedResult.blockers.includes("metric_entry_invalid"));
+  assert.ok(malformedResult.blockers.includes("comparison_rule_entry_invalid"));
+  assert.ok(malformedResult.blockers.includes("mapping_entry_invalid"));
+  assert.ok(malformedResult.blockers.includes("activity_profile_entry_invalid"));
+
+  const duplicate = structuredClone(catalog);
+  duplicate.activityProfiles.push({ ...duplicate.activityProfiles[0] });
+  const duplicateResult = validateBenchmarkCatalogSnapshot(duplicate);
+  assert.equal(duplicateResult.valid, false);
+  assert.ok(duplicateResult.blockers.some(item => item.startsWith("activity_profile_duplicate:")));
+});
