@@ -22,7 +22,8 @@ export function evaluateBenchmarkPublicationReadiness({
   const alreadyPublished = study?.status === "published" || publication?.status === "published";
   const idempotentReplay = alreadyPublished
     && nonEmpty(idempotencyKey)
-    && idempotencyKey === publication?.idempotencyKey;
+    && idempotencyKey === publication?.idempotencyKey
+    && publication?.inputFingerprint === analysis?.inputFingerprint;
 
   if (alreadyPublished) {
     return {
@@ -53,14 +54,26 @@ export function evaluateBenchmarkPublicationReadiness({
 
   const reportStatus = report?.status ?? "not_started";
   const reportRunMatches = report?.runId === analysis?.runId;
+  const reportFingerprintMatches = report?.inputFingerprint === analysis?.inputFingerprint;
   const reportCompleted = reportStatus === "completed"
     && reportRunMatches
+    && reportFingerprintMatches
     && nonEmpty(report?.artifactId)
     && nonEmpty(report?.checksum);
 
   if (report?.runId && !reportRunMatches) blockers.push("report_analysis_run_mismatch");
+  if (report?.inputFingerprint && !reportFingerprintMatches) blockers.push("report_analysis_fingerprint_mismatch");
+  if (reportStatus === "completed" && !reportFingerprintMatches) blockers.push("report_analysis_fingerprint_missing_or_mismatch");
   if (reportStatus === "completed" && !nonEmpty(report?.artifactId)) blockers.push("report_artifact_missing");
   if (reportStatus === "completed" && !nonEmpty(report?.checksum)) blockers.push("report_checksum_missing");
+  if ((reportStatus === "failed" || reportStatus === "not_started")
+    && (nonEmpty(report?.artifactId) || nonEmpty(report?.checksum))) {
+    blockers.push("report_partial_artifact_cleanup_required");
+  }
+  if (reportStatus === "running") blockers.push("report_generation_in_progress");
+  if (reportStatus !== "completed" && reportStatus !== "failed" && reportStatus !== "not_started" && reportStatus !== "running") {
+    blockers.push("report_status_invalid");
+  }
 
   const baseReady = blockers.length === 0;
   const canStartReport = baseReady && ["not_started", "failed"].includes(reportStatus)
@@ -68,10 +81,6 @@ export function evaluateBenchmarkPublicationReadiness({
   const canRetryReport = canStartReport && reportStatus === "failed";
   const canPublish = baseReady && reportCompleted && reportStatus === "completed";
 
-  if (reportStatus === "running") blockers.push("report_generation_in_progress");
-  if (reportStatus !== "completed" && reportStatus !== "failed" && reportStatus !== "not_started") {
-    blockers.push("report_status_invalid");
-  }
   if (reportStatus === "failed" && !canRetryReport) blockers.push("report_retry_blocked");
 
   return {
