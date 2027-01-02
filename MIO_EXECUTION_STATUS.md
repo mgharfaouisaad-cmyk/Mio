@@ -563,3 +563,11 @@ Cet addendum prévaut sur les anciens états CI et les sections historiques ci-d
 - Le schéma distant Mio reste en lecture seule : aucune table/policy/bucket/extension/migration créée ou appliquée ; aucune donnée Benchmark ou EnterOS touchée.
 - Aucun test Auth/Storage à deux comptes réels n'a été exécuté ; aucun secret demandé ou utilisé.
 - Prochaine étape : reconstruire le baseline de migrations Mio depuis l'historique distant et le schéma réellement vérifié, puis créer une candidate Benchmark isolée et des tests statiques RLS/FK avant tout branchement de persistance.
+
+
+### Addendum — CI verte et historique Supabase confirmé, 2 janvier 2027
+- Les runs `53292558925` et `53292564702` sur le commit code `c30bfd866bcfc8ef341cea32263f4db299b09279` sont terminés avec succès, y compris le build Production.
+- Confirmation par l'outil de liste des migrations Supabase de la séquence distante : la fondation Mio enregistrée est `20261229213026 create_mio_workspace_foundation`, suivie des migrations owner-scope, exposition du schéma, bucket privé, conversations durables et idempotence.
+- Le relevé de migrations distantes confirme l'écart avec les fichiers locaux 0001/0002 historiques. Aucun accès au SQL source historique n'est fourni par le relevé ; reconstruction à partir de l'état réel et des fichiers versionnés nécessaire.
+- Documentation de réconciliation ajoutée dans `docs/MIO_MIGRATION_HISTORY_RECONCILIATION.md`, commit `f1fa433972c8bbf9e94df4cc3ee7188feab69e12`.
+- Aucune migration ou DDL exécuté ; la candidate Benchmark reste non créée, en attente du baseline canonique.
