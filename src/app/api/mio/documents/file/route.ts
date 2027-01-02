@@ -115,6 +115,25 @@ export async function POST(request: Request) {
   if (scopeError) return NextResponse.json({ error: scopeError }, { status: 400 });
 
   const path = body.path as string;
+
+  // Finalize is retried by clients when the original response is lost.
+  // Return the existing owner-scoped document instead of creating duplicate sources/documents.
+  const { data: existingDocument, error: existingDocumentError } = await db.from("documents")
+    .select("id,filename,mime_type,size_bytes,storage_path,project_id,dossier_id,source_id,metadata")
+    .eq("owner_id", user.id)
+    .eq("storage_path", path)
+    .maybeSingle();
+  if (existingDocumentError) return NextResponse.json({ error: "Vérification du document existant impossible." }, { status: 503 });
+  if (existingDocument) {
+    const sameMetadata = existingDocument.filename === filename
+      && existingDocument.mime_type === expectedMime
+      && Number(existingDocument.size_bytes) === Number(body.sizeBytes)
+      && existingDocument.project_id === projectId
+      && existingDocument.dossier_id === dossierId;
+    if (!sameMetadata) return NextResponse.json({ error: "Ce chemin de stockage est déjà associé à un autre document." }, { status: 409 });
+    return NextResponse.json({ document: existingDocument, activityLogged: true, alreadyFinalized: true }, { status: 200 });
+  }
+
   const parts = path.split("/");
   const { data: objects, error: listError } = await supabase.storage.from(BUCKET).list(parts.slice(0, 2).join("/"), { search: parts[2], limit: 100 });
   const object = objects?.find(item => item.name === parts[2]);
