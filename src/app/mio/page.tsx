@@ -143,13 +143,14 @@ export default function MioWorkspace() {
       setAuthResolved(true);
       return;
     }
-    // Supabase's INITIAL_SESSION event is the authoritative first identity signal.
-    // Do not reveal the anonymous workspace while a separate getUser() call races it.
-    const { data: listener } = client.auth.onAuthStateChange((_event: AuthChangeEvent, session: Session | null) => {
+    // Subscribe before the fallback lookup: INITIAL_SESSION wins if it arrives first.
+    let sessionInitialized = false;
+    const applyIdentity = (user: { id: string; email?: string } | null) => {
+      sessionInitialized = true;
       const previousUserId = activeUserIdRef.current;
-      const nextUserId = session?.user.id ?? null;
+      const nextUserId = user?.id ?? null;
       activeUserIdRef.current = nextUserId;
-      setAuthUser(session?.user ? { id: session.user.id, email: session.user.email } : null);
+      setAuthUser(user ? { id: session.user.id, email: session.user.email } : null);
       // Never expose a previous account's workspace after logout or during another account's first load.
       if (previousUserId !== nextUserId) {
         setProjects(seedProjects);
@@ -170,7 +171,7 @@ export default function MioWorkspace() {
         setCloudMessage(nextUserId ? "Changement de compte : espace isolé, chargement de la mémoire du nouveau compte." : "Déconnexion : les données privées restent dans la sauvegarde propre au compte.");
       }
       setAuthResolved(true);
-      if (session?.user) {
+      if (user) {
         quarantineLegacyWorkspaceSnapshot();
         setLegacyRecoverySnapshots(parseLegacyWorkspaceArchive(localStorage.getItem(LEGACY_UNASSIGNED_STORE), session.user.id));
         setLegacyRecoverySource(null);
@@ -180,7 +181,7 @@ export default function MioWorkspace() {
         setLegacyRecoverySource(null);
         setSelectedLegacySnapshotId("");
       }
-      if (!session?.user) {
+      if (!user) {
         assistantRequestRef.current?.abort();
         assistantRequestRef.current = null;
         setAssistantBusy(false);
@@ -205,6 +206,15 @@ export default function MioWorkspace() {
           }));
         } catch { /* Private data is still cleared from the active UI if local storage is unavailable. */ }
       }
+
+    };
+    const { data: listener } = client.auth.onAuthStateChange((_event: AuthChangeEvent, session: Session | null) => {
+      applyIdentity(session?.user ? { id: session.user.id, email: session.user.email } : null);
+    });
+    void client.auth.getUser().then((result: { data: { user: { id: string; email?: string } | null }; error: unknown }) => {
+      if (!sessionInitialized) applyIdentity(result.error ? null : result.data.user);
+    }).catch(() => {
+      if (!sessionInitialized) applyIdentity(null);
     });
     return () => listener.subscription.unsubscribe();
   }, []);
