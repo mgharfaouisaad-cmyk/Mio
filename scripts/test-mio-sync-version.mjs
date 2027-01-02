@@ -20,6 +20,7 @@ test("missing or invalid previous version falls back to supplied clock", () => {
 
 import { mioProjectFingerprint, mioEntryFingerprint } from "../src/lib/mio/sync-version.mjs";
 import { reconcileMioConversationHistory } from "../src/lib/mio/conversation-history.mjs";
+import { isMioConversationReplayAllowed } from "../src/lib/mio/scope-guards.mjs";
 
 test("project fingerprints are stable and ignore unrelated fields", () => {
   const first = mioProjectFingerprint({ name: "Mio", description: "Core", status: "active", updated_at: "v1" });
@@ -97,4 +98,13 @@ test("conversation history never marks a durable assistant reply as interrupted"
     { id: "user-old", role: "user", created_at: "2027-01-02T12:01:00.000Z", metadata: { delivery_status: "awaiting_assistant" } },
   ], now);
   assert.equal(result.find(message => message.id === "user-old").metadata.delivery_status, "completed");
+});
+
+
+test("conversation replay is restricted to the same owner-resolved thread and project", () => {
+  assert.equal(isMioConversationReplayAllowed("c1", "p1", "c1", "p1"), true);
+  assert.equal(isMioConversationReplayAllowed("c1", "p1", "c1", "p2"), false);
+  assert.equal(isMioConversationReplayAllowed("c1", "p1", "c2", "p1"), false);
+  assert.equal(isMioConversationReplayAllowed("c1", null, "c1", null), true);
+  assert.equal(isMioConversationReplayAllowed("c1", null, "c1", "p1"), false);
 });
