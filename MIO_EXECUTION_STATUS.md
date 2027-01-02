@@ -636,3 +636,12 @@ Cet addendum prévaut sur les anciens états CI et les sections historiques ci-d
 - La reconstruction du baseline canonique reste bloquée par l'absence des sources exactes de toutes les migrations distantes. Le schéma actuel ne suffit pas à reconstituer leur ordre et leur contenu.
 - Aucun DDL, DML, changement de privilège, changement Auth, changement de bucket, déploiement, merge ou modification des données Benchmark/EnterOS.
 - Prochaine étape : auditer les sources et dépendances des migrations Mio locales, puis construire un baseline reproductible testé sur une base isolée ; ne pas appliquer 0001–0005 au projet partagé.
+
+
+### Addendum — baseline Mio documenté et validation candidate, 2 janvier 2027
+- Création de `docs/MIO_SCHEMA_BASELINE_SNAPSHOT.md` à partir des relevés read-only : 10 tables, colonnes/types, contraintes, index, politiques RLS, grants, default ACL, fonctions et triggers.
+- Le document confirme RLS activé sans FORCE RLS sur les 10 tables, owner postgres, authenticated USAGE sur mio et anon sans USAGE ; il distingue les privilèges observés de ce qui n'a pas été relevé.
+- Référence ajoutée à `docs/MIO_MIGRATION_HISTORY_RECONCILIATION.md`, commit `43305baee65eacee007bdcbb2ba041292b3c834c`.
+- Candidate Benchmark hors migrations : les workflows `53293613285` et `53293617787` ont terminé avec succès, tests candidate et build Production inclus. Les runs `53293601990` et `53293606551` sur le commit précédent ont également réussi.
+- PR #16 demeure OPEN/DRAFT/non fusionnée. Aucun déploiement, DDL distant, mutation Supabase, ou opération Benchmark/EnterOS.
+- Prochaine étape sûre : achever la réconciliation du baseline local/distant et l'audit du chemin d'écriture transactionnel ; pas de DML direct ni de migration appliquée tant que ces contrôles ne sont pas terminés.
