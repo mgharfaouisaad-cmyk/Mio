@@ -15,7 +15,7 @@ function hasBalancedSqlDelimiters(sql) {
   for (let index = 0; index < sql.length; index += 1) {
     const char = sql[index];
     const next = sql[index + 1];
-    if (char === "\\n") {
+    if (char === "\n") {
       inLineComment = false;
       continue;
     }
@@ -112,11 +112,11 @@ test("consent, evidence review, privacy and immutable artifact fingerprints are 
 
 test("candidate SQL has balanced strings and parentheses and one transaction", () => {
   assert.equal(hasBalancedSqlDelimiters(migration), true);
-  assert.equal((migration.match(/\bbegin;/gi) ?? []).length, 1);
-  assert.equal((migration.match(/\bcommit;/gi) ?? []).length, 1);
-  assert.equal((migration.match(/create table mio\./gi) ?? []).length, 9);
-  assert.equal((migration.match(/enable row level security/gi) ?? []).length, 9);
-  assert.equal((migration.match(/create policy mio_benchmark_/gi) ?? []).length, 9);
+  assert.equal(migration.split("begin;").length - 1, 1);
+  assert.equal(migration.split("commit;").length - 1, 1);
+  assert.equal(migration.split("create table mio.").length - 1, 9);
+  assert.equal(migration.split("enable row level security").length - 1, 9);
+  assert.equal(migration.split("create policy mio_benchmark_").length - 1, 9);
 });
 
 test("mutable tables maintain updated_at using the existing Mio trigger function", () => {
@@ -131,5 +131,5 @@ test("mutable tables maintain updated_at using the existing Mio trigger function
     assert.ok(migration.includes("create trigger mio_" + table + "_set_updated_at"));
     assert.ok(migration.includes("before update on mio." + table));
   }
-  assert.match(migration, /execute function mio\.set_updated_at\(\)/i);
+  assert.ok(migration.includes("execute function mio.set_updated_at()"));
 });
