@@ -68,7 +68,7 @@ create table mio.benchmark_study_subjects (
   constraint mio_benchmark_study_subjects_study_owner_fk
     foreign key (study_id, owner_id) references mio.benchmark_studies(id, owner_id) on delete cascade,
   constraint mio_benchmark_study_subjects_subject_owner_fk
-    foreign key (subject_id, owner_id) references mio.benchmark_subjects(id, owner_id) on delete cascade,
+    foreign key (subject_id, owner_id) references mio.benchmark_subjects(id, owner_id) on delete restrict,
   constraint mio_benchmark_study_subjects_invite_ck
     check (invitation_token_hash is null or invitation_token_hash ~ '^[0-9a-f]{64}$'),
   constraint mio_benchmark_study_subjects_aggregation_consent_ck
@@ -399,6 +399,16 @@ begin
     for update;
     if not found then
       raise exception using errcode = '23503', message = 'benchmark_lifecycle_study_missing';
+    end if;
+  end if;
+
+  if tg_table_name = 'benchmark_study_subjects' then
+    perform 1 from mio.benchmark_subjects subject
+    where subject.id = (row_data ->> 'subject_id')::uuid
+      and subject.owner_id = (row_data ->> 'owner_id')::uuid
+    for update;
+    if not found then
+      raise exception using errcode = '23503', message = 'benchmark_subject_missing';
     end if;
   end if;
 
