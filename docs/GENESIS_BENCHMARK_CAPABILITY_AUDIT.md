@@ -154,3 +154,24 @@ Comptages agrégés en lecture seule :
 - Tous les 119 identifiants de profil correspondent à un nœud existant du référentiel (aucun orphelin dans ce contrôle).
 
 Conséquence : la taxonomie est plus riche que sa couverture opérationnelle actuelle. L'intégration Mio doit distinguer « référencé », « mappé », « profil méthodologique présent » et « méthode approuvée » ; ne jamais déduire qu'une activité est benchmarkable simplement parce qu'elle figure dans la taxonomie.
+
+
+## 11. Premier noyau de capacité intégré dans Mio — 2 janvier 2027
+
+Un premier module métier pur, sans accès réseau ni dépendance au schéma Benchmark, a été ajouté dans `src/lib/mio/benchmark-core.mjs` avec ses types `.d.mts` et ses tests `scripts/test-mio-benchmark-core.mjs`.
+
+Fonctions livrées :
+- matching sectoriel hiérarchique avec rejet des nœuds inactifs, absents ou des cycles ;
+- seuil de confidentialité effectif égal au maximum de 10, du minimum de l'étude et du minimum de la métrique ;
+- comptage de cohorte par identifiants d'organisations distincts, jamais par nombre de lignes d'observation ;
+- blocage strict d'une métrique tant que la règle globale et le profil activité/métrique ne sont pas approuvés et complets ;
+- évaluation d'une observation selon le consentement, le statut participant, la vérification, le type numérique, le pays, le périmètre sectoriel, la période et la méthode approuvée.
+
+Tests de non-régression : matching descendant/sibling/inactif/cycle, seuil minimum et seuils renforcés, déduplication des sujets, méthode en attente ou incomplète, méthode approuvée, observation vérifiée/consentie, période ISO, pays, industrie, profil d'activité et étude sans périmètre sectoriel.
+
+Validation CI du HEAD `166bccb36c34593ec535e5ec518c7115b9027bc7` :
+- run `53288860139` : succès complet, dont typecheck, tous les tests Mio, nouveau test Benchmark et build de production ;
+- run `53288863978` : succès complet, mêmes contrôles.
+- Les premiers essais du nouveau test ont révélé deux défauts de fixture/validation (profil d'activité absent du jeu de test et motif ISO échappé incorrect) ; ils ont été corrigés avant les runs réussis. Aucun défaut de production n'a été masqué.
+
+Limites actuelles : ce noyau est une fondation testée, pas encore reliée à l'interface Mio, à une source de taxonomie, à une base ou à un moteur de scoring. Il ne calcule aucun score et ne publie aucune comparaison. Cette retenue est volontaire tant que les 62 règles et 119 profils de Benchmark restent en attente de validation méthodologique.
