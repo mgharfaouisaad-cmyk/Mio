@@ -274,29 +274,21 @@ export default function MioWorkspace() {
   async function signOut() {
     const client = getSupabaseBrowserClient();
     if (!client) return;
-    const ownerId = authUser?.id ?? activeUserIdRef.current;
     const { error } = await client.auth.signOut();
     if (error) { setCloudMessage("Déconnexion impossible : " + error.message); return; }
-    try {
-      const raw = ownerId ? localStorage.getItem(preservedLocalStoreKey(ownerId)) : null;
-      if (raw) {
-        const snapshot = JSON.parse(raw) as { projects?: Project[]; entries?: Entry[]; active?: string };
-        if (Array.isArray(snapshot.projects) && Array.isArray(snapshot.entries)) {
-          setProjects(snapshot.projects);
-          setEntries(snapshot.entries);
-          setActive(snapshot.active && snapshot.projects.some(p => p.id === snapshot.active) ? snapshot.active : (snapshot.projects[0]?.id ?? ""));
-        }
-      }
-    } catch {
-      setCloudMessage("Déconnecté. La copie locale préservée existe, mais sa lecture a échoué ; elle n'a pas été supprimée.");
-    }
+    // Never load an account-scoped backup after sign-out. The SIGNED_OUT auth event
+    // resets the visible workspace to anonymous seed data; the private backup stays
+    // keyed by owner and is accessible only after that same owner signs in again.
     activeUserIdRef.current = null;
     setAuthUser(null);
+    setProjects(seedProjects);
+    setEntries(seedEntries);
+    setActive(seedProjects[0]?.id ?? "");
     setLocalSnapshotAvailable(false);
     setCloudConnected(false);
     setCloudEmpty(false);
     setTransferPreview(null);
-    setCloudMessage("Déconnecté. Les données locales restent disponibles sur cet appareil.");
+    setCloudMessage("Déconnecté. Les données privées restent isolées dans la sauvegarde de leur compte.");
   }
 
   // Legacy seed IDs belong to independent products, not to GENESIS cloud memory.
