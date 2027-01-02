@@ -68,27 +68,20 @@ export default function MioKnowledgeWorkspace() {
   }, []);
 
   const load = useCallback(async () => {
-    if (!client || !userId) return;
-    const db = client.schema("mio");
+    if (!userId) return;
     const generation = ++loadGenerationRef.current;
     setBusy(true); setError("");
     try {
-      const [p, d, m, s, f, w, a] = await Promise.all([
-        db.from("projects").select("id,name").eq("owner_id", userId).order("created_at"),
-        db.from("dossiers").select("id,title,description,status,project_id,content").eq("owner_id", userId).order("updated_at", { ascending: false }),
-        db.from("memories").select("id,title,content,category,confidence,status,project_id,source_id").eq("owner_id", userId).order("updated_at", { ascending: false }),
-        db.from("sources").select("id,title,source_type,source_uri,excerpt,project_id,dossier_id").eq("owner_id", userId).order("captured_at", { ascending: false }),
-        db.from("documents").select("id,filename,mime_type,size_bytes,storage_path,project_id,dossier_id,source_id,metadata").eq("owner_id", userId).order("created_at", { ascending: false }),
-        db.from("work_items").select("id,title,content,kind,status,project_id,dossier_id,source_id,created_at,metadata").eq("owner_id", userId).order("created_at", { ascending: false }),
-        db.from("activity").select("id,project_id,entity_type,entity_id,action,details,created_at").eq("owner_id", userId).order("created_at", { ascending: false }).limit(40)
-      ]);
+      const response = await fetch("/api/mio/knowledge", { method: "GET", credentials: "same-origin", cache: "no-store" });
+      const result = await response.json() as { error?: string; userId?: string; projects?: Project[]; dossiers?: Dossier[]; memories?: Memory[]; sources?: Source[]; documents?: DocumentRow[]; workItems?: WorkItem[]; activity?: ActivityRow[] };
+      if (!response.ok) throw new Error(result.error || "Lecture de la mémoire impossible.");
       if (generation !== loadGenerationRef.current) return;
-      for (const result of [p, d, m, s, f, w, a]) if (result.error) throw result.error;
-      const nextDossiers = (d.data ?? []) as Dossier[];
-      setProjects((p.data ?? []) as Project[]); setDossiers(nextDossiers);
-      setMemories((m.data ?? []) as Memory[]); setSources((s.data ?? []) as Source[]);
-      setDocuments((f.data ?? []) as DocumentRow[]); setWorkItems((w.data ?? []) as WorkItem[]); setActivity((a.data ?? []) as ActivityRow[]);
-      if (!projectId && p.data?.length) setProjectId(p.data[0].id);
+      if (result.userId !== userId) throw new Error("La session a changé. Recharge l’espace Mio.");
+      const nextDossiers = result.dossiers ?? [];
+      setProjects(result.projects ?? []); setDossiers(nextDossiers);
+      setMemories(result.memories ?? []); setSources(result.sources ?? []);
+      setDocuments(result.documents ?? []); setWorkItems(result.workItems ?? []); setActivity(result.activity ?? []);
+      if (!projectId && result.projects?.length) setProjectId(result.projects[0].id);
       if (selectedDossierId && !nextDossiers.some(row => row.id === selectedDossierId)) setSelectedDossierId("");
       setMessage("Mémoire Mio actualisée.");
     } catch (e) {
@@ -96,7 +89,7 @@ export default function MioKnowledgeWorkspace() {
     } finally {
       if (generation === loadGenerationRef.current) setBusy(false);
     }
-  }, [client, userId, projectId, selectedDossierId]);
+  }, [userId, projectId, selectedDossierId]);
 
   useEffect(() => {
     if (!client) { setError("Configuration Supabase absente."); return; }
