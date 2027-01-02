@@ -77,6 +77,7 @@ export function evaluateBenchmarkStudyTransition({
     const metric = metricById.get(observation.metricId);
     if (!participant || participant.consentToAggregate !== true) continue;
     if (!metric || metric.active !== true || metric.mapped !== true
+      || !["numeric", "percentage", "currency", "count", "duration", "score"].includes(metric.valueType)
       || metric.globalRuleApproved !== true || metric.activityProfileApproved !== true) continue;
     if (typeof observation.numericValue !== "number" || !Number.isFinite(observation.numericValue)) continue;
     if (!isWithinStudyPeriod(observation, study)) continue;
