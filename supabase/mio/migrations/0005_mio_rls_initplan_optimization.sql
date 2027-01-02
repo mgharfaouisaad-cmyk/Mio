@@ -3,12 +3,12 @@
 
 drop policy if exists mio_conversations_owner_all on mio.conversations;
 create policy mio_conversations_owner_all on mio.conversations
-  for all
+  for all to authenticated
   using (owner_id = (select auth.uid()))
   with check (owner_id = (select auth.uid()));
 
 drop policy if exists mio_conversation_messages_owner_all on mio.conversation_messages;
 create policy mio_conversation_messages_owner_all on mio.conversation_messages
-  for all
+  for all to authenticated
   using (owner_id = (select auth.uid()))
   with check (owner_id = (select auth.uid()));
