@@ -85,6 +85,11 @@ test("catalog validation detects broken parent and metric references", () => {
 test("unknown and inactive industry nodes return no inherited metrics", () => {
   assert.deepEqual(getBenchmarkMetricsForIndustry(catalog, "not-a-real-industry"), []);
   const inactive = structuredClone(catalog);
-  inactive.taxonomy[0].active = false;
-  assert.deepEqual(getBenchmarkMetricsForIndustry(inactive, inactive.taxonomy[0].code), []);
+  const mappedNode = inactive.taxonomy.find(node =>
+    node.nodeType === "subsector"
+    && inactive.industryMetricMappings.some(mapping => mapping.industrySourceId === node.sourceId)
+  );
+  assert.ok(mappedNode);
+  mappedNode.active = false;
+  assert.deepEqual(getBenchmarkMetricsForIndustry(inactive, mappedNode.code), []);
 });
