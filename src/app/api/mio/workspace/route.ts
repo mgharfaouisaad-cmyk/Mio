@@ -76,8 +76,16 @@ export async function POST(request: Request) {
     if (projectRows.length) { const { error } = await db.from("projects").insert(projectRows); if (error) return NextResponse.json({ error: "Transfert des projets interrompu sans écrasement." }, { status: 503 }); }
     const entryRows = (entries as EntryInput[]).filter(row => preview.entriesToCreate.includes(row.id)).map(row => ({ id: row.id, owner_id: user.id, project_id: row.projectId || null, kind: row.kind, title: row.title.trim(), content: row.body, status: row.done ? "completed" : "open", priority: 3, metadata: { confidence: row.confidence ?? "unverified", source: row.source ?? "", verification: row.verification ?? "to_check", decisionStatus: row.kind === "decision" ? (row.decisionStatus ?? "active") : null }, created_at: row.createdAt }));
     if (entryRows.length) { const { error } = await db.from("work_items").insert(entryRows); if (error) return NextResponse.json({ error: "Transfert des éléments interrompu sans écrasement." }, { status: 503 }); }
-    const { error: verifyError } = await db.from("projects").select("id").eq("owner_id", user.id);
-    if (verifyError) return NextResponse.json({ error: "Vérification du transfert impossible." }, { status: 503 });
+    const [verifiedProjects, verifiedEntries] = await Promise.all([
+      db.from("projects").select("id,name,description").eq("owner_id", user.id).in("id", (projects as ProjectInput[]).map(row => row.id)),
+      db.from("work_items").select("id,project_id,kind,title,content,status,metadata").eq("owner_id", user.id).in("id", (entries as EntryInput[]).map(row => row.id)),
+    ]);
+    if (verifiedProjects.error || verifiedEntries.error) return NextResponse.json({ error: "Vérification du transfert impossible." }, { status: 503 });
+    const verifiedProjectMap = new Map((verifiedProjects.data ?? []).map(row => [row.id, row]));
+    const verifiedEntryMap = new Map((verifiedEntries.data ?? []).map(row => [row.id, row]));
+    const projectMismatch = (projects as ProjectInput[]).some(row => !preview.projectConflicts.includes(row.id) && (() => { const saved = verifiedProjectMap.get(row.id); return !saved || saved.name !== row.name.trim() || (saved.description ?? "") !== row.description; })());
+    const entryMismatch = (entries as EntryInput[]).some(row => !preview.entryConflicts.includes(row.id) && !preview.entriesWithMissingProject.includes(row.id) && (() => { const saved = verifiedEntryMap.get(row.id); return !saved || saved.project_id !== (row.projectId || null) || saved.kind !== row.kind || saved.title !== row.title.trim() || (saved.content ?? "") !== row.body || saved.status !== (row.done ? "completed" : "open"); })());
+    if (projectMismatch || entryMismatch) return NextResponse.json({ error: "Vérification après transfert incomplète ; les données locales sont conservées." }, { status: 409 });
     const { error: activityError } = await db.from("activity").insert({ owner_id: user.id, project_id: null, entity_type: "system", entity_id: null, action: "workspace_transfer_verified", details: { projects_inserted: projectRows.length, entries_inserted: entryRows.length, project_conflicts: preview.projectConflicts.length, entry_conflicts: preview.entryConflicts.length } });
     return NextResponse.json({ projectsSaved: projectRows.length, entriesSaved: entryRows.length, projectsAlreadyPresent: preview.projectsAlreadyPresent.length, entriesAlreadyPresent: preview.entriesAlreadyPresent.length, projectConflicts: preview.projectConflicts.length, entryConflicts: preview.entryConflicts.length, entriesWithMissingProject: preview.entriesWithMissingProject.length, verified: true, activityLogged: !activityError });
   }
@@ -97,6 +105,13 @@ export async function POST(request: Request) {
       if (!data) return NextResponse.json({ error: "Conflit de synchronisation du projet. Recharge la mémoire cloud." }, { status: 409 });
     }
     projectsSaved++;
+  }
+  const referencedProjectIds = [...new Set((entries as EntryInput[]).map(row => row.projectId).filter(Boolean))];
+  if (referencedProjectIds.length) {
+    const { data: ownedProjects, error: ownershipError } = await db.from("projects").select("id").eq("owner_id", user.id).in("id", referencedProjectIds);
+    if (ownershipError) return NextResponse.json({ error: "Vérification des projets liés impossible." }, { status: 503 });
+    const ownedIds = new Set((ownedProjects ?? []).map(row => row.id));
+    if (referencedProjectIds.some(id => !ownedIds.has(id))) return NextResponse.json({ error: "Un élément référence un projet inexistant ou non autorisé." }, { status: 400 });
   }
   for (const entry of entries) {
     const metadata = { confidence: entry.confidence ?? "unverified", source: entry.source ?? "", verification: entry.verification ?? "to_check", decisionStatus: entry.kind === "decision" ? (entry.decisionStatus ?? "active") : null };
