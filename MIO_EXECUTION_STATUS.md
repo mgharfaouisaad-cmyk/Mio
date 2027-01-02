@@ -543,3 +543,12 @@ Cet addendum prévaut sur les anciens états CI et les sections historiques ci-d
 - Les validations CI pour les commits de durcissement après `0ab0085` sont encore en cours au moment de cette note ; aucun succès n'est anticipé.
 - Aucun appel RPC métier Benchmark, aucune lecture de données individuelles, aucune mutation Supabase, aucun stockage d'observation, aucune migration distante, aucun déploiement et aucune fusion.
 - Prochaine étape : terminer les runs CI du HEAD courant, puis préparer une migration locale candidate strictement dans le schéma `mio`, assortie de tests FK/RLS et de contrôles de cohérence, sans application distante.
+
+
+### Addendum — proposition de modèle de données Benchmark isolé, 2 janvier 2027
+- La branche contient maintenant `docs/MIO_BENCHMARK_DATA_MODEL.md` (commit `5942b40a84139152411f3960ad3dc557d3613f3f`) : proposition de tables dédiées dans `mio` pour études, sujets, consentements, observations, runs d'analyse, slices agrégées, scores privés, rapports et publications idempotentes.
+- Relecture : le modèle est cohérent avec les contrats purs ajoutés (consentements séparés, fingerprint de run, seuil distinct, rapport retryable, publication atomique, RLS owner-scoped). Les choix invitation sans compte, reviewer admin, rétention et collaboration restent ouverts.
+- Aucun SQL de migration n'a été créé/appliqué et aucun objet Supabase n'a été ajouté.
+- Le premier CI de ce document a révélé `nonEmpty is not defined` dans le validateur de catalogue ; le helper a été ajouté dans le commit `c30bfd866bcfc8ef341cea32263f4db299b09279`.
+- CI sur HEAD `c30bfd866bcfc8ef341cea32263f4db299b09279` : runs `53292558925` et `53292564702` réussis, tous tests Benchmark/Mio, typecheck, smoke tests et build Production.
+- Prochaine étape : relire les décisions ouvertes du modèle, produire une migration locale candidate et des tests statiques FK/RLS ; aucune application distante sans autorisation explicite.
