@@ -32,21 +32,25 @@ function isIsoDate(value) {
 export function benchmarkIndustryScopeMatches(companyIndustryId, studyIndustryId, nodes) {
   if (!nonEmpty(companyIndustryId) || !nonEmpty(studyIndustryId) || !Array.isArray(nodes)) return false;
 
-  const byId = new Map(nodes.filter(node => node && nonEmpty(node.id)).map(node => [node.id, node]));
+  const validNodes = nodes.filter(node => node && nonEmpty(node.id));
+  const byId = new Map(validNodes.map(node => [node.id, node]));
+  if (byId.size !== validNodes.length) return false;
   const target = byId.get(studyIndustryId);
   let cursor = byId.get(companyIndustryId);
   if (!target?.active || !cursor?.active) return false;
 
   const visited = new Set();
+  let matchedTarget = false;
   while (cursor) {
     if (visited.has(cursor.id)) return false;
     visited.add(cursor.id);
     if (!cursor.active) return false;
-    if (cursor.id === studyIndustryId) return true;
-    if (!cursor.parentId) return false;
+    if (cursor.id === studyIndustryId) matchedTarget = true;
+    if (!cursor.parentId) break;
     cursor = byId.get(cursor.parentId);
+    if (!cursor) return false;
   }
-  return false;
+  return matchedTarget;
 }
 
 /**
@@ -63,7 +67,8 @@ export function getBenchmarkPrivacyThreshold(studyMinimumCohortSize, metricMinim
 export function evaluateBenchmarkCohortEligibility(subjectIds, studyMinimumCohortSize, metricMinimumSampleSize) {
   if (!Array.isArray(subjectIds)) throw new TypeError("subjectIds must be an array");
   const threshold = getBenchmarkPrivacyThreshold(studyMinimumCohortSize, metricMinimumSampleSize);
-  const distinctSubjectCount = new Set(subjectIds.filter(nonEmpty)).size;
+  const normalizedIds = subjectIds.filter(nonEmpty).map(value => value.trim());
+  const distinctSubjectCount = new Set(normalizedIds).size;
   return {
     eligible: distinctSubjectCount >= threshold,
     distinctSubjectCount,
@@ -212,7 +217,8 @@ export function benchmarkAggregateSlices(observations, studyMinimumCohortSize, m
   const groups = new Map();
 
   for (const row of observations) {
-    if (!row || !nonEmpty(row.subjectId) || !nonEmpty(row.metricId)
+    if (!row || !nonEmpty(row.subjectId) || row.subjectId !== row.subjectId.trim()
+      || !nonEmpty(row.metricId) || row.metricId !== row.metricId.trim()
       || !isIsoDate(row.periodStart) || !isIsoDate(row.periodEnd)
       || row.periodStart > row.periodEnd || !finiteNumber(row.numericValue)) {
       throw new TypeError("each observation must have a subject, metric, valid period and finite numeric value");
@@ -272,7 +278,8 @@ export function benchmarkScorePeers(observations, direction, options = {}) {
   const minimumCohortSize = getBenchmarkPrivacyThreshold(options.minimumCohortSize, options.metricMinimumSampleSize);
   const seen = new Set();
   const rows = observations.map(row => {
-    if (!row || !nonEmpty(row.subjectId) || !finiteNumber(row.numericValue)) {
+    if (!row || !nonEmpty(row.subjectId) || row.subjectId !== row.subjectId.trim()
+      || !finiteNumber(row.numericValue)) {
       throw new TypeError("each peer must have a subject and finite numeric value");
     }
     if (seen.has(row.subjectId)) throw new RangeError("duplicate_subject_in_score_slice");
