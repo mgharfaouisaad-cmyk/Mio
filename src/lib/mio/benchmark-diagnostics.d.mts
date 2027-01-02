@@ -16,7 +16,7 @@ export type MioBenchmarkComparabilityMetric = {
   activityProfileStatus: string;
   methodologyBlockers: string[];
   privacyThreshold: number;
-  readyForComparison: boolean;
+  definitionReady: boolean;
   recommendedActions: string[];
 };
 
@@ -31,7 +31,7 @@ export function diagnoseBenchmarkComparability(
       industryCode: string;
       blockers: string[];
       metrics: [];
-      summary: { totalMetrics: 0; readyForComparison: 0; methodologyBlocked: 0; missingDimensions: 0 };
+      summary: { totalMetrics: 0; definitionReady: 0; methodologyBlocked: 0; missingDimensions: 0 };
       scoringEnabledInMio: false;
     }
   | {
@@ -41,7 +41,7 @@ export function diagnoseBenchmarkComparability(
       metrics: MioBenchmarkComparabilityMetric[];
       summary: {
         totalMetrics: number;
-        readyForComparison: number;
+        definitionReady: number;
         methodologyBlocked: number;
         missingDimensions: number;
       };
