@@ -408,9 +408,7 @@ export default function MioWorkspace() {
         .then(() => setCloudMessage("Toutes les modifications sont synchronisées avec Mio."))
         .catch(error => setCloudMessage(error instanceof Error ? error.message : "Échec de synchronisation."));
     }, 650);
-    if (!authResolved) return <main className="mio-shell"><div className="mio-loading">Initialisation sécurisée de ton espace Mio…</div></main>;
-
-  return () => window.clearTimeout(timer);
+    return () => window.clearTimeout(timer);
   }, [projects, entries, cloudConnected, ready]);
 
 
@@ -730,6 +728,8 @@ export default function MioWorkspace() {
       setAssistantBusy(false);
     }
   }
+
+  if (!authResolved) return <main className="mio-shell"><div className="mio-loading">Initialisation sécurisée de ton espace Mio…</div></main>;
 
   return <main className="mio-app">
     <aside className="mio-sidebar">
