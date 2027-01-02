@@ -56,9 +56,7 @@ export async function GET(request: Request) {
       capturedAt: catalog.capturedAt,
       summary,
       sectors,
-      methodologyApproved: Object.values(summary.ruleStatuses).some((count, index) =>
-        Object.keys(summary.ruleStatuses)[index] === "approved" && count > 0
-      ),
+      methodologyApproved: (summary.ruleStatuses.approved ?? 0) > 0,
     }, { headers: privateHeaders });
   }
 
