@@ -46,6 +46,8 @@ jobs:
         run: npm run test:mio-benchmark-publication
       - name: Mio isolated Benchmark schema candidate tests
         run: npm run test:mio-benchmark-schema
+      - name: Mio Benchmark persistence adapter scope tests
+        run: npm run test:mio-benchmark-adapter
       - name: Mio dedicated AI provider guard tests
         run: npm run test:mio-provider
       - name: Mio optimistic sync version tests
