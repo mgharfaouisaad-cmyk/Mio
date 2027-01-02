@@ -17,7 +17,11 @@ for (const route of protectedRoutes) {
   assert.match(source, /readMioJsonBody/, route.path + " must enforce a bounded JSON body read");
   assert.equal(source.includes("request.json()"), false, route.path + " must not parse an unbounded request body");
   assert.match(source, /supabase\.auth\.getUser\(\)/, route.path + " must validate the Supabase user on the server");
-  assert.match(source, /if\s*\(authError\s*\|\|\s*!user\)[\s\S]{0,180}status:\s*401/, route.path + " must reject missing or invalid sessions before protected work");
+  if (route.path === "documents/file/route.ts") {
+    assert.match(source, /if \(error \|\| !user\)[\s\S]{0,220}status: 401/, "document file helper must reject missing or invalid sessions before protected work");
+  } else {
+    assert.match(source, /if\s*\(authError\s*\|\|\s*!user\)[\s\S]{0,180}status:\s*401/, route.path + " must reject missing or invalid sessions before protected work");
+  }
   for (const method of route.methods) {
     assert.match(source, new RegExp("export async function " + method + "\\("), route.path + " must expose the expected " + method + " handler");
   }
