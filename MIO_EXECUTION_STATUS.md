@@ -247,6 +247,12 @@ Décision produit confirmée le 31 décembre 2026 :
 - Un EXPLAIN exécuté sous le rôle `authenticated` avec un claim JWT synthétique montre le filtre RLS `owner_id = auth.uid()` sur les deux tables.
 - Ces contrôles de catalogue et plans SQL ne remplacent pas un test multi-comptes avec vraies sessions HTTP.
 
+### Configuration Vercel — contrôle sans déchiffrement
+- Pour la branche Preview `mio-logical-isolation`, les trois variables Mio requises sont configurées : URL, project ref et clé publishable, toutes limitées à cette branche.
+- Aucun secret de service Mio n'est configuré pour cette Preview ; l'application ne lit pas les variables Supabase génériques de Benchmark comme fallback.
+- Les variables génériques historiques observées sur l'environnement Production ne sont pas utilisées par `getMioSupabaseConfigFromEnvironment()`, qui lit exclusivement les trois variables `NEXT_PUBLIC_MIO_*`.
+- Valeurs de variables et secrets non déchiffrés ni reproduits dans cet audit.
+
 ### Vérification Storage en lecture seule
 - Bucket `mio-private-documents` confirmé privé, limite 10 MiB et allowlist MIME contrôlée (PDF, images, texte et formats Office autorisés).
 - Quatre politiques Storage dédiées couvrent SELECT, INSERT, UPDATE et DELETE pour le rôle `authenticated`, avec préfixe de chemin égal à `auth.uid()` ; SELECT/UPDATE/DELETE vérifient aussi le propriétaire Storage.
