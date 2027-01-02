@@ -309,6 +309,104 @@ create index mio_benchmark_publications_owner_study_status_idx
   on mio.benchmark_publications(owner_id, study_id, status);
 
 
+-- Count only distinct subjects with current aggregation consent and verified evidence.
+create function mio.count_benchmark_eligible_cohort(
+  p_owner_id uuid,
+  p_study_id uuid,
+  p_metric_code text,
+  p_catalog_version text,
+  p_metric_definition_version integer,
+  p_period_start date,
+  p_period_end date,
+  p_dimension_key text,
+  p_industry_code text,
+  p_country_code text,
+  p_size_band text,
+  p_currency text
+)
+returns integer
+language sql
+stable
+set search_path = pg_catalog, mio
+as $mio$
+  select count(distinct ss.subject_id)::integer
+  from mio.benchmark_observations o
+  join mio.benchmark_study_subjects ss
+    on ss.id = o.study_subject_id
+    and ss.study_id = o.study_id
+    and ss.owner_id = o.owner_id
+  join mio.benchmark_subjects subject
+    on subject.id = ss.subject_id
+    and subject.owner_id = ss.owner_id
+  where o.owner_id = p_owner_id
+    and o.study_id = p_study_id
+    and o.metric_code = p_metric_code
+    and o.catalog_version = p_catalog_version
+    and o.metric_definition_version = p_metric_definition_version
+    and o.period_start = p_period_start
+    and o.period_end = p_period_end
+    and o.dimension_key = p_dimension_key
+    and o.verification_status = 'verified'
+    and ss.participation_status in ('active', 'completed')
+    and ss.participation_consent_status = 'accepted'
+    and ss.consent_to_aggregate is true
+    and (p_industry_code is null or subject.industry_code = p_industry_code)
+    and (p_country_code is null or subject.country_code = p_country_code)
+    and (p_size_band is null or subject.size_band = p_size_band)
+    and (p_currency is null or subject.currency = p_currency);
+$mio$;
+
+-- Recompute cohort_size from eligible source rows; never trust the submitted count.
+create function mio.enforce_benchmark_aggregate_cohort()
+returns trigger
+language plpgsql
+set search_path = pg_catalog, mio
+as $mio$
+declare
+  study_minimum integer;
+  actual_cohort integer;
+begin
+  select s.minimum_cohort_size into study_minimum
+  from mio.benchmark_studies s
+  where s.id = new.study_id and s.owner_id = new.owner_id
+  for update;
+
+  if not found then
+    raise exception using errcode = '23503', message = 'benchmark_cohort_study_missing';
+  end if;
+
+  actual_cohort := mio.count_benchmark_eligible_cohort(
+    new.owner_id, new.study_id, new.metric_code, new.catalog_version,
+    new.metric_definition_version, new.period_start, new.period_end,
+    new.dimension_key, new.industry_code, new.country_code, new.size_band, new.currency
+  );
+
+  if actual_cohort < greatest(10, study_minimum) then
+    raise exception using errcode = '23514', message = 'benchmark_aggregate_cohort_below_privacy_threshold';
+  end if;
+
+  new.cohort_size := actual_cohort;
+  return new;
+end;
+$mio$;
+
+-- Freeze comparison dimensions after a subject has joined a study.
+create function mio.prevent_benchmark_subject_profile_drift()
+returns trigger
+language plpgsql
+set search_path = pg_catalog, mio
+as $mio$
+begin
+  if exists (
+    select 1 from mio.benchmark_study_subjects ss
+    where ss.subject_id = old.id and ss.owner_id = old.owner_id
+  ) then
+    raise exception using errcode = '23514', message = 'benchmark_subject_profile_linked_immutable';
+  end if;
+  return new;
+end;
+$mio$;
+
 -- New lifecycle rows must begin in their single permitted initial state.
 create function mio.enforce_benchmark_lifecycle_initial_state()
 returns trigger
@@ -320,6 +418,16 @@ declare
   initial_status text;
   expected_status text;
 begin
+  if tg_table_name <> 'benchmark_studies' and tg_table_name <> 'benchmark_subjects' then
+    perform 1 from mio.benchmark_studies s
+    where s.id = (row_data ->> 'study_id')::uuid
+      and s.owner_id = (row_data ->> 'owner_id')::uuid
+    for update;
+    if not found then
+      raise exception using errcode = '23503', message = 'benchmark_lifecycle_study_missing';
+    end if;
+  end if;
+
   if tg_table_name = 'benchmark_studies' then
     initial_status := row_data ->> 'status';
     expected_status := 'draft';
@@ -366,6 +474,16 @@ declare
   new_status text := new_row ->> 'status';
   transition_allowed boolean := false;
 begin
+  if tg_table_name <> 'benchmark_studies' then
+    perform 1 from mio.benchmark_studies s
+    where s.id = (new_row ->> 'study_id')::uuid
+      and s.owner_id = (new_row ->> 'owner_id')::uuid
+    for update;
+    if not found then
+      raise exception using errcode = '23503', message = 'benchmark_lifecycle_study_missing';
+    end if;
+  end if;
+
   if tg_table_name = 'benchmark_study_subjects' then
     old_status := old_row ->> 'participation_status';
     new_status := new_row ->> 'participation_status';
@@ -535,6 +653,37 @@ begin
     ) then
       raise exception using errcode = '23514', message = 'benchmark_publication_artifact_precondition_failed';
     end if;
+
+    if not exists (
+      select 1 from mio.benchmark_aggregate_slices a
+      where a.analysis_run_id = (new_row ->> 'analysis_run_id')::uuid
+        and a.study_id = (new_row ->> 'study_id')::uuid
+        and a.owner_id = (new_row ->> 'owner_id')::uuid
+        and a.status = 'published'
+    ) or exists (
+      select 1
+      from mio.benchmark_aggregate_slices a
+      join mio.benchmark_studies s
+        on s.id = a.study_id and s.owner_id = a.owner_id
+      where a.analysis_run_id = (new_row ->> 'analysis_run_id')::uuid
+        and a.study_id = (new_row ->> 'study_id')::uuid
+        and a.owner_id = (new_row ->> 'owner_id')::uuid
+        and (
+          a.status <> 'published'
+          or a.cohort_size <> mio.count_benchmark_eligible_cohort(
+            a.owner_id, a.study_id, a.metric_code, a.catalog_version,
+            a.metric_definition_version, a.period_start, a.period_end,
+            a.dimension_key, a.industry_code, a.country_code, a.size_band, a.currency
+          )
+          or mio.count_benchmark_eligible_cohort(
+            a.owner_id, a.study_id, a.metric_code, a.catalog_version,
+            a.metric_definition_version, a.period_start, a.period_end,
+            a.dimension_key, a.industry_code, a.country_code, a.size_band, a.currency
+          ) < greatest(10, s.minimum_cohort_size)
+        )
+    ) then
+      raise exception using errcode = '23514', message = 'benchmark_publication_cohort_revalidation_failed';
+    end if;
   elsif tg_table_name = 'benchmark_studies' and new_status = 'published'
     and old_status is distinct from new_status then
     if not exists (
@@ -585,6 +734,13 @@ begin
   return new;
 end;
 $mio$;
+
+create trigger mio_benchmark_subjects_profile_snapshot_guard
+  before update on mio.benchmark_subjects
+  for each row execute function mio.prevent_benchmark_subject_profile_drift();
+create trigger mio_benchmark_aggregate_slices_cohort_guard
+  before insert or update on mio.benchmark_aggregate_slices
+  for each row execute function mio.enforce_benchmark_aggregate_cohort();
 
 create trigger mio_benchmark_studies_initial_state
   before insert on mio.benchmark_studies
