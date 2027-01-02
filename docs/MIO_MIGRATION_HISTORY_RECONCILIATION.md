@@ -51,3 +51,8 @@ Les dix politiques RLS restent owner-scoped pour authenticated. Les tables conve
 ## Limite de reconstruction
 
 Les relevés décrivent l'état actuel, mais ne prouvent pas l'historique de chaque contrainte ni les définitions exactes des migrations distantes. La reconstruction doit préserver l'état observé et être testée sur une base de test isolée avant toute application. Les fonctions/trigger, privilèges de schéma et grants doivent être comparés séparément ; ne pas inférer leur définition à partir du seul nom.
+
+
+## Mise en quarantaine de la candidate Benchmark
+
+Le SQL Benchmark a été déplacé hors du répertoire de migrations vers `supabase/mio/candidates/0006_mio_benchmark_foundation.sql`. Le fichier ne peut donc plus être pris pour une migration numérotée à appliquer par erreur dans cette séquence locale. Le test statique lit désormais le chemin de candidate. Les migrations 0001 à 0005 restent non réconciliées ; ne pas les pousser en bloc vers le projet distant.
