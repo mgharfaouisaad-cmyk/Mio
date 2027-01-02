@@ -15,7 +15,6 @@ type WorkItem = { id: string; title: string; content: string | null; kind: strin
 type ActivityRow = { id: number; project_id: string | null; entity_type: string; entity_id: string | null; action: string; details: Record<string, unknown>; created_at: string };
 type Tab = "dossiers" | "memories" | "sources" | "documents";
 
-const DOSSIER_STATUSES = ["open", "in_progress", "blocked", "completed", "archived"];
 
 export default function MioKnowledgeWorkspace() {
   const client = getSupabaseBrowserClient();
