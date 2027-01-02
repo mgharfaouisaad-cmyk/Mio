@@ -131,3 +131,20 @@ Le candidat `supabase/mio/migrations/0006_mio_benchmark_foundation.sql` :
 - n'accorde rien à `anon` et ne crée aucune fonction SECURITY DEFINER.
 
 C'est volontairement une fondation en lecture seule. Les écritures ne seront autorisées qu'après définition des routes owner/project-scoped et de transactions ou RPC invoker/contrôlées qui protègent les transitions de cycle de vie, la revue, l'idempotence et la publication. Le candidat reste non appliqué et ne doit pas être considéré comme prêt pour production.
+
+
+## 8. Candidate SQL locale — 2 janvier 2027
+
+Une candidate non appliquée existe désormais dans `supabase/mio/migrations/0006_mio_benchmark_foundation.sql`. Elle matérialise les neuf tables décrites plus haut, les FKs composites owner/study/project, les contraintes de consentement, de revue, de confidentialité, d'idempotence et de checksum, les index, RLS et les triggers updated_at réutilisant `mio.set_updated_at()`.
+
+Garde-fous spécifiques à cette candidate :
+- transaction SQL unique ;
+- aucun objet `public.benchmark_*`, aucun accès anon, aucun SECURITY DEFINER, aucun bucket ;
+- politiques SELECT owner-scoped uniquement ;
+- révocation explicite de INSERT/UPDATE/DELETE à authenticated, car l'audit des default privileges du schéma mio a confirmé un ACL par défaut `authenticated=arwd` pour les nouvelles tables ;
+- SELECT accordé à authenticated, aucune route de mutation créée ;
+- candidate encore non applicable : les contrôles métier de transition, de méthode approuvée et de publication doivent être portés par des écritures serveur contrôlées avant d'ouvrir les droits DML.
+
+Le test statique `scripts/test-mio-benchmark-schema-candidate.mjs` vérifie la structure, l'isolation, les FKs, le RLS, la révocation des droits d'écriture, les contraintes critiques et l'équilibre lexical SQL. Ces tests statiques ne remplacent pas une exécution PostgreSQL sur une base de test isolée.
+
+**Important :** le fichier 0006 reste une candidate de conception, pas une migration autorisée. La divergence du baseline local/distant documentée dans `docs/MIO_MIGRATION_HISTORY_RECONCILIATION.md` doit être résolue avant toute application, même en environnement Preview.
