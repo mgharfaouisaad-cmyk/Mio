@@ -38,7 +38,7 @@ Audit du backend existant : 10 tables dans `mio`, toutes avec `owner_id`, 8 avec
 - unicité `(study_id, subject_id)` et FKs composites portant `owner_id`.
 
 ### `mio.benchmark_observations`
-- rattachement : `owner_id`, `study_id`, `study_subject_id`, `metric_code`, `catalog_version`, `metric_definition_version` ;
+- rattachement : `owner_id`, `study_id`, `study_subject_id`, `request_id` nullable pour idempotence, `metric_code`, `catalog_version`, `metric_definition_version` ;
 - mesure : `numeric_value`, `period_start`, `period_end`, `dimensions jsonb`, `dimension_key` canonique ;
 - preuve : `source_title`, `source_url` (URL déclarative, jamais récupérée automatiquement) ;
 - revue : `verification_status` (`unverified|verified|rejected`), note, reviewer, date ;
