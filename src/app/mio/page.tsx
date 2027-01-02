@@ -150,7 +150,7 @@ export default function MioWorkspace() {
       const previousUserId = activeUserIdRef.current;
       const nextUserId = user?.id ?? null;
       activeUserIdRef.current = nextUserId;
-      setAuthUser(user ? { id: session.user.id, email: session.user.email } : null);
+      setAuthUser(user ? { id: user.id, email: user.email } : null);
       // Never expose a previous account's workspace after logout or during another account's first load.
       if (previousUserId !== nextUserId) {
         setProjects(seedProjects);
@@ -173,7 +173,7 @@ export default function MioWorkspace() {
       setAuthResolved(true);
       if (user) {
         quarantineLegacyWorkspaceSnapshot();
-        setLegacyRecoverySnapshots(parseLegacyWorkspaceArchive(localStorage.getItem(LEGACY_UNASSIGNED_STORE), session.user.id));
+        setLegacyRecoverySnapshots(parseLegacyWorkspaceArchive(localStorage.getItem(LEGACY_UNASSIGNED_STORE), user.id));
         setLegacyRecoverySource(null);
         setSelectedLegacySnapshotId("");
       } else {
