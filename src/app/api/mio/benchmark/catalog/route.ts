@@ -1,0 +1,124 @@
+import { NextResponse } from "next/server";
+import { getSupabaseServerClient } from "@/lib/supabase/server";
+import catalogData from "@/lib/mio/benchmark/catalog-v1.json";
+import type { MioBenchmarkCatalogSnapshot } from "@/lib/mio/benchmark-catalog.mjs";
+import {
+  getBenchmarkActivityProfile,
+  getBenchmarkCatalogSummary,
+  getBenchmarkMetricsForIndustry,
+  validateBenchmarkCatalogSnapshot,
+} from "@/lib/mio/benchmark-catalog.mjs";
+import {
+  evaluateBenchmarkMetricMethodology,
+  getBenchmarkPrivacyThreshold,
+} from "@/lib/mio/benchmark-core.mjs";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+const catalog = catalogData as MioBenchmarkCatalogSnapshot;
+const catalogIntegrity = validateBenchmarkCatalogSnapshot(catalog);
+const privateHeaders = { "Cache-Control": "private, no-store" };
+
+/**
+ * Mio-only read API. The catalogue is a versioned local snapshot; the only
+ * remote request is to verify the authenticated Mio session.
+ */
+export async function GET(request: Request) {
+  const supabase = await getSupabaseServerClient();
+  if (!supabase) {
+    return NextResponse.json({ error: "Backend Mio non configuré." }, { status: 503, headers: privateHeaders });
+  }
+
+  const { data: { user }, error: authError } = await supabase.auth.getUser();
+  if (authError || !user) {
+    return NextResponse.json({ error: "Authentification requise." }, { status: 401, headers: privateHeaders });
+  }
+
+  if (!catalogIntegrity.valid) {
+    return NextResponse.json({ error: "Référentiel Benchmark interne indisponible." }, { status: 503, headers: privateHeaders });
+  }
+
+  const industryCode = new URL(request.url).searchParams.get("industry");
+  if (!industryCode) {
+    const summary = getBenchmarkCatalogSummary(catalog);
+    const sectors = catalog.taxonomy
+      .filter(node => node.active && node.nodeType === "sector")
+      .sort((a, b) => a.sortOrder - b.sortOrder || a.code.localeCompare(b.code))
+      .map(node => ({
+        code: node.code,
+        name: node.name,
+        localizedNames: node.localizedNames,
+        description: node.description,
+      }));
+    return NextResponse.json({
+      catalogVersion: catalog.catalogVersion,
+      capturedAt: catalog.capturedAt,
+      summary,
+      sectors,
+      methodologyApproved: Object.values(summary.ruleStatuses).some((count, index) =>
+        Object.keys(summary.ruleStatuses)[index] === "approved" && count > 0
+      ),
+    }, { headers: privateHeaders });
+  }
+
+  if (!/^[a-z0-9][a-z0-9_-]{0,99}$/i.test(industryCode)) {
+    return NextResponse.json({ error: "Code de secteur invalide." }, { status: 400, headers: privateHeaders });
+  }
+
+  const industry = catalog.taxonomy.find(node => node.code === industryCode && node.active);
+  if (!industry) {
+    return NextResponse.json({ error: "Activité ou secteur introuvable." }, { status: 404, headers: privateHeaders });
+  }
+
+  const metrics = getBenchmarkMetricsForIndustry(catalog, industry.code).map(({ metric, mapping, mappedAt }) => {
+    const comparisonRule = catalog.comparisonRules.find(rule => rule.metricSourceId === metric.sourceId) ?? null;
+    const storedProfile = getBenchmarkActivityProfile(catalog, industry.sourceId, metric.sourceId);
+    const activityProfile = storedProfile ? {
+      activityId: storedProfile.activitySourceId,
+      comparisonReviewStatus: storedProfile.comparisonReviewStatus,
+      denominator: storedProfile.denominator,
+      normalizationMethod: storedProfile.normalizationMethod,
+      canonicalUnit: storedProfile.canonicalUnit,
+      periodGranularity: storedProfile.periodGranularity,
+      minimumSampleSize: storedProfile.minimumSampleSize,
+    } : null;
+    const methodology = evaluateBenchmarkMetricMethodology({ metric, comparisonRule, activityProfile });
+    const privacyThreshold = getBenchmarkPrivacyThreshold(
+      0,
+      Math.max(comparisonRule?.minimumSampleSize ?? 0, storedProfile?.minimumSampleSize ?? 0),
+    );
+
+    return {
+      code: metric.code,
+      name: metric.name,
+      category: metric.category,
+      description: metric.description,
+      formula: typeof metric.metadata?.formula === "string" ? metric.metadata.formula : null,
+      unit: metric.unit,
+      valueType: metric.valueType,
+      direction: metric.direction,
+      relevance: mapping.relevance,
+      requiredForProfile: mapping.requiredForProfile,
+      mappedAt: { code: mappedAt.code, name: mappedAt.name, nodeType: mappedAt.nodeType },
+      methodologyStatus: comparisonRule?.reviewStatus ?? "missing_rule",
+      activityProfileStatus: storedProfile?.comparisonReviewStatus ?? "missing_profile",
+      methodologyBlockers: methodology.blockers,
+      availableForComparison: methodology.eligible,
+      privacyThreshold,
+    };
+  });
+
+  return NextResponse.json({
+    catalogVersion: catalog.catalogVersion,
+    capturedAt: catalog.capturedAt,
+    industry: {
+      code: industry.code,
+      name: industry.name,
+      localizedNames: industry.localizedNames,
+      nodeType: industry.nodeType,
+    },
+    metrics,
+    availableForComparison: metrics.some(metric => metric.availableForComparison),
+  }, { headers: privateHeaders });
+}
