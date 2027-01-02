@@ -59,19 +59,25 @@ export function evaluateBenchmarkStudyTransition({
 
   const participantBySubject = new Map(participants.map(item => [item.subjectId, item]));
   const metricById = new Map(metrics.map(item => [item.metricId, item]));
-  const verified = observations.filter(item => item.verificationStatus === "verified");
-  const unverified = observations.filter(item => item.verificationStatus === "unverified");
-  const rejected = observations.filter(item => item.verificationStatus === "rejected");
   const activeParticipants = participants.filter(item => ["active", "completed"].includes(item.status));
-  const aggregationConsented = activeParticipants.filter(item => item.consentToAggregate === true);
+  const participationAccepted = activeParticipants.filter(item => item.participationConsent === "accepted");
+  const aggregationConsented = participationAccepted.filter(item => item.consentToAggregate === true);
+  const acceptedObservations = observations.filter(item => {
+    const participant = participantBySubject.get(item.subjectId);
+    return participant && ["active", "completed"].includes(participant.status)
+      && participant.participationConsent === "accepted";
+  });
+  const verified = acceptedObservations.filter(item => item.verificationStatus === "verified");
+  const unverified = acceptedObservations.filter(item => item.verificationStatus === "unverified");
+  const rejected = acceptedObservations.filter(item => item.verificationStatus === "rejected");
 
   const cohorts = new Map();
   for (const observation of verified) {
     const participant = participantBySubject.get(observation.subjectId);
     const metric = metricById.get(observation.metricId);
-    if (!participant || !["active", "completed"].includes(participant.status)
-      || participant.consentToAggregate !== true) continue;
-    if (!metric || metric.active !== true || metric.mapped !== true || metric.methodologyApproved !== true) continue;
+    if (!participant || participant.consentToAggregate !== true) continue;
+    if (!metric || metric.active !== true || metric.mapped !== true
+      || metric.globalRuleApproved !== true || metric.activityProfileApproved !== true) continue;
     if (typeof observation.numericValue !== "number" || !Number.isFinite(observation.numericValue)) continue;
     if (!isWithinStudyPeriod(observation, study)) continue;
     if (study.industryId && !benchmarkIndustryScopeMatches(observation.companyIndustryId, study.industryId, industryNodes)) continue;
@@ -102,6 +108,7 @@ export function evaluateBenchmarkStudyTransition({
   if (study.status === "draft" && targetStatus === "collecting") {
     const invitedOrActive = participants.filter(item =>
       ["invited", "active", "completed"].includes(item.status)
+        && (item.status === "invited" || item.participationConsent === "accepted")
     ).length;
     if (invitedOrActive === 0) blockers.push("study_requires_participant");
   }
@@ -135,6 +142,7 @@ export function evaluateBenchmarkStudyTransition({
     counts: {
       participants: participants.length,
       activeOrCompletedParticipants: activeParticipants.length,
+      participationAcceptedParticipants: participationAccepted.length,
       aggregationConsentedParticipants: aggregationConsented.length,
       verifiedObservations: verified.length,
       unverifiedObservations: unverified.length,
