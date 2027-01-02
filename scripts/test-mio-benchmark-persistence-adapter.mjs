@@ -79,6 +79,7 @@ function aggregateRow(overrides = {}) {
     metric_definition_version: 1, period_start: "2026-01-01", period_end: "2026-12-31",
     dimension_key: '{"country_code":"MA"}', industry_code: "education",
     country_code: "MA", size_band: "small", currency: "MAD", cohort_size: 12,
+    cohort_fingerprint: "a".repeat(32),
     mean_value: "91.2", median_value: "92", percentile_25: "88",
     percentile_75: "96", percentile_90: "98", standard_deviation: "3.2",
     methodology_version: "1.3", status: "draft", published_at: null,
@@ -162,6 +163,11 @@ test("analysis, aggregate, report and publication adapters preserve immutable ha
     methodologyApproved: true,
   });
   assert.equal(aggregate.cohortSize, 12);
+  assert.equal(aggregate.cohortFingerprint, "a".repeat(32));
+  assert.throws(
+    () => mapBenchmarkAggregateSliceRow(aggregateRow({ cohort_fingerprint: "invalid" }), { ownerId: OWNER, studyId: STUDY, methodologyApproved: true }),
+    /benchmark_aggregate_cohort_fingerprint_invalid/,
+  );
   assert.equal(aggregate.mean, 91.2);
   assert.throws(
     () => mapBenchmarkAggregateSliceRow(aggregateRow({ cohort_size: 11 }), { ownerId: OWNER, studyId: STUDY, studyMinimumCohortSize: 12, methodologyApproved: true }),
