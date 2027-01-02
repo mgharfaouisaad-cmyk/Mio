@@ -604,3 +604,14 @@ Cet addendum prévaut sur les anciens états CI et les sections historiques ci-d
 - Les commits de déplacement et de documentation sont dans l'historique de la branche ; PR #16 reste OPEN/DRAFT.
 - Les workflows sur les versions précédentes ont validé les tests candidate après correction des échappements regex ; les runs du dernier commit sont à recontrôler avant toute affirmation de succès final.
 - Aucun DDL distant ni aucune donnée Benchmark/EnterOS modifiée.
+
+
+### Addendum — validations du modèle de persistance et API Benchmark, 2 janvier 2027
+- Le commit `e630e36990fa7d971cdce99dc4299560bcbbbc95` a réussi les deux workflows CI `53293396719` et `53293393415`, tests Benchmark inclus et build Production réussi.
+- Le commit documentaire `6b58917e5ae71c378bd1a9f0b553b6474271fbda` a réussi les deux workflows CI `53293477337` et `53293470521`.
+- L'inventaire SQL de `mio` confirme seulement deux fonctions trigger existantes, `mio.set_updated_at()` et `mio.touch_conversation_updated_at()`, toutes deux invoker ; aucune RPC métier de mutation n'existe.
+- La fonction `mio.set_updated_at()` est réutilisée par le candidat sur six tables mutables ; le candidat ne crée pas de fonction privilégiée.
+- Le contrat API `docs/MIO_BENCHMARK_API_CONTRACT.md` définit les contrôles owner/project, same-origin, idempotence, codes d'erreur et routes futures ; seule la route catalogue GET reste implémentée.
+- Les tests de migration candidate ont été corrigés après des erreurs de regex/attentes sur des commits intermédiaires ; le run `7cf922d9` a validé les tests Benchmark et le build sur les deux workflows.
+- Le HEAD courant au moment de cette note est `ac7ac74c79cb2bd9b520eb4904666f68f26c4a75` ; ses workflows sont encore en cours, aucun résultat n'est anticipé.
+- Aucun DDL appliqué, aucun DML, aucune route de mutation, aucune RPC, aucun bucket, aucun déploiement, aucune fusion. PR #16 toujours OPEN/DRAFT.
