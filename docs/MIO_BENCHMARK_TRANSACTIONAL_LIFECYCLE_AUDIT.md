@@ -162,3 +162,26 @@ Les invariants temporels et l'historique de consentement restent incomplets :
 Le comportement des agrégats et rapports **déjà publiés** après retrait doit être explicite. Recommandation de confidentialité : rétracter/invalider les publications concernées, recalculer sans le participant, puis republier uniquement si le seuil de cohorte reste atteint ; sinon retirer les résultats. Cette règle a un impact produit, contractuel et potentiellement légal : elle n'est pas appliquée automatiquement dans le candidat sans validation de la politique par le propriétaire du produit.
 
 Aucun changement de schéma n'a été fait pour ce lot B4 ; cette étape est une revue de décision. Elle évite d'encoder implicitement une règle de conservation ou de retrait qui n'a pas été validée.
+
+
+## B5 — audit de l'autorisation des réviseurs, 2 janvier 2027
+
+### État observé
+
+Le noyau `evaluateBenchmarkObservationReview()` autorise actuellement le propriétaire de l'étude ou un acteur passé avec `isPlatformAdmin = true`. Cette fonction est un validateur pur : elle ne vérifie pas elle-même la session, l'appartenance à une étude, ni la provenance du booléen `isPlatformAdmin`. Ce booléen ne doit jamais provenir du corps HTTP ou de métadonnées modifiables par l'utilisateur.
+
+Dans le candidat SQL, `reviewed_by` référence seulement `auth.users(id)`. Cela prouve que l'utilisateur existe, mais pas qu'il est propriétaire de l'étude, réviseur délégué, administrateur de plateforme autorisé ou distinct du contributeur. Il n'existe pas encore de table de réviseurs par étude ni d'endpoint de revue ; la seule route Benchmark actuelle est la lecture du catalogue.
+
+### Architecture recommandée avant l'endpoint de revue
+
+- L'acteur est dérivé côté serveur de la session Supabase vérifiée ; le client ne fournit jamais `reviewed_by` ni `isPlatformAdmin`.
+- Par défaut, le propriétaire de l'étude peut réviser. Si une délégation est nécessaire, créer une relation `benchmark_study_reviewers` owner/study/user avec révocation explicite et historique ; une simple FK utilisateur ne suffit pas.
+- Le rôle `platform_admin` doit provenir d'une source de rôles de confiance vérifiée côté serveur (ou d'un registre dédié), jamais de `user_metadata`, d'un champ du body ou d'un booléen du navigateur.
+- La mutation de revue doit verrouiller l'observation et l'étude, vérifier que l'état précédent est `unverified`, vérifier l'acteur et écrire statut, note, acteur, date et événement dans une même transaction.
+- Si l'application utilise un client service-role pour écrire, l'identité de l'acteur doit être authentifiée séparément et transmise à une procédure contrôlée ; ne jamais considérer le service-role comme l'identité humaine.
+
+### Tests requis
+
+Propriétaire autorisé ; utilisateur non lié refusé ; réviseur délégué actif autorisé ; réviseur révoqué refusé ; rôle platform_admin vérifié autorisé ; booléen/role forgé dans le body ignoré ; acteur manquant refusé ; seconde revue d'une observation déjà vérifiée/refusée refusée ; preuve d'audit atomique.
+
+Aucun rôle ni table de délégation n'a été inventé dans ce lot. Il faut confirmer si les études seront strictement owner-only ou si les propriétaires pourront déléguer des réviseurs ; ce choix détermine le schéma et la politique RLS. En attendant, aucune route de mutation de revue n'est créée.
