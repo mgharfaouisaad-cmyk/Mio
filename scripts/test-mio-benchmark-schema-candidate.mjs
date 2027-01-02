@@ -98,6 +98,37 @@ test("publication report must belong to the exact analysis run", () => {
   );
 });
 
+test("benchmark lifecycle state machines are enforced by invoker triggers", () => {
+  assert.match(migration, /create function mio\.enforce_benchmark_lifecycle_transition\(\)[\s\S]*?language plpgsql[\s\S]*?set search_path = pg_catalog, mio/i);
+  assert.match(migration, /old_status := old_row ->> 'participation_status'[\s\S]*?new_status := new_row ->> 'participation_status'/i);
+  assert.match(migration, /old_status := old_row ->> 'verification_status'[\s\S]*?new_status := new_row ->> 'verification_status'/i);
+
+  for (const trigger of [
+    "benchmark_studies",
+    "benchmark_study_subjects",
+    "benchmark_observations",
+    "benchmark_analysis_runs",
+    "benchmark_aggregate_slices",
+    "benchmark_reports",
+    "benchmark_publications",
+  ]) {
+    assert.ok(migration.includes("create trigger mio_" + trigger + "_lifecycle"));
+  }
+
+  assert.match(migration, /old_status = 'draft' and new_status = 'collecting'/);
+  assert.match(migration, /old_status = 'collecting' and new_status = 'analyzing'/);
+  assert.match(migration, /old_status = 'analyzing' and new_status in \('collecting', 'published'\)/);
+  assert.match(migration, /old_status = 'queued' and new_status in \('running', 'failed'\)/);
+  assert.match(migration, /old_status = 'running' and new_status in \('completed', 'failed'\)/);
+  assert.match(migration, /old_status = 'not_started' and new_status = 'running'/);
+  assert.match(migration, /old_status = 'pending' and new_status = 'running'/);
+  assert.match(migration, /benchmark_lifecycle_transition_invalid/);
+  assert.match(migration, /benchmark_lifecycle_terminal_state_immutable/);
+  assert.match(migration, /benchmark_analysis_snapshot_immutable/);
+  assert.match(migration, /benchmark_aggregate_values_immutable/);
+  assert.match(migration, /benchmark_publication_artifact_precondition_failed/);
+});
+
 test("candidate grants read-only access until authenticated write paths are reviewed", () => {
   assert.match(migration, /revoke insert, update, delete on[\s\S]*?from authenticated;/i);
   assert.match(migration, /grant select on[\s\S]*?to authenticated;/i);
