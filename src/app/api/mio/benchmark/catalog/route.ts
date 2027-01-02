@@ -12,6 +12,7 @@ import {
   evaluateBenchmarkMetricMethodology,
   getBenchmarkPrivacyThreshold,
 } from "@/lib/mio/benchmark-core.mjs";
+import { diagnoseBenchmarkComparability } from "@/lib/mio/benchmark-diagnostics.mjs";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -71,6 +72,17 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Activité ou secteur introuvable." }, { status: 404, headers: privateHeaders });
   }
 
+  const dimensionsRaw = new URL(request.url).searchParams.get("dimensions") ?? "";
+  if (dimensionsRaw.length > 1000) {
+    return NextResponse.json({ error: "Liste de dimensions trop longue." }, { status: 400, headers: privateHeaders });
+  }
+  const availableDimensions = dimensionsRaw ? dimensionsRaw.split(",").map(value => value.trim()).filter(Boolean) : [];
+  if (availableDimensions.length > 30 || availableDimensions.some(value => !/^[a-z0-9_]{1,80}$/i.test(value))) {
+    return NextResponse.json({ error: "Dimensions de comparabilité invalides." }, { status: 400, headers: privateHeaders });
+  }
+  const diagnostic = diagnoseBenchmarkComparability(catalog, industry.code, availableDimensions);
+  const readinessByMetric = new Map(diagnostic.metrics.map(metric => [metric.code, metric]));
+
   const metrics = getBenchmarkMetricsForIndustry(catalog, industry.code).map(({ metric, mapping, mappedAt }) => {
     const comparisonRule = catalog.comparisonRules.find(rule => rule.metricSourceId === metric.sourceId) ?? null;
     const storedProfile = getBenchmarkActivityProfile(catalog, industry.sourceId, metric.sourceId);
@@ -88,6 +100,7 @@ export async function GET(request: Request) {
       0,
       Math.max(comparisonRule?.minimumSampleSize ?? 0, storedProfile?.minimumSampleSize ?? 0),
     );
+    const readiness = readinessByMetric.get(metric.code);
 
     return {
       code: metric.code,
@@ -104,7 +117,10 @@ export async function GET(request: Request) {
       methodologyStatus: comparisonRule?.reviewStatus ?? "missing_rule",
       activityProfileStatus: storedProfile?.comparisonReviewStatus ?? "missing_profile",
       methodologyBlockers: methodology.blockers,
-      availableForComparison: methodology.eligible,
+      requiredDimensions: readiness?.requiredDimensions ?? [],
+      missingDimensions: readiness?.missingDimensions ?? [],
+      recommendedActions: readiness?.recommendedActions ?? [],
+      availableForComparison: readiness?.readyForComparison ?? false,
       privacyThreshold,
     };
   });
@@ -118,7 +134,12 @@ export async function GET(request: Request) {
       localizedNames: industry.localizedNames,
       nodeType: industry.nodeType,
     },
+    diagnostic: {
+      summary: diagnostic.summary,
+      availableDimensions: diagnostic.availableDimensions,
+      scoringEnabledInMio: diagnostic.scoringEnabledInMio,
+    },
     metrics,
-    availableForComparison: metrics.some(metric => metric.availableForComparison),
+    availableForComparison: diagnostic.summary.readyForComparison > 0,
   }, { headers: privateHeaders });
 }
