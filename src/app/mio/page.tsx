@@ -435,7 +435,10 @@ export default function MioWorkspace() {
       setProjects(cloud.projects); setEntries(cloud.entries);
       setActive(cloud.projects[0]?.id ?? "");
       setCloudConnected(true); setCloudEmpty(false);
-      if (legacyRecoverySource && ownerId) {
+      const recoveryComplete = result.projectConflicts === 0
+        && result.entryConflicts === 0
+        && result.entriesWithMissingProject === 0;
+      if (legacyRecoverySource && ownerId && recoveryComplete) {
         const archiveRaw = localStorage.getItem(LEGACY_UNASSIGNED_STORE);
         const claimedArchive = claimLegacyWorkspaceSnapshot(
           archiveRaw, legacyRecoverySource.workspaceRaw, ownerId, new Date().toISOString(),
@@ -446,7 +449,10 @@ export default function MioWorkspace() {
         setSelectedLegacySnapshotId("");
       }
       setTransferPreview(null);
-      setCloudMessage(`Vérification cloud réussie : ${result.projectsSaved} projets et ${result.entriesSaved} éléments ajoutés ; ${result.projectsAlreadyPresent + result.entriesAlreadyPresent} déjà présents. Conflits non écrasés : ${result.projectConflicts + result.entryConflicts} ; éléments sans projet compatible : ${result.entriesWithMissingProject}.`);
+      const recoveryNote = legacyRecoverySource && !recoveryComplete
+        ? " L’archive reste conservée et non attribuée : résous les conflits ou les éléments sans projet avant de la clôturer."
+        : "";
+      setCloudMessage(`Vérification cloud réussie : ${result.projectsSaved} projets et ${result.entriesSaved} éléments ajoutés ; ${result.projectsAlreadyPresent + result.entriesAlreadyPresent} déjà présents. Conflits non écrasés : ${result.projectConflicts + result.entryConflicts} ; éléments sans projet compatible : ${result.entriesWithMissingProject}.` + recoveryNote);
     } catch (error) {
       setCloudMessage(error instanceof Error ? error.message : "Transfert interrompu. La copie locale est conservée.");
     } finally { setCloudBusy(false); }
