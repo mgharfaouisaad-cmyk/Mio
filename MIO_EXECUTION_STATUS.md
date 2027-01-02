@@ -518,3 +518,14 @@ Cet addendum prévaut sur les anciens états CI et les sections historiques ci-d
 - Tests `scripts/test-mio-benchmark-publication.mjs` couvrent retry, artefact partiel, run/fingerprint mismatch, gates de méthode/privacy, private report et replay idempotent.
 - Documentation : `docs/MIO_BENCHMARK_PUBLICATION_CONTRACT.md` et section 20 de l'audit Benchmark, commit `4ce7eade6574a6bc87696bb92cfc75f66be53b5e`.
 - Aucun appel de l'Edge/RPC, aucun recalcul ou effacement d'agrégat, aucune mutation Supabase.
+
+
+### Addendum — rapport retryable et publication idempotente, 2 janvier 2027
+- Module pur `src/lib/mio/benchmark-publication.mjs` et types ajoutés : rapport lié au même analysis run + input fingerprint, artefact/checksum obligatoires, retry après échec sans artefact partiel, verrou contre génération concurrente, publication après rapport complet et gates méthode/privacy.
+- La publication déjà faite est reconnue comme replay uniquement si la clé d'idempotence et le fingerprint correspondent ; aucune seconde publication.
+- Test core existant corrigé : le résultat de `benchmarkScorePeers` expose `observedValue`, pas `numericValue`. Le test target-range vérifie désormais le bon champ.
+- Tests `scripts/test-mio-benchmark-publication.mjs` : retry, rapport partiel, mismatch run/fingerprint, méthode, cohorte/privacy, étude privée, replay idempotent.
+- CI code HEAD `160ec4b60c51f9e2b069e37a2d90f359ab09190a` : runs `53292109178` et `53292112054` réussis, incluant le nouveau test publication, typecheck, autres tests Mio/Benchmark et build Production.
+- Audit du pipeline historique : Edge `genesis-benchmark-publish` v2 peut laisser l'étude publiée si la génération du rapport échoue ; la relance est alors refusée. Détails dans section 20 de l'audit.
+- Aucun appel Edge/RPC, aucun calcul, rapport ou publication, aucune modification Supabase.
+- Prochaine étape : définir les contrats de persistance et API authentifiées de l'étude, du rapport et de l'idempotence, sans appliquer de migration distante.
