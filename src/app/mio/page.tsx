@@ -120,15 +120,15 @@ export default function MioWorkspace() {
       const nextUserId = session?.user.id ?? null;
       activeUserIdRef.current = nextUserId;
       setAuthUser(session?.user ? { id: session.user.id, email: session.user.email } : null);
-      // Never expose one account's workspace while another account is loading.
-      if (previousUserId && nextUserId && previousUserId !== nextUserId) {
+      // Never expose a previous account's workspace after logout or during another account's first load.
+      if (previousUserId !== nextUserId) {
         setProjects(seedProjects);
         setEntries(seedEntries);
         setActive(seedProjects[0]?.id ?? "");
         setCloudConnected(false);
         setCloudEmpty(false);
         setTransferPreview(null);
-        setLocalSnapshotAvailable(false);
+        setLocalSnapshotAvailable(Boolean(nextUserId && localStorage.getItem(preservedLocalStoreKey(nextUserId))));
         assistantRequestRef.current?.abort();
         assistantRequestRef.current = null;
         setAssistantBusy(false);
@@ -137,7 +137,7 @@ export default function MioWorkspace() {
         setActiveConversationId("");
         setConversationError("");
         setAssistantError("");
-        setCloudMessage("Changement de compte : espace isolé, chargement de la mémoire du nouveau compte.");
+        setCloudMessage(nextUserId ? "Changement de compte : espace isolé, chargement de la mémoire du nouveau compte." : "Déconnexion : les données privées restent dans la sauvegarde propre au compte.");
       }
       if (!session?.user) {
         assistantRequestRef.current?.abort();
@@ -151,20 +151,18 @@ export default function MioWorkspace() {
         setCloudConnected(false);
         setCloudEmpty(false);
         setTransferPreview(null);
-        try {
-          const raw = previousUserId ? localStorage.getItem(preservedLocalStoreKey(previousUserId)) : null;
-          if (raw) {
-            const snapshot = JSON.parse(raw) as { projects?: Project[]; entries?: Entry[]; active?: string };
-            if (Array.isArray(snapshot.projects) && Array.isArray(snapshot.entries)) {
-              setProjects(snapshot.projects);
-              setEntries(snapshot.entries);
-              setActive(snapshot.active && snapshot.projects.some(p => p.id === snapshot.active) ? snapshot.active : (snapshot.projects[0]?.id ?? ""));
-            }
-          }
-        } catch {
-          // Keep the preserved local snapshot untouched if it cannot be parsed.
-        }
+        // Do not restore a private account backup into the shared, anonymous workspace.
+        // It remains keyed by owner and is offered again only after that same owner signs in.
+        setProjects(seedProjects);
+        setEntries(seedEntries);
+        setActive(seedProjects[0]?.id ?? "");
         setLocalSnapshotAvailable(false);
+        try {
+          localStorage.setItem(STORE, JSON.stringify({
+            projects: seedProjects, entries: seedEntries, active: seedProjects[0]?.id ?? "",
+            deletedSeedProjects: [], deletedSeedEntries: [],
+          }));
+        } catch { /* Private data is still cleared from the active UI if local storage is unavailable. */ }
       }
     });
     return () => listener.subscription.unsubscribe();
