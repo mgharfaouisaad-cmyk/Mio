@@ -574,7 +574,7 @@ Cet addendum prévaut sur les anciens états CI et les sections historiques ci-d
 
 
 ### Addendum — candidate SQL Benchmark et contrats d'API, 2 janvier 2027
-- La candidate `supabase/mio/migrations/0006_mio_benchmark_foundation.sql` a été réduite à un seul bloc transactionnel cohérent (9 tables, 9 politiques RLS SELECT owner-scoped, 9 activations RLS) ; le suffixe dupliqué a été supprimé.
+- La candidate `supabase/mio/candidates/0006_mio_benchmark_foundation.sql` a été réduite à un seul bloc transactionnel cohérent (9 tables, 9 politiques RLS SELECT owner-scoped, 9 activations RLS) ; le suffixe dupliqué a été supprimé.
 - Correction de contraintes SQL mal formées repérées par inspection, ajout du lien consentement participation/agrégation, statut retrait, version de consentement, checksum SHA-256 des rapports terminés, et FK reviewer en RESTRICT.
 - Vérification des ACL par défaut distants : le schéma `mio` attribue par défaut `arwd` à authenticated sur les nouvelles tables. La candidate révoque INSERT/UPDATE/DELETE et n'accorde que SELECT ; les politiques restent SELECT-only. Cela bloque les écritures directes jusqu'à l'existence de routes transactionnelles contrôlées.
 - La candidate réutilise `mio.set_updated_at()`, fonction existante vérifiée en lecture seule ; aucun bucket ou objet de stockage n'est créé.
@@ -586,7 +586,7 @@ Cet addendum prévaut sur les anciens états CI et les sections historiques ci-d
 
 
 ### Addendum — fondation de persistance Benchmark en lecture seule, 2 janvier 2027
-- Migration candidate locale `supabase/mio/migrations/0006_mio_benchmark_foundation.sql` ajoutée : 9 tables owner-scoped (études, sujets, participants/consentements, observations, runs, agrégats, scores privés, rapports, publications).
+- Migration candidate locale `supabase/mio/candidates/0006_mio_benchmark_foundation.sql` ajoutée : 9 tables owner-scoped (études, sujets, participants/consentements, observations, runs, agrégats, scores privés, rapports, publications).
 - FKs composites owner/project et owner/étude/sujet/run, RLS SELECT owner-scoped, contrainte cohortes >=10, SHA-256 hex pour fingerprints/checksums/jetons hachés, consentements distincts, revue des preuves, publication idempotente.
 - Audit de `pg_default_acl` : les nouvelles tables `mio` héritent de `authenticated=arwd`. Le candidat révoque explicitement INSERT/UPDATE/DELETE et accorde SELECT seulement. Aucun droit `anon`.
 - Réutilisation des triggers `mio.set_updated_at()` existants sur six tables mutables ; fonction vérifiée en lecture seule, SECURITY INVOKER et search_path vide.
