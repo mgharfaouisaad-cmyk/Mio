@@ -5,6 +5,10 @@ function isArray(value) {
   return Array.isArray(value);
 }
 
+function isRecord(value) {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
 function uniqueBy(items, key, label, blockers) {
   const seen = new Set();
   for (const item of items) {
@@ -29,13 +33,24 @@ export function validateBenchmarkCatalogSnapshot(catalog) {
   }
   if (blockers.length) return { valid: false, blockers };
 
-  const taxonomyIds = uniqueBy(catalog.taxonomy, "sourceId", "taxonomy_source_id", blockers);
-  uniqueBy(catalog.taxonomy, "code", "taxonomy_code", blockers);
-  const metricIds = uniqueBy(catalog.metrics, "sourceId", "metric_source_id", blockers);
-  uniqueBy(catalog.metrics, "code", "metric_code", blockers);
+  const taxonomyRecords = catalog.taxonomy.filter(isRecord);
+  const metricRecords = catalog.metrics.filter(isRecord);
+  const ruleRecords = catalog.comparisonRules.filter(isRecord);
+  const mappingRecords = catalog.industryMetricMappings.filter(isRecord);
+  const profileRecords = catalog.activityProfiles.filter(isRecord);
+  if (taxonomyRecords.length !== catalog.taxonomy.length) blockers.push("taxonomy_entry_invalid");
+  if (metricRecords.length !== catalog.metrics.length) blockers.push("metric_entry_invalid");
+  if (ruleRecords.length !== catalog.comparisonRules.length) blockers.push("comparison_rule_entry_invalid");
+  if (mappingRecords.length !== catalog.industryMetricMappings.length) blockers.push("mapping_entry_invalid");
+  if (profileRecords.length !== catalog.activityProfiles.length) blockers.push("activity_profile_entry_invalid");
+
+  const taxonomyIds = uniqueBy(taxonomyRecords, "sourceId", "taxonomy_source_id", blockers);
+  uniqueBy(taxonomyRecords, "code", "taxonomy_code", blockers);
+  const metricIds = uniqueBy(metricRecords, "sourceId", "metric_source_id", blockers);
+  uniqueBy(metricRecords, "code", "metric_code", blockers);
 
   const ruleMetricIds = new Set();
-  for (const node of catalog.taxonomy) {
+  for (const node of taxonomyRecords) {
     if (node.parentSourceId && !taxonomyIds.has(node.parentSourceId)) {
       blockers.push("taxonomy_parent_missing:" + node.code);
     }
@@ -52,10 +67,10 @@ export function validateBenchmarkCatalogSnapshot(catalog) {
         break;
       }
       ancestry.add(cursor.sourceId);
-      cursor = cursor.parentSourceId ? catalog.taxonomy.find(parent => parent.sourceId === cursor.parentSourceId) : null;
+      cursor = cursor.parentSourceId ? taxonomyRecords.find(parent => parent.sourceId === cursor.parentSourceId) : null;
     }
   }
-  for (const rule of catalog.comparisonRules) {
+  for (const rule of ruleRecords) {
     if (!metricIds.has(rule.metricSourceId)) blockers.push("comparison_rule_metric_missing");
     if (ruleMetricIds.has(rule.metricSourceId)) blockers.push("comparison_rule_duplicate:" + rule.metricSourceId);
     ruleMetricIds.add(rule.metricSourceId);
@@ -63,14 +78,18 @@ export function validateBenchmarkCatalogSnapshot(catalog) {
   for (const metricId of metricIds) {
     if (!ruleMetricIds.has(metricId)) blockers.push("comparison_rule_missing:" + metricId);
   }
-  for (const mapping of catalog.industryMetricMappings) {
+  for (const mapping of mappingRecords) {
     if (!taxonomyIds.has(mapping.industrySourceId)) blockers.push("mapping_industry_missing");
     if (!metricIds.has(mapping.metricSourceId)) blockers.push("mapping_metric_missing");
   }
-  for (const profile of catalog.activityProfiles) {
+  const profilePairs = new Set();
+  for (const profile of profileRecords) {
     if (!taxonomyIds.has(profile.activitySourceId)) blockers.push("activity_profile_industry_missing");
     if (!metricIds.has(profile.metricSourceId)) blockers.push("activity_profile_metric_missing");
-    const node = catalog.taxonomy.find(item => item.sourceId === profile.activitySourceId);
+    const pair = JSON.stringify([profile.activitySourceId, profile.metricSourceId]);
+    if (profilePairs.has(pair)) blockers.push("activity_profile_duplicate:" + pair);
+    profilePairs.add(pair);
+    const node = taxonomyRecords.find(item => item.sourceId === profile.activitySourceId);
     if (node && node.nodeType !== profile.activityNodeType) blockers.push("activity_profile_node_type_mismatch");
   }
 
