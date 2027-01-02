@@ -422,3 +422,14 @@ Cet addendum prévaut sur les anciens états CI et les sections historiques ci-d
 - Le catalogue est un snapshot daté, pas une synchronisation distante. Les statuts de revue sont conservés ; aucune métrique n'est approuvée ou activée pour scoring.
 - Aucun DDL, aucune mutation de données Supabase, aucun appel de calcul/scoring/publication, aucune modification Benchmark/EnterOS et aucun déploiement.
 - Prochaine étape : brancher ce référentiel local au contexte de Mio via une API interne propriétaire, puis concevoir le diagnostic de comparabilité sans exposer les données du schéma Benchmark `public`.
+
+
+### Addendum — API et explorateur Benchmark dans Mio, 2 janvier 2027
+- API authentifiée `GET /api/mio/benchmark/catalog` ajoutée : session Mio obligatoire, cache privé désactivé, snapshot local uniquement ; aucune lecture des tables Benchmark `public`, aucun RPC, aucune clé service-role.
+- Réponse sans paramètre : résumé et arbre taxonomique (codes, libellés, type de nœud, parent, nombre de KPI hérités). Avec `?industry=<code>` : indicateurs du périmètre et de ses ancêtres, formule, unité, direction, mapping, statut méthodologique, bloqueurs et seuil privacy.
+- Page `/mio/benchmark` ajoutée, accessible depuis la barre latérale Mio : sélection secteur/sous-secteur/activité, recherche, fiches métriques et indication explicite que le scoring n'est pas calculé.
+- Tests `scripts/test-mio-benchmark-api.mjs` ajoutés : session requise, aucun service-role ni accès au schéma Benchmark public, snapshot local uniquement, validation des codes, navigation et absence de scoring.
+- CI sur HEAD `82b05289f9f728b8548a3bb5e0b595eaaa0e6fda` : runs `53289695146` et `53289699769` réussis, typecheck, tous les tests Mio/Benchmark et build Production.
+- Documentation : `docs/GENESIS_BENCHMARK_CAPABILITY_AUDIT.md`, commit `275e134f15287ab69bbf6c80d69b5929302f55eb`.
+- Pas de test navigateur réel authentifié ; pas de score, rapport, étude, observation, agrégat ou donnée métier créée. Pas de modification Supabase, Benchmark ou EnterOS.
+- Prochaine étape : intégrer le catalogue et les règles de comparabilité au contexte métier de Mio, puis construire le diagnostic de comparabilité explicable ; les calculs de score restent bloqués jusqu'à validation méthodologique.
