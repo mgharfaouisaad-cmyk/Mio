@@ -93,6 +93,7 @@ const mioPage = await readFile(new URL("../src/app/mio/page.tsx", import.meta.ur
 assert.match(mioPage, /!legacyRecoverySource && transferPreview\.projectsToCreate\.length === 0 && transferPreview\.entriesToCreate\.length === 0/, "a fully reconciled legacy archive must still allow explicit confirmation and local claim without cloud writes");
 
 assert.equal(parseLegacyWorkspaceArchive("{malformed", "owner-a").length, 0, "malformed archives must be rejected safely");
+assert.equal(parseLegacyWorkspaceArchive(JSON.stringify({ snapshots: [{ capturedAt: "2027-01-02T10:04:00.000Z", workspace: JSON.stringify({ ...legacyWorkspace, entries: [...legacyWorkspace.entries, { id: "bad" }] }) }] }), "owner-a").length, 0, "a partially malformed archive must be rejected as a whole instead of silently dropping rows");
 assert.equal(claimLegacyWorkspaceSnapshot("{malformed", legacyRaw, "owner-a", "2027-01-02T10:03:00.000Z"), null, "malformed archives must never be mutated");
 console.log("Mio legacy archive recovery regression tests passed (11 assertions).");
 
