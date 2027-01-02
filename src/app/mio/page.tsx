@@ -113,27 +113,12 @@ export default function MioWorkspace() {
   }, [projects, entries, active, deletedSeedProjects, deletedSeedEntries, ready, authResolved, authUser?.id]);
   useEffect(() => {
     const client = getSupabaseBrowserClient();
-    if (!client) return;
-    client.auth.getUser().then((result: { data: { user: { id: string; email?: string } | null } }) => {
-      const user = result.data.user;
-      activeUserIdRef.current = user?.id ?? null;
-      if (user) {
-        // Legacy shared drafts have no trustworthy owner. Quarantine them; never
-        // display them inside an authenticated account.
-        const legacy = localStorage.getItem(STORE);
-        if (legacy && !localStorage.getItem("mio-legacy-unassigned-workspace-v1")) {
-          localStorage.setItem("mio-legacy-unassigned-workspace-v1", legacy);
-        }
-        setProjects(seedProjects);
-        setEntries(seedEntries);
-        setActive(seedProjects[0]?.id ?? "");
-        setDeletedSeedProjects([]);
-        setDeletedSeedEntries([]);
-        setLocalSnapshotAvailable(Boolean(localStorage.getItem(preservedLocalStoreKey(user.id))));
-      }
-      setAuthUser(user ? { id: user.id, email: user.email } : null);
+    if (!client) {
       setAuthResolved(true);
-    }).catch(() => setAuthResolved(true));
+      return;
+    }
+    // Supabase's INITIAL_SESSION event is the authoritative first identity signal.
+    // Do not reveal the anonymous workspace while a separate getUser() call races it.
     const { data: listener } = client.auth.onAuthStateChange((_event: AuthChangeEvent, session: Session | null) => {
       const previousUserId = activeUserIdRef.current;
       const nextUserId = session?.user.id ?? null;
