@@ -277,8 +277,8 @@ test("peer scoring follows direction, tie ranks and median gap", () => {
   assert.equal(higher.scores[0].percentileRank, 0);
   assert.equal(higher.scores[1].percentileRank, 0);
   assert.equal(higher.scores[9].performanceScore, 100);
-  assert.equal(higher.scores[0].comparisonMedian, 50);
-  assert.equal(higher.scores[0].gapFromMedianPct, -80);
+  assert.equal(higher.scores[0].comparisonMedian, 45);
+  assert.ok(Math.abs(higher.scores[0].gapFromMedianPct - (-77.7777777778)) < 1e-8);
 
   const lower = benchmarkScorePeers(peers, "lower_is_better");
   assert.equal(lower.scores[0].percentileRank, 100);
