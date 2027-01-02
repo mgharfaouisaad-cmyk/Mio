@@ -318,3 +318,24 @@ La revue est une action séparée, réservée au propriétaire de l'étude ou à
 CI sur le HEAD `0071d1a05f8120646af15b3f524bf538c6c61df1` : runs `53291509077` et `53291514529` réussis, typecheck, tests Mio/Benchmark et build Production.
 
 Aucune route de mutation ou persistance n'est créée. Le contrat doit encore être enveloppé par une API authentifiée, une autorisation serveur, une transaction et un journal d'audit avant tout usage réel.
+
+
+## 11. Portage du noyau de calcul vers Mio — 2 janvier 2027
+
+Un premier module pur et indépendant du backend a été ajouté à Mio : `src/lib/mio/benchmark-core.mjs`, avec ses types `.d.mts` et tests `scripts/test-mio-benchmark-core.mjs`.
+
+Capacités implémentées :
+- matching de hiérarchie sectorielle avec refus fermé en cas de nœud absent, inactif ou de cycle ;
+- seuil de confidentialité `max(10, seuil étude, minimum métrique)` et comptage d'identifiants de participants distincts ;
+- gate méthodologique bloquant tant que règle globale et profil activité ne sont pas approuvés et renseignés ;
+- contrôle d'admissibilité des observations : participation, consentement, vérification, type numérique, pays, période et correspondance du profil d'activité ;
+- agrégats par métrique/période/dimension/secteur/pays/taille/devise, avec moyenne, médiane, P25/P75/P90 et écart-type d'échantillon ; suppression des slices sous le seuil ;
+- scoring directionnel 1.2 (higher/lower/target range), percentile rank avec rang initial pour les ex æquo, médiane et écart relatif à la médiane.
+
+Garde-fous supplémentaires du portage :
+- chaque participant ne peut contribuer qu'une fois à une slice d'agrégation ou de scoring ; un doublon est rejeté au lieu de gonfler ou biaiser la cohorte ;
+- les valeurs individuelles ne sont pas renvoyées pour une cohorte sous le seuil ;
+- le module ne lit aucune base, ne publie rien et n'est pas encore branché à une route/API ou à une UI ;
+- les données doivent être filtrées et validées en amont ; le module est un noyau déterministe de calcul, pas une couche d'accès aux données.
+
+Les versions 1.2 et 1.3 sont portées comme références de comportement observé dans Benchmark ; elles ne signifient pas que les règles métier du catalogue sont approuvées. Le blocage méthodologique observé (62 métriques bloquées) reste prioritaire et ne doit pas être contourné.
