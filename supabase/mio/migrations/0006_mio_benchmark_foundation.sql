@@ -72,7 +72,13 @@ create table mio.benchmark_study_subjects (
   constraint mio_benchmark_study_subjects_invite_ck
     check (invitation_token_hash is null or invitation_token_hash ~ '^[0-9a-f]{64}$'),
   constraint mio_benchmark_study_subjects_aggregation_consent_ck
-    check (not consent_to_aggregate or participation_consent_status = 'accepted')
+    check (not consent_to_aggregate or participation_consent_status = 'accepted'),
+  constraint mio_benchmark_study_subjects_active_consent_ck
+    check (participation_status not in ('active', 'completed') or participation_consent_status = 'accepted'),
+  constraint mio_benchmark_study_subjects_withdrawal_ck
+    check (participation_status <> 'withdrawn' or participation_consent_status = 'withdrawn'),
+  constraint mio_benchmark_study_subjects_consent_version_ck
+    check (participation_consent_status <> 'accepted' or consent_version is not null)
 );
 
 create table mio.benchmark_observations (
