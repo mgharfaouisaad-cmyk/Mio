@@ -670,3 +670,12 @@ Cet addendum prévaut sur les anciens états CI et les sections historiques ci-d
 - Après ajout du présent audit, le HEAD est `d4a112428bdc9b9e6ee9ddf909fc65e925c90ef1`; ses runs `53294140534` (push) et `53294145723` (PR) sont respectivement en cours et en attente au moment de cette note. Aucun succès n'est anticipé.
 - PR #16 vérifiée OPEN/DRAFT/non fusionnée. Aucun DDL/DML, aucune opération Storage, aucun changement de privilège, aucune migration appliquée, aucun déploiement ni merge.
 - Prochaine étape : terminer les runs CI du HEAD documentaire, puis auditer les changements récents des adaptateurs Benchmark et les nouveaux garde-fous de méthode/privacy avant de concevoir toute API transactionnelle.
+
+
+### Addendum — durcissement final des adaptateurs Benchmark, 2 janvier 2027
+- Les deux workflows CI sur le commit `f23cf9e155ad8bde1e446b549346f7e86096e913` ont réussi : runs `53294173369` et `53294168258`, tests Benchmark et build Production compris.
+- Les adaptateurs imposent maintenant une portée projet explicite pour les études, un chemin Storage strict `owner/study/run/file`, une approbation méthodologique avant agrégats/scores/publications, et un seuil privacy configurable aussi pour les scores individuels.
+- Tests supplémentaires : étude hors propriétaire/hors projet, observation hors étude, report Storage cross-owner, publication sans méthode approuvée, score sous le seuil métrique.
+- Le commit documentaire précédent `8f4515bd4a38799de04dbe3ca0d9183c92f58077` a également passé les deux workflows.
+- Les commits plus récents de tests/RLS/UI sont encore en cours de validation au moment de cette note ; aucun résultat n'est anticipé.
+- Aucun accès DB réel, aucune écriture, aucun déploiement, aucune migration distante, aucune fusion. PR #16 reste OPEN/DRAFT.
