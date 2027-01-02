@@ -124,6 +124,16 @@ test("benchmark lifecycle state machines are enforced by invoker triggers", () =
   assert.match(migration, /old_status = 'pending' and new_status = 'running'/);
   assert.match(migration, /create function mio\.enforce_benchmark_lifecycle_initial_state\(\)/);
   assert.match(migration, /benchmark_lifecycle_initial_state_invalid/);
+  for (const initialState of [
+    "expected_status := 'draft'",
+    "expected_status := 'invited'",
+    "expected_status := 'unverified'",
+    "expected_status := 'queued'",
+    "expected_status := 'not_started'",
+    "expected_status := 'pending'",
+  ]) {
+    assert.ok(migration.includes(initialState), "missing initial lifecycle state " + initialState);
+  }
   for (const trigger of [
     "benchmark_studies",
     "benchmark_study_subjects",
