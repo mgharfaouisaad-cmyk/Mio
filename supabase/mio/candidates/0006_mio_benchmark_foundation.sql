@@ -391,15 +391,55 @@ declare
   row_data jsonb := to_jsonb(new);
   initial_status text;
   expected_status text;
+  study_status text;
 begin
   if tg_table_name <> 'benchmark_studies' and tg_table_name <> 'benchmark_subjects' then
-    perform 1 from mio.benchmark_studies s
+    select s.status into study_status
+    from mio.benchmark_studies s
     where s.id = (row_data ->> 'study_id')::uuid
       and s.owner_id = (row_data ->> 'owner_id')::uuid
     for update;
     if not found then
       raise exception using errcode = '23503', message = 'benchmark_lifecycle_study_missing';
     end if;
+  end if;
+
+  if tg_table_name = 'benchmark_study_subjects'
+    and study_status not in ('draft', 'collecting') then
+    raise exception using errcode = '23514', message = 'benchmark_participant_study_not_open';
+  elsif tg_table_name = 'benchmark_observations' then
+    if study_status <> 'collecting' or not exists (
+      select 1 from mio.benchmark_study_subjects ss
+      where ss.id = (row_data ->> 'study_subject_id')::uuid
+        and ss.study_id = (row_data ->> 'study_id')::uuid
+        and ss.owner_id = (row_data ->> 'owner_id')::uuid
+        and ss.participation_status in ('active', 'completed')
+        and ss.participation_consent_status = 'accepted'
+        and ss.consent_to_aggregate is true
+    ) then
+      raise exception using errcode = '23514', message = 'benchmark_observation_participant_not_eligible';
+    end if;
+  elsif tg_table_name = 'benchmark_analysis_runs' and study_status <> 'analyzing' then
+    raise exception using errcode = '23514', message = 'benchmark_run_study_not_analyzing';
+  elsif tg_table_name = 'benchmark_aggregate_slices' and not exists (
+    select 1 from mio.benchmark_analysis_runs r
+    where r.id = (row_data ->> 'analysis_run_id')::uuid
+      and r.study_id = (row_data ->> 'study_id')::uuid
+      and r.owner_id = (row_data ->> 'owner_id')::uuid
+      and r.status = 'completed'
+  ) then
+    raise exception using errcode = '23514', message = 'benchmark_aggregate_run_not_completed';
+  elsif tg_table_name = 'benchmark_reports' and not exists (
+    select 1 from mio.benchmark_analysis_runs r
+    where r.id = (row_data ->> 'analysis_run_id')::uuid
+      and r.study_id = (row_data ->> 'study_id')::uuid
+      and r.owner_id = (row_data ->> 'owner_id')::uuid
+      and r.status = 'completed'
+      and r.input_fingerprint = row_data ->> 'input_fingerprint'
+  ) then
+    raise exception using errcode = '23514', message = 'benchmark_report_run_not_completed';
+  elsif tg_table_name = 'benchmark_publications' and study_status <> 'analyzing' then
+    raise exception using errcode = '23514', message = 'benchmark_publication_study_not_analyzing';
   end if;
 
   if tg_table_name = 'benchmark_study_subjects' then
