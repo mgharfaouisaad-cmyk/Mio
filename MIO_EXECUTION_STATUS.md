@@ -796,3 +796,10 @@ Cet addendum prévaut sur les anciens états CI et les sections historiques ci-d
 - Recommandation : dériver l'acteur de la session Supabase vérifiée, ne jamais accepter reviewerId/role depuis le client, propriétaire par défaut ; délégation via table dédiée si autorisée ; platform_admin vérifié depuis un registre/claim de confiance ; mutation revue atomique avec verrou observation/étude et événement d'audit.
 - Décision produit requise : revues strictement réservées au propriétaire ou réviseurs délégués autorisés ? Aucun schéma de rôle inventé ni endpoint de mutation ajouté avant cette décision.
 - Rapport B5 : `072e9f620901ffd28e158149efd2bdc54b95f845`. Aucun DDL/DML distant, aucune migration, aucune donnée Benchmark/EnterOS, aucun grant, aucun déploiement ni fusion.
+
+
+### Addendum — B6 intégrité des rapports et artefacts, 2 janvier 2027
+- Audit du run, du rapport, de la publication, de l'adaptateur et des chemins Storage. Les correspondances run/fingerprint sont déjà contrôlées à la finalisation et à la publication ; run snapshot immuable ; rapport completed immuable.
+- Ajout au candidat non appliqué : chemin Storage strictement lié à owner/study/run + filename sûr, checksum null ou SHA-256, aucun artefact partiel conservé en état not_started/failed. Tests statiques SQL associés. Commit SQL : `072692b80cc0f340272967df94fa39a44ccf458a`, tests : `34295b897144134e395980bfe83a51c74681a980` ; réparation d'une duplication de contenu causée par la substitution spéciale `$'` : `72c363e3023bff6bf116b9aa25d24c5c36d87406`.
+- Limites : fingerprint doit être recalculé côté serveur depuis snapshot canonique ; methodology_versions JSON à normaliser ; aucun test d'existence/checksum Storage ni endpoint rapport ; saga upload/checksum/finalisation/nettoyage à concevoir.
+- Rapport B6 : `5cf75e745cfc06a8de25f6eb1cd299687aafdf8e`. Aucun endpoint de mutation, aucune opération Storage, aucun DDL/DML distant, aucune migration, aucun grant, aucun déploiement ni fusion.
