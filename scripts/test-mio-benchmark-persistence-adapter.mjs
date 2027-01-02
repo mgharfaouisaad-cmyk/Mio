@@ -145,15 +145,16 @@ test("analysis, aggregate, report and publication adapters preserve immutable ha
 
   const aggregate = mapBenchmarkAggregateSliceRow(aggregateRow(), {
     ownerId: OWNER, studyId: STUDY, studyMinimumCohortSize: 12, metricMinimumSampleSize: 10,
+    methodologyApproved: true,
   });
   assert.equal(aggregate.cohortSize, 12);
   assert.equal(aggregate.mean, 91.2);
   assert.throws(
-    () => mapBenchmarkAggregateSliceRow(aggregateRow({ cohort_size: 11 }), { ownerId: OWNER, studyId: STUDY, studyMinimumCohortSize: 12 }),
+    () => mapBenchmarkAggregateSliceRow(aggregateRow({ cohort_size: 11 }), { ownerId: OWNER, studyId: STUDY, studyMinimumCohortSize: 12, methodologyApproved: true }),
     /benchmark_aggregate_below_privacy_threshold/,
   );
   assert.throws(
-    () => mapBenchmarkAggregateSliceRow(aggregateRow({ percentile_25: "97" }), { ownerId: OWNER, studyId: STUDY }),
+    () => mapBenchmarkAggregateSliceRow(aggregateRow({ percentile_25: "97" }), { ownerId: OWNER, studyId: STUDY, methodologyApproved: true }),
     /benchmark_aggregate_percentile_order_invalid/,
   );
 
@@ -169,7 +170,7 @@ test("analysis, aggregate, report and publication adapters preserve immutable ha
     id: PUBLICATION, owner_id: OWNER, study_id: STUDY, analysis_run_id: RUN,
     report_id: REPORT, input_fingerprint: FINGERPRINT, idempotency_key_hash: CHECKSUM,
     status: "published", published_at: NOW,
-  }, { ownerId: OWNER, studyId: STUDY });
+  }, { ownerId: OWNER, studyId: STUDY, methodologyApproved: true });
   assert.equal(publication.status, "published");
 });
 
@@ -188,9 +189,31 @@ test("individual scores require explicit private-view authorization and valid sc
     () => mapBenchmarkSubjectScoreRow(row, { ownerId: OWNER, studyId: STUDY }),
     /benchmark_individual_score_view_not_allowed/,
   );
-  assert.equal(mapBenchmarkSubjectScoreRow(row, { ownerId: OWNER, studyId: STUDY, allowPrivateScores: true }).performanceScore, 75);
+  assert.equal(mapBenchmarkSubjectScoreRow(row, { ownerId: OWNER, studyId: STUDY, allowPrivateScores: true, methodologyApproved: true }).performanceScore, 75);
   assert.throws(
-    () => mapBenchmarkSubjectScoreRow({ ...row, percentile_rank: 101 }, { ownerId: OWNER, studyId: STUDY, allowPrivateScores: true }),
+    () => mapBenchmarkSubjectScoreRow({ ...row, percentile_rank: 101 }, { ownerId: OWNER, studyId: STUDY, allowPrivateScores: true, methodologyApproved: true }),
     /benchmark_score_percentile_invalid/,
+  );
+});
+
+
+test("aggregate and individual score adapters fail closed while methodology is pending", () => {
+  assert.throws(
+    () => mapBenchmarkAggregateSliceRow(aggregateRow(), { ownerId: OWNER, studyId: STUDY }),
+    /benchmark_methodology_not_approved/,
+  );
+  const scoreRow = {
+    id: OBSERVATION, owner_id: OWNER, study_id: STUDY, analysis_run_id: RUN,
+    study_subject_id: STUDY_SUBJECT, metric_code: "attendance_rate",
+    catalog_version: "benchmark-catalog-v1", metric_definition_version: 1,
+    period_start: "2026-01-01", period_end: "2026-12-31",
+    dimension_key: '{"country_code":"MA"}', observed_value: "94.5",
+    peer_count: 12, percentile_rank: 75, performance_score: 75,
+    comparison_median: 90, gap_from_median_pct: 5,
+    metric_direction: "higher_is_better", methodology_version: "1.2",
+  };
+  assert.throws(
+    () => mapBenchmarkSubjectScoreRow(scoreRow, { ownerId: OWNER, studyId: STUDY, allowPrivateScores: true }),
+    /benchmark_methodology_not_approved/,
   );
 });
