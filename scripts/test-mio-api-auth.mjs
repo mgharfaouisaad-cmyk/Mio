@@ -226,7 +226,9 @@ const uploadStart = knowledgeComponent.indexOf("let finalizeStarted = false");
 const uploadEnd = knowledgeComponent.indexOf("async function", uploadStart + 20);
 const uploadFlow = knowledgeComponent.slice(uploadStart, uploadEnd > uploadStart ? uploadEnd : uploadStart + 7000);
 assert.ok(uploadStart >= 0, "document upload must track whether finalization has started");
-assert.ok(uploadFlow.indexOf("finalizeStarted = true") < uploadFlow.indexOf('fetch("/api/mio/documents/file"'), "the client must mark finalization before sending the request");
+const finalizeFlagIndex = uploadFlow.indexOf("finalizeStarted = true");
+const finalizeRequestIndex = uploadFlow.indexOf('fetch("/api/mio/documents/file"', finalizeFlagIndex);
+assert.ok(finalizeFlagIndex >= 0 && finalizeRequestIndex > finalizeFlagIndex, "the client must mark finalization before sending the finalize request");
 assert.match(uploadFlow, /if \(uploadPath && !finalizeStarted\)/, "the client must not race a possibly successful finalization with abort cleanup");
 
 console.log("Mio document lifecycle boundary regression tests passed.");
