@@ -388,3 +388,12 @@ La proposition respecte les contrats déjà préparés :
 - rapports privés et publication atomique/idempotente.
 
 Les décisions invitation sans compte, séparation des reviewers, durée de conservation et collaboration d'équipe restent ouvertes. Aucun SQL de migration n'a été créé ou appliqué ; aucun bucket ni table n'a été créé.
+
+
+## 13. Privilèges par défaut des futures tables Mio — 2 janvier 2027
+
+L'audit de `pg_default_acl` a relevé `authenticated=arwd` pour les nouvelles tables du schéma `mio`. Sans révocation explicite, les nouvelles tables hériteraient donc de droits INSERT/SELECT/UPDATE/DELETE, même si le développeur pensait s'appuyer uniquement sur des politiques RLS SELECT.
+
+Le candidat `0006_mio_benchmark_foundation.sql` révoque explicitement INSERT/UPDATE/DELETE à `authenticated`, puis accorde SELECT seulement et définit des politiques owner-scoped SELECT sur les neuf tables. Aucun droit `anon`, aucune fonction SECURITY DEFINER et aucune écriture directe ne sont autorisés dans ce candidat.
+
+Cette décision maintient les nouvelles données Benchmark en lecture seule jusqu'à ce que les routes et transactions de mutation soient auditées. Le candidat n'est pas appliqué.
