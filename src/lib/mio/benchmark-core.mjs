@@ -19,6 +19,12 @@ function validMinimum(value, name) {
   return value;
 }
 
+function isIsoDate(value) {
+  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(value ?? "")) return false;
+  const parsed = new Date(value + "T00:00:00.000Z");
+  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+}
+
 /**
  * Returns true when the company's active industry node is the study node
  * itself or a descendant of it. Missing nodes and ancestry cycles fail closed.
@@ -131,24 +137,31 @@ export function evaluateBenchmarkObservationEligibility({
   blockers.push(...methodology.blockers);
 
   if (company && study) {
-    if (!benchmarkIndustryScopeMatches(company.industryId, study.industryId, industryNodes)) {
+    if (study.industryId && !benchmarkIndustryScopeMatches(company.industryId, study.industryId, industryNodes)) {
       blockers.push("industry_scope_mismatch");
     }
     if (study.countryCode && company.countryCode !== study.countryCode) {
       blockers.push("country_mismatch");
     }
+    if (!activityProfile?.activityId) {
+      blockers.push("activity_profile_scope_missing");
+    } else if (!benchmarkIndustryScopeMatches(company.industryId, activityProfile.activityId, industryNodes)) {
+      blockers.push("activity_profile_scope_mismatch");
+    }
   }
 
-  if (observation && study) {
-    if (study.periodStart && (!nonEmpty(observation.periodStart) || observation.periodStart < study.periodStart)) {
-      blockers.push("observation_starts_before_study");
-    }
-    if (study.periodEnd && (!nonEmpty(observation.periodEnd) || observation.periodEnd > study.periodEnd)) {
-      blockers.push("observation_ends_after_study");
-    }
-    if (nonEmpty(observation.periodStart) && nonEmpty(observation.periodEnd)
-      && observation.periodStart > observation.periodEnd) {
+  if (observation) {
+    if (!isIsoDate(observation.periodStart) || !isIsoDate(observation.periodEnd)) {
+      blockers.push("observation_period_required_or_invalid");
+    } else if (observation.periodStart > observation.periodEnd) {
       blockers.push("observation_period_invalid");
+    } else if (study) {
+      if (study.periodStart && observation.periodStart < study.periodStart) {
+        blockers.push("observation_starts_before_study");
+      }
+      if (study.periodEnd && observation.periodEnd > study.periodEnd) {
+        blockers.push("observation_ends_after_study");
+      }
     }
   }
 
