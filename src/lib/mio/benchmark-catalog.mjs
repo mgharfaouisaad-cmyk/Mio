@@ -205,6 +205,9 @@ export function getBenchmarkCatalogContext(catalog, query, metricLimit = 8, indu
     score: scoreText([node.code, node.name, node.description, node.localizedNames ? JSON.stringify(node.localizedNames) : ""].join(" ")),
   })).sort((a, b) => b.score - a.score || a.node.code.localeCompare(b.node.code));
 
+  const hasRelevantMatch = rankedMetrics.some(item => item.score > 0) || rankedIndustries.some(item => item.score > 0);
+  if (!explicitIntent && !hasRelevantMatch) return null;
+
   const selectedMetrics = rankedMetrics.filter(item => item.score > 0).slice(0, Math.max(0, metricLimit));
   if (explicitIntent && selectedMetrics.length === 0) selectedMetrics.push(...rankedMetrics.slice(0, Math.max(0, Math.min(6, metricLimit))));
   const selectedIndustries = rankedIndustries.filter(item => item.score > 0).slice(0, Math.max(0, industryLimit));
