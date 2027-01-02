@@ -323,6 +323,14 @@ declare
   new_status text := new_row ->> 'status';
   transition_allowed boolean := false;
 begin
+  if tg_table_name = 'benchmark_study_subjects' then
+    old_status := old_row ->> 'participation_status';
+    new_status := new_row ->> 'participation_status';
+  elsif tg_table_name = 'benchmark_observations' then
+    old_status := old_row ->> 'verification_status';
+    new_status := new_row ->> 'verification_status';
+  end if;
+
   if (new_row ->> 'id') is distinct from (old_row ->> 'id')
     or (new_row ->> 'owner_id') is distinct from (old_row ->> 'owner_id')
     or (new_row ->> 'created_at') is distinct from (old_row ->> 'created_at') then
