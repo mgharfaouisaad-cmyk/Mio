@@ -211,6 +211,9 @@ export function mapBenchmarkObservationRow(row, { ownerId, studyId }) {
     ownerId: expectedOwnerId,
     studyId: uuid(row.study_id, "benchmark_study_id_invalid"),
     studySubjectId: uuid(row.study_subject_id, "benchmark_study_subject_id_invalid"),
+    requestId: row.request_id === null || row.request_id === undefined
+      ? null
+      : uuid(row.request_id, "benchmark_observation_request_id_invalid"),
     metricCode: requiredString(row.metric_code, "benchmark_metric_code_invalid"),
     catalogVersion: requiredString(row.catalog_version, "benchmark_catalog_version_missing"),
     metricDefinitionVersion: safeInteger(row.metric_definition_version, "benchmark_metric_definition_version_invalid", 1),
