@@ -123,7 +123,7 @@ export async function GET(request: Request) {
       requiredDimensions: readiness?.requiredDimensions ?? [],
       missingDimensions: readiness?.missingDimensions ?? [],
       recommendedActions: readiness?.recommendedActions ?? [],
-      availableForComparison: readiness?.readyForComparison ?? false,
+      definitionReady: readiness?.definitionReady ?? false,
       privacyThreshold,
     };
   });
@@ -143,6 +143,6 @@ export async function GET(request: Request) {
       scoringEnabledInMio: diagnostic.scoringEnabledInMio,
     },
     metrics,
-    availableForComparison: diagnostic.summary.readyForComparison > 0,
+    definitionReady: diagnostic.summary.definitionReady > 0,
   }, { headers: privateHeaders });
 }
