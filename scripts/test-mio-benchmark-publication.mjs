@@ -4,8 +4,8 @@ import { evaluateBenchmarkPublicationReadiness } from "../src/lib/mio/benchmark-
 
 const base = {
   study: { status: "analyzing", visibility: "aggregated" },
-  analysis: { status: "completed", runId: "analysis-1", inputFingerprint: "sha256:input-1" },
-  report: { status: "failed", runId: "analysis-1", inputFingerprint: "sha256:input-1", artifactId: null, checksum: null },
+  analysis: { status: "completed", runId: "analysis-1", inputFingerprint: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" },
+  report: { status: "failed", runId: "analysis-1", inputFingerprint: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", artifactId: null, checksum: null },
   publication: { status: "not_published", idempotencyKey: null, inputFingerprint: null },
   idempotencyKey: "publish-request-1",
   methodologyApproved: true,
@@ -29,9 +29,9 @@ test("publication is allowed only after a report artifact for the same analysis 
     report: {
       status: "completed",
       runId: "analysis-1",
-      inputFingerprint: "sha256:input-1",
+      inputFingerprint: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
       artifactId: "report-1",
-      checksum: "sha256:report-1",
+      checksum: "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
     },
   });
   assert.equal(result.canPublish, true);
@@ -45,9 +45,9 @@ test("report from a different analysis run cannot be published", () => {
     report: {
       status: "completed",
       runId: "analysis-old",
-      inputFingerprint: "sha256:input-1",
+      inputFingerprint: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
       artifactId: "report-old",
-      checksum: "sha256:old",
+      checksum: "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
     },
   });
   assert.equal(result.canPublish, false);
@@ -113,9 +113,9 @@ test("private publication still requires a completed private report", () => {
     report: {
       status: "completed",
       runId: "analysis-1",
-      inputFingerprint: "sha256:input-1",
+      inputFingerprint: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
       artifactId: "private-report-1",
-      checksum: "sha256:private",
+      checksum: "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
     },
     methodologyApproved: false,
     eligibleCohortCount: 0,
@@ -130,7 +130,7 @@ test("published requests are idempotent and cannot republish artifacts", () => {
   const replay = evaluateBenchmarkPublicationReadiness({
     ...base,
     study: { status: "published", visibility: "aggregated" },
-    publication: { status: "published", idempotencyKey: "publish-request-1", inputFingerprint: "sha256:input-1" },
+    publication: { status: "published", idempotencyKey: "publish-request-1", inputFingerprint: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" },
   });
   assert.equal(replay.alreadyPublished, true);
   assert.equal(replay.idempotentReplay, true);
@@ -139,7 +139,7 @@ test("published requests are idempotent and cannot republish artifacts", () => {
   const differentKey = evaluateBenchmarkPublicationReadiness({
     ...base,
     study: { status: "published", visibility: "aggregated" },
-    publication: { status: "published", idempotencyKey: "other-key", inputFingerprint: "sha256:input-1" },
+    publication: { status: "published", idempotencyKey: "other-key", inputFingerprint: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" },
   });
   assert.equal(differentKey.alreadyPublished, true);
   assert.equal(differentKey.idempotentReplay, false);
@@ -167,9 +167,9 @@ test("completed report must match the analysis input fingerprint", () => {
     report: {
       status: "completed",
       runId: "analysis-1",
-      inputFingerprint: "sha256:stale-input",
+      inputFingerprint: "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
       artifactId: "report-stale",
-      checksum: "sha256:report-stale",
+      checksum: "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
     },
   });
   assert.equal(result.canPublish, false);
@@ -182,7 +182,7 @@ test("partial report artifacts must be reconciled before a retry", () => {
     report: {
       status: "failed",
       runId: "analysis-1",
-      inputFingerprint: "sha256:input-1",
+      inputFingerprint: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
       artifactId: "partial-report",
       checksum: null,
     },
