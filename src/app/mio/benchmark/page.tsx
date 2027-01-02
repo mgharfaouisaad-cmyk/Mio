@@ -38,13 +38,13 @@ type BenchmarkMetric = {
   requiredDimensions: string[];
   missingDimensions: string[];
   recommendedActions: string[];
-  availableForComparison: boolean;
+  definitionReady: boolean;
   privacyThreshold: number;
 };
 
 type DiagnosticSummary = {
   totalMetrics: number;
-  readyForComparison: number;
+  definitionReady: number;
   methodologyBlocked: number;
   missingDimensions: number;
 };
@@ -236,7 +236,7 @@ export default function MioBenchmarkPage() {
           </div>
 
           {diagnosticSummary && <div style={{ border: "1px solid rgba(159,181,214,.14)", borderRadius: 12, background: "rgba(16,26,43,.55)", padding: 13, marginBottom: 14, color: "#aab8ce", fontSize: 12 }}>
-            Diagnostic : {diagnosticSummary.readyForComparison} / {diagnosticSummary.totalMetrics} indicateur(s) prêt(s) · {diagnosticSummary.methodologyBlocked} méthode(s) à valider · {diagnosticSummary.missingDimensions} indicateur(s) avec dimensions manquantes.
+            Diagnostic : {diagnosticSummary.definitionReady} / {diagnosticSummary.totalMetrics} définition(s) complète(s) · {diagnosticSummary.methodologyBlocked} méthode(s) à valider · {diagnosticSummary.missingDimensions} indicateur(s) avec dimensions manquantes.
           </div>}
           {loadingMetrics ? <p style={{ color: "#91a5be" }}>Chargement des indicateurs…</p> : visibleMetrics.length === 0 ? (
             <div style={{ border: "1px dashed rgba(159,181,214,.22)", borderRadius: 14, padding: 24, color: "#91a5be" }}>Aucun indicateur mappé pour ce secteur dans le référentiel actuel.</div>
@@ -251,11 +251,11 @@ export default function MioBenchmarkPage() {
                       <div style={{ color: "#8296b0", fontSize: 11 }}>{metric.code}</div>
                     </div>
                     <span style={{
-                      border: "1px solid " + (metric.availableForComparison ? "rgba(104,225,223,.4)" : "rgba(239,180,90,.35)"),
-                      color: metric.availableForComparison ? "#68e1df" : "#efc27e",
-                      background: metric.availableForComparison ? "rgba(104,225,223,.08)" : "rgba(160,110,35,.12)",
+                      border: "1px solid " + (metric.definitionReady ? "rgba(104,225,223,.4)" : "rgba(239,180,90,.35)"),
+                      color: metric.definitionReady ? "#68e1df" : "#efc27e",
+                      background: metric.definitionReady ? "rgba(104,225,223,.08)" : "rgba(160,110,35,.12)",
                       borderRadius: 99, padding: "5px 8px", fontSize: 10, whiteSpace: "nowrap",
-                    }}>{metric.availableForComparison ? "Prête à comparer" : "À compléter"}</span>
+                    }}>{metric.definitionReady ? "Définitions complètes" : "À compléter"}</span>
                   </div>
                   {metric.description && <p style={{ color: "#aab8ce", fontSize: 12, lineHeight: 1.6, margin: "12px 0" }}>{metric.description}</p>}
                   {metric.formula && <div style={{ borderRadius: 9, background: "rgba(6,13,24,.7)", padding: 10, color: "#c8d7ea", fontSize: 11, lineHeight: 1.5, overflowWrap: "anywhere" }}>Formule : {metric.formula}</div>}
