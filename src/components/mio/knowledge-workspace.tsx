@@ -120,26 +120,22 @@ export default function MioKnowledgeWorkspace() {
     return result;
   }
 
+  function resetForm() {
+    setTitle(""); setDescription(""); setContent(""); setSourceUri(""); setExcerpt("");
+    setDossierId(""); setMemorySourceId("");
+  }
+
+  async function logActivity(entityType: string, entityId: string | null, action: string, details: Record<string, unknown> = {}) {
+    if (!db || !userId) return;
+    const { error: logError } = await db.from("activity").insert({ owner_id: userId, project_id: projectId || null, entity_type: entityType, entity_id: entityId, action, details });
+    if (logError) console.warn("Mio activity log:", logError.message);
+  }
+
   async function addDossier() {
     if (!userId || !projectId || !title.trim()) return;
     setBusy(true); setError("");
     try { const result = await mutateKnowledge({ action: "create_dossier", projectId, title: title.trim(), description: description.trim() }); setSelectedDossierId(result.id || ""); resetForm(); await load(); }
     catch (e) { setError(e instanceof Error ? e.message : "Création du dossier impossible."); } finally { setBusy(false); }
-  }
-
-  async function addDossier() {
-    if (!db || !userId || !projectId || !title.trim()) return;
-    setBusy(true); setError("");
-    try {
-      const { data, error: insertError } = await db.from("dossiers").insert({
-        owner_id: userId, project_id: projectId, title: title.trim(), description: description.trim() || null
-      }).select("id").single();
-      if (insertError) throw insertError;
-      setSelectedDossierId(data.id);
-      await logActivity("dossier", data.id, "create", { title: title.trim() });
-      resetForm(); await load();
-    } catch (e) { setError(e instanceof Error ? e.message : "Création du dossier impossible."); }
-    finally { setBusy(false); }
   }
 
   async function addMemory() {
