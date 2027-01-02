@@ -222,6 +222,10 @@ assert.match(documentExtractApi, /\^\[0-9a-f-\]\{36\}-\[A-Za-z0-9\._-\]\{1,140\}
 assert.match(documentExtractApi, /blob\.size !== size/, "document extraction must compare actual object size with the registered document size");
 assert.match(documentExtractApi, /blob\.type && blob\.type !== expectedMime/, "document extraction must reject a mismatched stored MIME type when Storage provides it");
 
+assert.match(documentExtractApi, /activityLogged: !activityError[\s\S]*status: activityError \? 207 : 200/, "document extraction must disclose when its audit event could not be persisted");
+assert.match(documentExtractApi, /failureStateError[\s\S]*status: 503[\s\S]*failureStatePersisted: true/, "document extraction must not claim a durable failure state when the database update failed");
+
+
 const documentApi = await readFile(new URL("documents/file/route.ts", root), "utf8");
 assert.match(documentApi, /createSignedUploadUrl\(path,\s*\{\s*upsert:\s*false\s*\}\)/, "document upload must use a one-time signed token without overwrite");
 assert.match(documentApi, /MAX_FILE_SIZE = 10 \* 1024 \* 1024/, "document upload must enforce the 10 MiB limit on the server");
