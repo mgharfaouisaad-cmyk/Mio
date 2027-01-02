@@ -68,3 +68,13 @@ test("Mio assistant receives only the local Benchmark reference context", () => 
   assert.match(assistRoute, /Ne calcule jamais de score/);
   assert.doesNotMatch(assistRoute, /benchmark_score_study|benchmark_calculate_study|benchmark_generate_report/i);
 });
+
+
+test("Benchmark explorer exposes a readiness diagnostic without scoring", () => {
+  assert.match(route, /diagnoseBenchmarkComparability/);
+  assert.match(route, /dimensionsRaw/);
+  assert.match(route, /recommendedActions/);
+  assert.match(page, /Dimensions non renseignées/);
+  assert.match(page, /Diagnostic :/);
+  assert.match(page, /Prête à comparer/);
+});
