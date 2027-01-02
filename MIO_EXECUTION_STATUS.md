@@ -697,3 +697,10 @@ Cet addendum prévaut sur les anciens états CI et les sections historiques ci-d
 - Le HEAD documentaire `84ca170cfc7369763e8504e9ec7cd9e75d804168` est encore en CI au dernier contrôle ; aucune validation n'est anticipée.
 - La candidate SQL reste sous `supabase/mio/candidates/`, hors migrations applicables ; baseline local/distant non réconcilié ; aucun DDL/DML distant.
 - Aucun test Auth/Storage réel, aucun endpoint de mutation, aucune publication, aucun merge ni déploiement.
+
+
+### Addendum — confirmation finale de la frontière Supabase Benchmark, 2 janvier 2027
+- Contrôle SQL read-only après préparation du candidat : aucune table `mio.benchmark_%` et aucune policy `mio.benchmark_%` dans le backend distant.
+- Le candidat 0006 demeure uniquement dans `supabase/mio/candidates/` ; aucune migration distante ou Preview n'a été appliquée.
+- Les données Benchmark existantes dans le schéma public partagé ne sont ni lues individuellement ni modifiées par Mio.
+- La séparation logique reste donc effective : catalogue statique local + modules purs + contrats/adaptateurs ; aucune persistance Benchmark distante active.
