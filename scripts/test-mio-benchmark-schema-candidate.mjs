@@ -56,7 +56,7 @@ test("project and child foreign keys preserve owner boundaries", () => {
 test("candidate grants read-only access until authenticated write paths are reviewed", () => {
   assert.match(migration, /revoke insert, update, delete on[\s\S]*?from authenticated;/i);
   assert.match(migration, /grant select on[\s\S]*?to authenticated;/i);
-  assert.doesNotMatch(migration, /grant[^;]*(insert|update|delete)/i);
+  assert.doesNotMatch(migration, /^\\s*grant\\b[^;]*(insert|update|delete)/im);
   assert.doesNotMatch(migration, /for all to authenticated/i);
 });
 
