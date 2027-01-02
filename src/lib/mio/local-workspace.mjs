@@ -12,6 +12,8 @@ function readWorkspace(raw) {
       && ["task", "note", "decision"].includes(item.kind)
       && typeof item.title === "string" && typeof item.body === "string"
       && typeof item.done === "boolean" && typeof item.createdAt === "string");
+    // Never silently discard malformed rows from a recovery archive.
+    if (projects.length !== workspace.projects.length || entries.length !== workspace.entries.length) return null;
     return { projects, entries };
   } catch {
     return null;
