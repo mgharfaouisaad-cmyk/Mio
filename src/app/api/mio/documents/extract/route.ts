@@ -155,7 +155,7 @@ export async function POST(request: Request) {
       }
     }
 
-    await db.from("activity").insert({
+    const { error: activityError } = await db.from("activity").insert({
       owner_id: user.id,
       project_id: document.project_id ?? null,
       entity_type: "document",
@@ -169,15 +169,19 @@ export async function POST(request: Request) {
       status: extraction.status,
       characterCount: text.length,
       chunkCount: chunks.length,
+      activityLogged: !activityError,
       message: text ? "Contenu extrait et indexé dans la mémoire documentaire Mio." : "Aucun texte détecté. Un PDF composé d'images nécessite une étape OCR.",
-    });
+    }, { status: activityError ? 207 : 200 });
   } catch (error) {
     const previousMetadata = document.metadata && typeof document.metadata === "object" && !Array.isArray(document.metadata)
       ? document.metadata as Record<string, unknown> : {};
     const reason = error instanceof Error ? error.message.slice(0, 300) : "Erreur de lecture du document.";
-    await db.from("documents").update({
+    const { error: failureStateError } = await db.from("documents").update({
       metadata: { ...previousMetadata, extraction: { status: "failed", parser: useOcr ? "officeparser@8.9.1+ocr(fra+ara+eng)" : "officeparser@8.9.1", attempted_at: new Date().toISOString(), error: reason } },
     }).eq("id", document.id).eq("owner_id", user.id);
-    return NextResponse.json({ error: "Lecture du fichier impossible : " + reason }, { status: 422 });
+    if (failureStateError) {
+      return NextResponse.json({ error: "Lecture du fichier impossible et état d'échec non enregistré ; rechargez le document avant toute nouvelle tentative." }, { status: 503 });
+    }
+    return NextResponse.json({ error: "Lecture du fichier impossible : " + reason, failureStatePersisted: true }, { status: 422 });
   }
 }
