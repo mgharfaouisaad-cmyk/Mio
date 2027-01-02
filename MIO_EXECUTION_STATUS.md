@@ -779,3 +779,12 @@ Cet addendum prévaut sur les anciens états CI et les sections historiques ci-d
 - Rapport d'audit complété : `600786982d6a67505aba3a9a46ddfe3655f16c16`.
 - Limites : seuil minimum spécifique à chaque métrique reste contrôlé par le moteur méthodologique serveur ; les valeurs statistiques ne sont pas recalculées par SQL ; retrait de consentement après publication à définir ; validation PostgreSQL/RLS/concurrence toujours non exécutée.
 - Aucun endpoint de mutation, aucun DDL/DML distant, aucune migration appliquée, aucune donnée Benchmark/EnterOS, aucun changement de grants, aucun déploiement et aucune fusion.
+
+
+### Addendum — audit B4 du consentement, 2 janvier 2027
+- Revue statique des colonnes et contraintes de `benchmark_study_subjects`, des transitions participant, du mapper `mapBenchmarkStudySubjectRow` et des contrôles d'éligibilité/agrégation.
+- Constats : séparation participation/agrégation existante ; mais timestamps acceptation/retrait et invitation restent optionnels sans cohérence temporelle ; consentement lui-même sans machine à états ; token one-use/expiration non garantis par transitions ; booléen agrégation sans version ni timestamps distincts ; retrait après publication sans invalidation/retrait automatique.
+- Recommandation documentée : événements versionnés séparément pour participation et agrégation, transitions pending→accepted/declined/withdrawn et accepted→withdrawn, timestamps obligatoires, invitation one-use/expiration et invalidation des analyses non publiées au retrait.
+- Décision produit nécessaire : règle pour les rapports/agrégats déjà publiés après retrait. Recommandation prudente : rétracter, recalculer sans le participant, republier seulement si le seuil reste atteint ; sinon retirer les résultats. Aucune règle n'a été encodée sans validation produit.
+- Aucun changement SQL ou applicatif pour B4 ; aucun DDL/DML distant, aucune migration, aucune donnée réelle, aucun changement de grants, aucun déploiement ni fusion.
+- Rapport B4 : `910042b4491d5a13c420d5a1d4e11046b3e8d287`.
