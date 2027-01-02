@@ -95,6 +95,10 @@ test("study and subject adapters enforce owner and exact project scope", () => {
     error => error instanceof BenchmarkPersistenceContractError && error.code === "benchmark_project_scope_mismatch",
   );
   assert.throws(
+    () => mapBenchmarkStudyRow(studyRow(), { ownerId: OWNER }),
+    /benchmark_expected_project_scope_missing/,
+  );
+  assert.throws(
     () => mapBenchmarkStudyRow(studyRow(), { ownerId: "b0000000-0000-4000-8000-00000000000b", projectId: PROJECT }),
     /benchmark_owner_scope_mismatch/,
   );
