@@ -142,3 +142,24 @@ test("catalog validation rejects malformed records and duplicate activity profil
   assert.equal(duplicateResult.valid, false);
   assert.ok(duplicateResult.blockers.some(item => item.startsWith("activity_profile_duplicate:")));
 });
+
+
+test("catalog validation rejects duplicate industry-metric mappings", () => {
+  const duplicate = structuredClone(catalog);
+  duplicate.industryMetricMappings.push({ ...duplicate.industryMetricMappings[0] });
+  const result = validateBenchmarkCatalogSnapshot(duplicate);
+  assert.equal(result.valid, false);
+  assert.ok(result.blockers.some(item => item.startsWith("industry_metric_mapping_duplicate:")));
+});
+
+test("catalog validation rejects invalid metric, rule and profile definitions", () => {
+  const invalid = structuredClone(catalog);
+  invalid.metrics[0].direction = "random";
+  invalid.comparisonRules[0].minimumSampleSize = 0;
+  invalid.activityProfiles[0].comparisonReviewStatus = "approved-ish";
+  const result = validateBenchmarkCatalogSnapshot(invalid);
+  assert.equal(result.valid, false);
+  assert.ok(result.blockers.includes("metric_direction_invalid:" + invalid.metrics[0].code));
+  assert.ok(result.blockers.includes("comparison_rule_minimum_sample_invalid"));
+  assert.ok(result.blockers.includes("activity_profile_review_status_invalid"));
+});
