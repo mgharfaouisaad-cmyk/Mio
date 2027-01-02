@@ -476,3 +476,13 @@ Cet addendum prévaut sur les anciens états CI et les sections historiques ci-d
 - Contrat documenté dans `docs/MIO_BENCHMARK_STUDY_LIFECYCLE.md` et `docs/GENESIS_BENCHMARK_CAPABILITY_AUDIT.md`, commit `92f56309051ab609f90b23c60c9319f463dfff92`.
 - Aucun endpoint de mutation, aucune table, aucune observation, aucune étude, aucun rapport, aucun agrégat créé ; aucune mutation Supabase.
 - Prochaine étape : concevoir les contrats de cohorte et de revue d'observation persistables, puis tests API isolés avant toute migration.
+
+
+### Addendum — soumission et revue d'observations Benchmark, 2 janvier 2027
+- Module pur `src/lib/mio/benchmark-observations.mjs` et types ajoutés : validation de soumission, source, URL HTTP(S) sans credentials, période, dimensions, participant, consentement, mapping et scope ; revue humaine avec autorisation, note et preuve.
+- Une collecte pilote peut être acceptée avec une méthode encore en revue, mais elle est marquée `methodologyPending` et reste exclue des cohortes agrégées jusqu'à approbation globale et activité/métrique.
+- Tests `scripts/test-mio-benchmark-observations.mjs` ajoutés à CI ; cas consentements distincts, méthode, mapping, scope, source, période, dimensions, reviewer, décision et note.
+- CI sur HEAD code `0071d1a05f8120646af15b3f524bf538c6c61df1` : runs `53291509077` et `53291514529` réussis, typecheck, tests Mio/Benchmark et build Production.
+- Contrat documenté dans `docs/MIO_BENCHMARK_OBSERVATION_CONTRACT.md`, audit détaillé dans `docs/GENESIS_BENCHMARK_CAPABILITY_AUDIT.md`, commit `79bd26467925a4348a0673ff101608fd07d6cd5c`.
+- Aucun endpoint de mutation, aucune écriture Supabase, aucun participant/observation/revue réelle, aucun appel au moteur Benchmark historique.
+- Prochaine étape : vérifier les contrats de rapport/publication et concevoir les API de lecture/écriture sous autorisation explicite, sans migration distante.
