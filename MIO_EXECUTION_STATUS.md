@@ -1,18 +1,21 @@
 # Mio — état d'exécution durable
 
-Dernière mise à jour : 31 décembre 2026  
-Dépôt : `mgharfaouisaad-cmyk/genesis-benchmark`  
-Branche : `mio-core`  
-Dernier commit applicatif validé : `ce642a068896c6d45d3f8ceac607c7fde714afbf`  
-PR : #15, ouverte en brouillon, non fusionnée.
+Dernière mise à jour : 2 janvier 2027  
+Dépôt : `mgharfaouisaad-cmyk/Mio`  
+Branche de travail : `mio-logical-isolation`  
+HEAD validé CI : `9beb29c5b800aab3b50d8b0186f4f5e65d0066cb`  
+PR #16 : ouverte en brouillon, non fusionnée.
 
-## Garde-fous actifs
-- Ne pas modifier `main`, ne pas fusionner PR #15 sans autorisation.
-- Mio doit utiliser une base Supabase physiquement dédiée.
-- Le projet précédemment configuré `thrgplygafnwuntqyqoq` est partagé avec Benchmark et EnterOS : interdit pour Mio.
-- Ne pas modifier ce projet partagé, ses migrations, tables, fonctions, données ou secrets.
-- Aucun service payant, appel IA payant, souscription, dépense ou déploiement Production sans autorisation.
-- Ne jamais utiliser les variables Supabase génériques Benchmark comme fallback Mio.
+## Garde-fous actifs — état courant
+- Ne pas modifier `main`, ne pas fusionner PR #16 et ne pas déployer en Production sans autorisation explicite.
+- Le backend Mio utilise le schéma logique `mio` dans le projet Supabase partagé `thrgplygafnwuntqyqoq`, avec tables, politiques RLS et migrations propres à Mio. Cette décision remplace les anciennes notes qui exigeaient un projet Supabase physiquement séparé.
+- Ne jamais modifier les objets Benchmark ou EnterOS, ni réutiliser leurs secrets, clés, fonctions, dépôts ou données. Les requêtes Mio restent dans `mio` et filtrées par propriétaire.
+- Aucun service payant, appel IA payant, souscription, nouvelle branche Supabase facturée ou dépense sans autorisation.
+- Le fournisseur IA Mio reste désactivé par défaut ; aucun appel fournisseur ne doit être activé.
+- Continuer audit-first, corrections systémiques, tests de non-régression et vérification des effets de bord.
+- Enchaîner automatiquement les étapes ordinaires, réversibles et non payantes sans demander une validation conversationnelle. Les garde-fous Production, données destructives, dépenses et secrets restent inchangés.
+
+> Les sections historiques ci-dessous décrivent l'état antérieur au basculement vers le dépôt `Mio`, la branche `mio-logical-isolation` et le backend logique partagé. En cas de contradiction, le présent bloc et l'addendum du 2 janvier 2027 font foi.
 
 ## Lot 1 — barrière de sécurité
 - Client navigateur et client serveur Mio distincts du client de compatibilité Benchmark.
@@ -205,3 +208,49 @@ Décision produit confirmée le 31 décembre 2026 :
 - Risques identifiés : reprise des tâches bloquées en état running après crash, journal d'activité non bloquant dans le worker, séparation demandeur/approbateur non démontrée, plancher d'échantillon retiré de l'audit de méthodologie par la correction PR #14.
 - Matrice et architecture d'adaptateurs Mio en lecture seule documentées. Aucune fusion de dépôts, base, données ou secrets ; aucun merge PR, aucun déploiement Production.
 - Commit de documentation : `f9f5db20925ea5f46c081e12bc3d4be99104ea4b`.
+
+
+## Addendum — continuité, isolation locale et conversations (2 janvier 2027)
+
+### Référentiel actif
+- Dépôt `mgharfaouisaad-cmyk/Mio`, branche `mio-logical-isolation`, PR #16 ouverte en brouillon et non fusionnée.
+- HEAD `9beb29c5b800aab3b50d8b0186f4f5e65d0066cb`.
+- GitHub Actions run `53225034029` : succès complet, incluant typecheck, tests d'isolation, frontières API, extraction documentaire, retrieval, périmètre projet, garde-fou fournisseur, synchronisation et build de production.
+- Preview Vercel `dpl_8jBCq9C2LtWkci93qTKMhxxQGsbs` : READY, URL `https://genesis-benchmark-90mh0f6uk-mgharfaouisaad-1213.vercel.app`. La protection Vercel reste active ; aucune tentative de contournement.
+- Aucun merge, aucun déploiement Production et aucun appel IA payant.
+
+### Isolation locale des comptes
+- Le rendu de l'espace attend le signal initial de session Supabase avant de révéler le workspace.
+- Le stockage partagé `genesis-core-mio-v1` est réservé à l'espace anonyme ; les comptes connectés ne l'utilisent plus pour sauvegarder leur espace privé.
+- À la connexion, les anciennes données locales sans propriétaire identifiable sont mises en quarantaine au lieu d'être attribuées automatiquement au compte.
+- La déconnexion remet l'interface à un espace anonyme de base et ne relit jamais la sauvegarde privée du compte déconnecté.
+- Les archives anonymes successives sont conservées dans un registre local borné à dix snapshots, avec déduplication. Les archives déjà réclamées sont masquées.
+- Une récupération exige une prévisualisation explicite, puis la confirmation d'ajout sans écrasement. L'archive n'est marquée comme réclamée qu'après la vérification du transfert cloud.
+- Les archives historiques illisibles ne sont pas écrasées par le mécanisme de quarantaine.
+
+### Fiabilité conversationnelle
+- Les lectures de fils vérifient le propriétaire et l'égalité exacte du périmètre projet ; les messages sont filtrés à la fois par conversation et propriétaire.
+- Les requêtes assistant vérifient la propriété du fil, le projet demandé et filtrent toutes les collections de mémoire par propriétaire et projet.
+- L'index unique `(owner_id, metadata->>'request_id')` est présent dans la base et empêche la création de deux tours utilisateur avec le même identifiant.
+- Les réponses assistant sont liées au tour utilisateur par `in_reply_to_message_id`. Les retries récupèrent la réponse durable existante au lieu de relancer le fournisseur.
+- Un tour `awaiting_assistant` vieux de plus de 120 secondes, sans réponse durable liée, est présenté comme interrompu lors de la lecture de l'historique. Ce diagnostic est en lecture seule : aucun retry fournisseur automatique n'est déclenché.
+- Le mécanisme n'affirme pas encore une reprise transactionnelle complète après crash entre appel fournisseur et persistance de la réponse.
+
+### Vérification Supabase en lecture seule
+- Projet `thrgplygafnwuntqyqoq` confirmé `ACTIVE_HEALTHY`.
+- Les migrations `mio_durable_conversations` et `mio_request_idempotency` sont présentes dans l'historique distant.
+- Tables `mio.conversations` et `mio.conversation_messages` : zéro ligne au contrôle.
+- RLS activé sur les deux tables ; politiques `owner_id = auth.uid()` en lecture/écriture.
+- Clé étrangère composite message → conversation sur `(conversation_id, owner_id)`, et clé étrangère composite conversation → projet sur `(project_id, owner_id)`.
+- Index unique d'idempotence confirmé.
+- Trigger de mise à jour de conversation présent ; fonction invoker, avec `search_path=mio`, non SECURITY DEFINER.
+- Un EXPLAIN exécuté sous le rôle `authenticated` avec un claim JWT synthétique montre le filtre RLS `owner_id = auth.uid()` sur les deux tables.
+- Ces contrôles de catalogue et plans SQL ne remplacent pas un test multi-comptes avec vraies sessions HTTP.
+
+### Limites et suite
+1. Terminer les tests de récupération locale sur plusieurs comptes et navigateurs sans exposer de données entre comptes.
+2. Construire une suite d'intégration authentifiée avec comptes de test isolés ; ne pas utiliser de comptes métier ni créer de données persistantes dans la base partagée.
+3. Vérifier les scénarios concurrents d'idempotence et de reprise après crash, sans réactiver le fournisseur payant.
+4. Tester Storage réel (upload signé, lecture signée, suppression, nettoyage d'orphelins) en environnement de test.
+5. Ensuite seulement, intégrer les capacités Benchmark, puis EnterOS, sans fusion des infrastructures ou secrets.
+6. Réaliser les tests E2E finaux ; maintenir PR #16 ouverte en brouillon et ne pas déployer Production.
