@@ -190,3 +190,26 @@ test("partial report artifacts must be reconciled before a retry", () => {
   assert.equal(result.canRetryReport, false);
   assert.ok(result.blockers.includes("report_partial_artifact_cleanup_required"));
 });
+
+
+test("analysis fingerprint and report checksum must be lowercase SHA-256 hex", () => {
+  const badFingerprint = evaluateBenchmarkPublicationReadiness({
+    ...base,
+    analysis: { ...base.analysis, inputFingerprint: "sha256:not-a-hash" },
+  });
+  assert.ok(badFingerprint.blockers.includes("analysis_input_fingerprint_missing_or_invalid"));
+  assert.equal(badFingerprint.canStartReport, false);
+
+  const badChecksum = evaluateBenchmarkPublicationReadiness({
+    ...base,
+    report: {
+      status: "completed",
+      runId: "analysis-1",
+      inputFingerprint: base.analysis.inputFingerprint,
+      artifactId: "report-1",
+      checksum: "sha256:not-a-hash",
+    },
+  });
+  assert.ok(badChecksum.blockers.includes("report_checksum_missing_or_invalid"));
+  assert.equal(badChecksum.canPublish, false);
+});
