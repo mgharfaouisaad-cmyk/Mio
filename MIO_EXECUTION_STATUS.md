@@ -679,3 +679,11 @@ Cet addendum prévaut sur les anciens états CI et les sections historiques ci-d
 - Le commit documentaire précédent `8f4515bd4a38799de04dbe3ca0d9183c92f58077` a également passé les deux workflows.
 - Les commits plus récents de tests/RLS/UI sont encore en cours de validation au moment de cette note ; aucun résultat n'est anticipé.
 - Aucun accès DB réel, aucune écriture, aucun déploiement, aucune migration distante, aucune fusion. PR #16 reste OPEN/DRAFT.
+
+
+### Addendum — quarantaine de la candidate SQL et baseline migrations, 2 janvier 2027
+- L'audit `docs/MIO_MIGRATION_HISTORY_RECONCILIATION.md` a identifié une divergence entre les fichiers locaux `supabase/mio/migrations/0001` à `0005` et l'historique distant `supabase_migrations.schema_migrations`. Les noms/versions locales ne représentent pas le journal distant ; 0001/0002 concernent notamment l'ancien modèle `public.gc_*`.
+- La candidate Benchmark 0006 a été déplacée hors du répertoire des migrations vers `supabase/mio/candidates/0006_mio_benchmark_foundation.sql`, pour éviter qu'elle soit prise pour une migration à appliquer.
+- Aucun fichier 0001–0005 n'a été appliqué ou réordonné ; aucune candidate 0006 n'a été appliquée, même en Preview. Le baseline canonique doit être reconstruit depuis les migrations distantes exactes et l'état actuel avant toute application.
+- Le candidat reste SELECT-only, sans mutation, sans bucket, sans SECURITY DEFINER ; tests statiques seulement, pas de validation PostgreSQL réelle.
+- Aucune donnée métier lue/modifiée, aucun DDL/DML, aucun changement Auth/grants distant, aucun déploiement, aucune fusion.
