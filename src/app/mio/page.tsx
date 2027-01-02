@@ -800,6 +800,17 @@ export default function MioWorkspace() {
               <button className="mio-backup-btn" type="button" onClick={signOut}><LogOut size={14}/> Déconnexion</button>
             </div>
           </div>}
+          {authUser && legacyRecoverySnapshots.length > 0 && <div style={{marginTop:14,padding:14,border:"1px solid #e4d7bd",borderRadius:12,background:"#fffaf1"}}>
+            <strong>Anciennes données locales non attribuées</strong>
+            <p style={{margin:"6px 0 10px",fontSize:13,color:"var(--muted)"}}>Ces archives proviennent de cet appareil et ne sont associées à aucun compte. Elles peuvent avoir été créées sous un autre compte. Rien ne sera importé sans ta prévisualisation puis ta confirmation.</p>
+            <div style={{display:"flex",gap:8,flexWrap:"wrap",alignItems:"center"}}>
+              <select aria-label="Archive locale à récupérer" value={selectedLegacySnapshotId} onChange={event => setSelectedLegacySnapshotId(event.target.value)} style={{flex:1,minWidth:210}}>
+                <option value="">Choisir une archive…</option>
+                {legacyRecoverySnapshots.map(snapshot => <option key={snapshot.id} value={snapshot.id}>{snapshot.capturedAt === "legacy" ? "Archive historique" : new Date(snapshot.capturedAt).toLocaleString("fr-FR")} · {snapshot.projects.length} projets · {snapshot.entries.length} éléments</option>)}
+              </select>
+              <button className="mio-backup-btn" type="button" onClick={() => void previewLegacyRecovery(selectedLegacySnapshotId)} disabled={cloudBusy || !selectedLegacySnapshotId}><Search size={14}/> {cloudBusy ? "Analyse…" : "Prévisualiser la récupération"}</button>
+            </div>
+          </div>}
           {transferPreview && <div style={{marginTop:16,padding:14,border:"1px solid #dbe4f0",borderRadius:12,background:"#f8faff"}}>
             <strong>Résultat de la comparaison — aucune écriture effectuée</strong>
             <p style={{margin:"8px 0",fontSize:13}}>Projets à ajouter : {transferPreview.projectsToCreate.length} · déjà présents : {transferPreview.projectsAlreadyPresent.length} · conflits : {transferPreview.projectConflicts.length}</p>
