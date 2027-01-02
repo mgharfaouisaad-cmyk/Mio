@@ -379,3 +379,14 @@ Cet addendum prévaut sur les anciens états CI et les sections historiques ci-d
 - Détails ajoutés à `docs/GENESIS_BENCHMARK_CAPABILITY_AUDIT.md`, commit `2063228bc2380ed6620f24949b55952dd6d9b41f`.
 - Aucun appel de RPC métier, aucune lecture de lignes d'entreprise/observations, aucune modification de table, de fonction, de règle, de migration ou de données. Aucun changement Edge, aucun déploiement.
 - Prochaine étape : inventorier le catalogue métrique et les règles de normalisation/formules, puis concevoir le noyau comparatif pur de Mio avec tests de référence, sans dépendance au schéma Benchmark `public`.
+
+
+### Addendum — audit du catalogue de métriques Benchmark, 2 janvier 2027
+- Lecture agrégée et lecture des définitions des métriques globales actives : 62 KPI répartis en 8 catégories (clients 10, finance 15, opérations 19, personnes 1, productivité 5, qualité 6, risque 1, durabilité 5).
+- Le catalogue contient des KPI spécialisés (éducation, hôtellerie, agriculture, santé, industrie, logistique, énergie, etc.) ; il ne se limite pas aux dix métriques génériques visibles dans certains rapports.
+- Appel en lecture seule du RPC d'audit méthodologique : 62 métriques totales, 0 approuvée, 62 bloquées, 0 prête pour revue humaine ; bloqueurs relevés : dénominateur absent (62), méthodologie non approuvée (62), normalisation non définie/non justifiée (62).
+- Les règles actives ont `normalization_method='none'` et `denominator IS NULL` au relevé. Aucun changement des règles ni du catalogue.
+- 119 profils activité/métrique restent en attente de revue.
+- Détails ajoutés à `docs/GENESIS_BENCHMARK_CAPABILITY_AUDIT.md`, commit `0d4ceb49a1df9bf05693469e4b539133b32ab8e2`.
+- Aucun appel de calcul/scoring/publication, aucune donnée individuelle consultée, aucune modification Supabase.
+- Prochaine étape : inventorier la structure et la couverture des mappings activité ↔ métrique, puis définir les tests de référence et la conception du moteur comparatif pur de Mio.
