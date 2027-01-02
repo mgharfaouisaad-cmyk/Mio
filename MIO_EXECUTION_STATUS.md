@@ -410,3 +410,15 @@ Cet addendum prévaut sur les anciens états CI et les sections historiques ci-d
 - Le noyau n'est pas encore connecté à l'interface, à une base, à une taxonomie persistante ou à un moteur de scoring ; aucune comparaison réelle ni publication n'est activée. Aucun appel de fonction Benchmark métier et aucune modification Supabase.
 - Les tests contrôlés Auth/Storage Mio restent un chantier distinct et ne bloquent pas le développement de cette capacité pure.
 - Prochaine étape : ajouter un modèle de données interne versionné pour taxonomie, métrique et profil méthodologique, puis tests de cohérence de mapping ; ne pas activer le scoring tant que les règles Benchmark ne sont pas approuvées.
+
+
+### Addendum — instantané local du catalogue Benchmark, 2 janvier 2027
+- Export en lecture seule du référentiel de référence vers `src/lib/mio/benchmark/catalog-v1.json` : 107 nœuds, 62 métriques, 62 règles, 59 mappings, 119 profils activité/métrique.
+- Aucun profil d'entreprise, participant, observation, rapport, jeton, secret ou donnée personnelle n'a été inclus.
+- Ajout de `src/lib/mio/benchmark-catalog.mjs` et de ses types : validation des références, parenté/cycles, couverture des règles, résumé de catalogue, héritage des métriques depuis les sous-secteurs et lecture des profils.
+- Tests `scripts/test-mio-benchmark-catalog.mjs` intégrés au script npm et aux workflows CI.
+- CI sur le HEAD code `830e37e1896da311cb1b5da23cd11ce56161f66c` : runs `53289287101` et `53289291996` réussis, typecheck, tests Mio, noyau Benchmark, intégrité du catalogue et build Production.
+- Documentation détaillée dans `docs/GENESIS_BENCHMARK_CAPABILITY_AUDIT.md`, commit `46d27e33aaeb0160597cc71eb4759cb8202ace6c`.
+- Le catalogue est un snapshot daté, pas une synchronisation distante. Les statuts de revue sont conservés ; aucune métrique n'est approuvée ou activée pour scoring.
+- Aucun DDL, aucune mutation de données Supabase, aucun appel de calcul/scoring/publication, aucune modification Benchmark/EnterOS et aucun déploiement.
+- Prochaine étape : brancher ce référentiel local au contexte de Mio via une API interne propriétaire, puis concevoir le diagnostic de comparabilité sans exposer les données du schéma Benchmark `public`.
