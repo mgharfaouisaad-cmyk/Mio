@@ -43,7 +43,7 @@ test("Benchmark catalog API exposes only the versioned static reference catalogu
   assert.match(route, /catalog-v1\.json/);
   assert.match(route, /validateBenchmarkCatalogSnapshot/);
   assert.match(route, /getBenchmarkMetricsForIndustry/);
-  assert.match(route, /availableForComparison/);
+  assert.match(route, /definitionReady/);
   assert.doesNotMatch(snapshot, /"ownerId"|"subjectId"|"inviteeEmail"|"participantId"|"observationId"/i);
 });
 
@@ -57,7 +57,7 @@ test("Benchmark explorer is reachable from Mio and does not present unapproved s
   assert.match(workspace, /href="\/mio\/benchmark"/);
   assert.match(page, /Aucun score n'est calculé dans cette version de Mio/);
   assert.match(page, /methodologyBlockers/);
-  assert.match(page, /availableForComparison/);
+  assert.match(page, /definitionReady/);
   assert.doesNotMatch(page, /benchmark_score_study|benchmark_calculate_study|benchmark_generate_report/i);
 });
 
@@ -76,5 +76,5 @@ test("Benchmark explorer exposes a readiness diagnostic without scoring", () => 
   assert.match(route, /recommendedActions/);
   assert.match(page, /Dimensions non renseignées/);
   assert.match(page, /Diagnostic :/);
-  assert.match(page, /Prête à comparer/);
+  assert.match(page, /Définitions complètes/);
 });
