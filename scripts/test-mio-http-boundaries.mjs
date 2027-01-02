@@ -54,6 +54,20 @@ try {
 
 
 
+  const documentCrossOrigin = await fetch(origin + "/api/mio/documents/file", {
+    method: "POST",
+    headers: {
+      origin: "https://attacker.example",
+      "sec-fetch-site": "cross-site",
+      "content-type": "application/json",
+    },
+    body: JSON.stringify({ action: "prepare", filename: "private.pdf", mimeType: "application/pdf", sizeBytes: 12 }),
+  });
+  assert.equal(documentCrossOrigin.status, 403, "document upload mutations must reject cross-origin requests before backend access");
+
+  const unauthenticatedDocumentRead = await fetch(origin + "/api/mio/documents/file?id=00000000-0000-4000-8000-000000000001", { cache: "no-store" });
+  assert.equal(unauthenticatedDocumentRead.status, 503, "document reads must fail closed when the Mio backend is not configured");
+
   console.log("Mio HTTP route and origin-boundary smoke tests passed.");
 } finally {
   child.kill("SIGTERM");
