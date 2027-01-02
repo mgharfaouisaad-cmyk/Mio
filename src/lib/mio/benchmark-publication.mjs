@@ -2,6 +2,10 @@ function nonEmpty(value) {
   return typeof value === "string" && value.trim().length > 0;
 }
 
+function isSha256(value) {
+  return typeof value === "string" && /^[0-9a-f]{64}$/.test(value);
+}
+
 /**
  * Evaluate report retry and publication gates. A report failure never marks
  * the study published, so report generation can be retried for the same run.
@@ -40,7 +44,7 @@ export function evaluateBenchmarkPublicationReadiness({
   if (study?.visibility !== "aggregated" && study?.visibility !== "private") blockers.push("study_visibility_invalid");
   if (!analysis || analysis.status !== "completed") blockers.push("analysis_not_completed");
   if (!nonEmpty(analysis?.runId)) blockers.push("analysis_run_id_missing");
-  if (!nonEmpty(analysis?.inputFingerprint)) blockers.push("analysis_input_fingerprint_missing");
+  if (!isSha256(analysis?.inputFingerprint)) blockers.push("analysis_input_fingerprint_missing_or_invalid");
   if (!nonEmpty(idempotencyKey)) blockers.push("idempotency_key_required");
 
   if (study?.visibility === "aggregated") {
@@ -59,13 +63,13 @@ export function evaluateBenchmarkPublicationReadiness({
     && reportRunMatches
     && reportFingerprintMatches
     && nonEmpty(report?.artifactId)
-    && nonEmpty(report?.checksum);
+    && isSha256(report?.checksum);
 
   if (report?.runId && !reportRunMatches) blockers.push("report_analysis_run_mismatch");
   if (report?.inputFingerprint && !reportFingerprintMatches) blockers.push("report_analysis_fingerprint_mismatch");
   if (reportStatus === "completed" && !reportFingerprintMatches) blockers.push("report_analysis_fingerprint_missing_or_mismatch");
   if (reportStatus === "completed" && !nonEmpty(report?.artifactId)) blockers.push("report_artifact_missing");
-  if (reportStatus === "completed" && !nonEmpty(report?.checksum)) blockers.push("report_checksum_missing");
+  if (reportStatus === "completed" && !isSha256(report?.checksum)) blockers.push("report_checksum_missing_or_invalid");
   if ((reportStatus === "failed" || reportStatus === "not_started")
     && (nonEmpty(report?.artifactId) || nonEmpty(report?.checksum))) {
     blockers.push("report_partial_artifact_cleanup_required");
