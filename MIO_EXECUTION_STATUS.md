@@ -497,3 +497,15 @@ Cet addendum prévaut sur les anciens états CI et les sections historiques ci-d
 - Documentation : `docs/MIO_BENCHMARK_OBSERVATION_CONTRACT.md` et `docs/GENESIS_BENCHMARK_CAPABILITY_AUDIT.md`, commit `3b71f280e9f822c5f440fd186a0439bd8694c2d1`.
 - Aucune route de mutation, aucune persistance, aucune donnée d'entreprise/participant/observation créée ; aucune mutation Supabase.
 - Prochaine étape : concevoir les API authentifiées et les transactions de persistance seulement après audit des relations et invariants, sans appliquer de migration distante.
+
+
+### Addendum — premier noyau de calcul Benchmark dans Mio, 2 janvier 2027
+- À la demande de poursuivre sans attendre les tests contrôlés réels, le travail a avancé sur un module de calcul pur ; aucun test Auth/Storage réel n'a été simulé ni présenté comme exécuté.
+- Ajout de `src/lib/mio/benchmark-core.mjs` et `src/lib/mio/benchmark-core.d.mts` : hiérarchie sectorielle, seuil privacy distinct, validation de méthodologie, admissibilité des observations, agrégation 1.3 et scoring 1.2.
+- Ajout de `scripts/test-mio-benchmark-core.mjs` et du script `npm run test:mio-benchmark`, exécuté dans les deux workflows CI.
+- Les tests couvrent notamment les cycles/branches sectorielles, consentement/vérification/périodes, approbation méthodologique, cohortes distinctes, agrégats sous/sur seuil, percentiles, ex æquo, directions et target range.
+- Les premières exécutions CI ont révélé des défauts de test/période dans le noyau ; correction de la validation ISO et ajustement des attentes de médiane, puis ajout de nouveaux cas. Les runs antérieurs en échec ne sont pas comptés comme validation.
+- Le module a été documenté dans `docs/GENESIS_BENCHMARK_CAPABILITY_AUDIT.md`, commit `0bc7c0e7303bed6fcfa9d72256f46f08874b0c8a`.
+- Audit SQL Benchmark maintenu en lecture seule ; aucune RPC de calcul/scoring/publication appelée, aucune donnée individuelle consultée, aucune modification Supabase.
+- Aucun branchement à l'API/UI, aucun déploiement, aucune fusion ; PR #16 reste OPEN/DRAFT.
+- Prochaine étape : terminer la CI sur le noyau et les tests publication, corriger toute défaillance, puis concevoir l'adaptateur de données côté Mio avec contrats typés et contrôles owner/project avant toute connexion réelle.
