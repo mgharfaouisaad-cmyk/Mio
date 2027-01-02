@@ -44,6 +44,43 @@ export async function POST(request: Request) {
   const validEntry = (x: unknown): x is EntryInput => isRecord(x) && typeof x.id === "string" && idPattern.test(x.id) && typeof x.projectId === "string" && (x.projectId === "" || idPattern.test(x.projectId)) && ["task","note","decision"].includes(String(x.kind)) && typeof x.title === "string" && x.title.trim().length > 0 && x.title.length <= 240 && typeof x.body === "string" && x.body.length <= 12000 && typeof x.done === "boolean" && typeof x.createdAt === "string";
   if (!projects.every(validProject) || !entries.every(validEntry)) return NextResponse.json({ error: "Enregistrements invalides." }, { status: 400 });
   const db = supabase.schema("mio");
+  const mode = new URL(request.url).searchParams.get("mode");
+  if (mode === "preview" || mode === "transfer") {
+    const [p, e] = await Promise.all([
+      db.from("projects").select("id,name,description").eq("owner_id", user.id),
+      db.from("work_items").select("id,project_id,kind,title,content,status,metadata").eq("owner_id", user.id),
+    ]);
+    if (p.error || e.error) return NextResponse.json({ error: "Comparaison de l’espace impossible." }, { status: 503 });
+    const projectMap = new Map((p.data ?? []).map(row => [row.id, row]));
+    const entryMap = new Map((e.data ?? []).map(row => [row.id, row]));
+    const preview = { projectsToCreate: [] as string[], projectsAlreadyPresent: [] as string[], projectConflicts: [] as string[], entriesToCreate: [] as string[], entriesAlreadyPresent: [] as string[], entryConflicts: [] as string[], entriesWithMissingProject: [] as string[] };
+    for (const row of projects as ProjectInput[]) {
+      const cloud = projectMap.get(row.id);
+      if (!cloud) preview.projectsToCreate.push(row.id);
+      else if (cloud.name === row.name.trim() && (cloud.description ?? "") === row.description) preview.projectsAlreadyPresent.push(row.id);
+      else preview.projectConflicts.push(row.id);
+    }
+    const usable = new Set([...projectMap.keys(), ...preview.projectsToCreate]);
+    for (const row of entries as EntryInput[]) {
+      if (!usable.has(row.projectId) || preview.projectConflicts.includes(row.projectId)) { preview.entriesWithMissingProject.push(row.id); continue; }
+      const cloud = entryMap.get(row.id);
+      if (!cloud) preview.entriesToCreate.push(row.id);
+      else {
+        const metadata = cloud.metadata ?? {};
+        const same = cloud.project_id === (row.projectId || null) && cloud.kind === row.kind && cloud.title === row.title.trim() && (cloud.content ?? "") === row.body && cloud.status === (row.done ? "completed" : "open") && (metadata.confidence ?? "unverified") === (row.confidence ?? "unverified") && (metadata.source ?? "") === (row.source ?? "") && (metadata.verification ?? "to_check") === (row.verification ?? "to_check") && (row.kind !== "decision" || (metadata.decisionStatus ?? "active") === (row.decisionStatus ?? "active"));
+        if (same) preview.entriesAlreadyPresent.push(row.id); else preview.entryConflicts.push(row.id);
+      }
+    }
+    if (mode === "preview") return NextResponse.json(preview);
+    const projectRows = (projects as ProjectInput[]).filter(row => preview.projectsToCreate.includes(row.id)).map(row => ({ id: row.id, owner_id: user.id, name: row.name.trim(), description: row.description, status: "active", created_at: row.createdAt }));
+    if (projectRows.length) { const { error } = await db.from("projects").insert(projectRows); if (error) return NextResponse.json({ error: "Transfert des projets interrompu sans écrasement." }, { status: 503 }); }
+    const entryRows = (entries as EntryInput[]).filter(row => preview.entriesToCreate.includes(row.id)).map(row => ({ id: row.id, owner_id: user.id, project_id: row.projectId || null, kind: row.kind, title: row.title.trim(), content: row.body, status: row.done ? "completed" : "open", priority: 3, metadata: { confidence: row.confidence ?? "unverified", source: row.source ?? "", verification: row.verification ?? "to_check", decisionStatus: row.kind === "decision" ? (row.decisionStatus ?? "active") : null }, created_at: row.createdAt }));
+    if (entryRows.length) { const { error } = await db.from("work_items").insert(entryRows); if (error) return NextResponse.json({ error: "Transfert des éléments interrompu sans écrasement." }, { status: 503 }); }
+    const { error: verifyError } = await db.from("projects").select("id").eq("owner_id", user.id);
+    if (verifyError) return NextResponse.json({ error: "Vérification du transfert impossible." }, { status: 503 });
+    const { error: activityError } = await db.from("activity").insert({ owner_id: user.id, project_id: null, entity_type: "system", entity_id: null, action: "workspace_transfer_verified", details: { projects_inserted: projectRows.length, entries_inserted: entryRows.length, project_conflicts: preview.projectConflicts.length, entry_conflicts: preview.entryConflicts.length } });
+    return NextResponse.json({ projectsSaved: projectRows.length, entriesSaved: entryRows.length, projectsAlreadyPresent: preview.projectsAlreadyPresent.length, entriesAlreadyPresent: preview.entriesAlreadyPresent.length, projectConflicts: preview.projectConflicts.length, entryConflicts: preview.entryConflicts.length, entriesWithMissingProject: preview.entriesWithMissingProject.length, verified: true, activityLogged: !activityError });
+  }
   let projectsSaved = 0, entriesSaved = 0;
   for (const project of projects) {
     const { data: current, error: readError } = await db.from("projects").select("id,updated_at,name,description").eq("id", project.id).eq("owner_id", user.id).maybeSingle();
