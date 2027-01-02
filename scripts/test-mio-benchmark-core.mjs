@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   benchmarkIndustryScopeMatches,
   getBenchmarkPrivacyThreshold,
+  evaluateBenchmarkCohortEligibility,
   evaluateBenchmarkMetricMethodology,
   evaluateBenchmarkObservationEligibility,
 } from "../src/lib/mio/benchmark-core.mjs";
@@ -198,4 +199,20 @@ test("activity-specific methodology cannot be borrowed from an unrelated branch"
     activityProfile: { ...approvedProfile, activityId: "sector-b" },
   });
   assert.ok(result.blockers.includes("activity_profile_scope_mismatch"));
+});
+
+test("cohort privacy threshold counts distinct subjects, not observation rows", () => {
+  const nineUnique = Array.from({ length: 9 }, (_, index) => "subject-" + index);
+  const below = evaluateBenchmarkCohortEligibility([...nineUnique, "subject-0", "subject-0"], 2, 5);
+  assert.deepEqual(below, { eligible: false, distinctSubjectCount: 9, threshold: 10 });
+
+  const tenUnique = [...nineUnique, "subject-9"];
+  assert.deepEqual(
+    evaluateBenchmarkCohortEligibility(tenUnique, 2, 5),
+    { eligible: true, distinctSubjectCount: 10, threshold: 10 },
+  );
+  assert.deepEqual(
+    evaluateBenchmarkCohortEligibility(tenUnique, 12, 5),
+    { eligible: false, distinctSubjectCount: 10, threshold: 12 },
+  );
 });
