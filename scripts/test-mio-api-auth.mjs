@@ -36,7 +36,7 @@ assert.match(browserRepository, /fetch\("\/api\/mio\/workspace/, "project and ta
 assert.doesNotMatch(browserRepository, /getSupabaseBrowserClient|\.schema\(["']mio["']\)|\.from\(["'](?:projects|work_items)["']\)/, "browser repository must not access Mio database tables directly");
 assert.match(browserRepository, /credentials:\s*["']same-origin["']/, "workspace API calls must use same-origin credentials");
 
-const workspaceApi = await readFile(new URL("../src/app/api/mio/workspace/route.ts", root), "utf8");
+const workspaceApi = await readFile(new URL("workspace/route.ts", root), "utf8");
 assert.match(workspaceApi, /supabase\.auth\.getUser\(\)/, "workspace API must validate the user on the server");
 assert.match(workspaceApi, /\.eq\(["']owner_id["'],\s*user\.id\)/, "workspace API reads and mutations must be owner-scoped");
 assert.match(workspaceApi, /isMioSameOriginMutation\(request\)/, "workspace API mutations must reject cross-origin requests");
