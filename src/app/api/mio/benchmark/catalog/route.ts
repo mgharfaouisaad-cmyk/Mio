@@ -81,6 +81,9 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Dimensions de comparabilité invalides." }, { status: 400, headers: privateHeaders });
   }
   const diagnostic = diagnoseBenchmarkComparability(catalog, industry.code, availableDimensions);
+  if (!diagnostic.available) {
+    return NextResponse.json({ error: "Diagnostic de comparabilité indisponible." }, { status: 503, headers: privateHeaders });
+  }
   const readinessByMetric = new Map(diagnostic.metrics.map(metric => [metric.code, metric]));
 
   const metrics = getBenchmarkMetricsForIndustry(catalog, industry.code).map(({ metric, mapping, mappedAt }) => {
