@@ -19,7 +19,7 @@ const tables = [
   "benchmark_publications",
 ];
 
-test("Benchmark candidate is atomic and remains isolated in the Mio schema", () => {
+test("Benchmark schema candidate is atomic and isolated in Mio", () => {
   assert.match(migration.trimStart(), /^-- CANDIDATE ONLY/);
   assert.match(migration, /begin;/i);
   assert.match(migration, /commit;/i);
@@ -30,7 +30,7 @@ test("Benchmark candidate is atomic and remains isolated in the Mio schema", () 
   assert.doesNotMatch(migration, /insert\s+into\s+storage\./i);
 });
 
-test("every Benchmark table is owner-scoped and has RLS plus an authenticated owner policy", () => {
+test("all nine tables carry owner_id, RLS and an authenticated owner SELECT policy", () => {
   for (const table of tables) {
     const definition = migration.match(new RegExp(
       "create table mio\\." + table + " \\(([\\s\\S]*?)\\n\\);",
@@ -38,55 +38,36 @@ test("every Benchmark table is owner-scoped and has RLS plus an authenticated ow
     ));
     assert.ok(definition, "missing table " + table);
     assert.match(definition[1], /owner_id uuid not null references auth\.users\(id\)/i, table + " owner FK");
-    assert.match(migration, new RegExp("alter table mio\\." + table + " enable row level security", "i"));
-    assert.match(migration, new RegExp("create policy mio_" + table + "_owner_select on mio\\." + table, "i"));
+    assert.ok(migration.includes("alter table mio." + table + " enable row level security"));
+    assert.ok(migration.includes("create policy mio_" + table + "_owner_select on mio." + table));
   }
 });
 
-test("study/project and child relations preserve composite owner foreign keys", () => {
-  assert.match(migration, /foreign key \(project_id, owner_id\) references mio\.projects\(id, owner_id\)/i);
-  assert.match(migration, /foreign key \(study_id, owner_id\) references mio\.benchmark_studies\(id, owner_id\)/i);
-  assert.match(migration, /foreign key \(subject_id, owner_id\) references mio\.benchmark_subjects\(id, owner_id\)/i);
-  assert.match(migration, /foreign key \(study_subject_id, study_id, owner_id\)[\s\S]*?references mio\.benchmark_study_subjects\(id, study_id, owner_id\)/i);
-  assert.match(migration, /foreign key \(analysis_run_id, study_id, owner_id\)[\s\S]*?references mio\.benchmark_analysis_runs\(id, study_id, owner_id\)/i);
+test("project and child foreign keys preserve owner boundaries", () => {
+  assert.ok(migration.includes("foreign key (project_id, owner_id) references mio.projects(id, owner_id)"));
+  assert.ok(migration.includes("foreign key (study_id, owner_id) references mio.benchmark_studies(id, owner_id)"));
+  assert.ok(migration.includes("foreign key (subject_id, owner_id) references mio.benchmark_subjects(id, owner_id)"));
+  assert.ok(migration.includes("foreign key (study_subject_id, study_id, owner_id)"));
+  assert.ok(migration.includes("references mio.benchmark_study_subjects(id, study_id, owner_id)"));
+  assert.ok(migration.includes("foreign key (analysis_run_id, study_id, owner_id)"));
+  assert.ok(migration.includes("references mio.benchmark_analysis_runs(id, study_id, owner_id)"));
 });
 
-test("candidate grants read access only until reviewed write paths exist", () => {
-  assert.match(migration, /grant select on[\\s\\S]*?to authenticated;/i);
-  assert.doesNotMatch(migration, /grant[^;]*(?:insert|update|delete)/i);
+test("candidate grants read-only access until authenticated write paths are reviewed", () => {
+  assert.match(migration, /grant select on[\s\S]*?to authenticated;/i);
+  assert.doesNotMatch(migration, /grant[^;]*(insert|update|delete)/i);
   assert.doesNotMatch(migration, /for all to authenticated/i);
 });
 
-test("invitation hashes and consent coupling have database constraints", () => {
-  assert.match(migration, /invitation_token_hash ~ '\\^\[0-9a-f\]\\{64\\}\
-  assert.match(migration, /not consent_to_aggregate or participation_consent_status = 'accepted'/i);
-  assert.match(migration, /participation_status not in \('active', 'completed'\) or participation_consent_status = 'accepted'/i);
-  assert.match(migration, /participation_status <> 'withdrawn' or participation_consent_status = 'withdrawn'/i);
-  assert.match(migration, /verification_status in \('unverified', 'verified', 'rejected'\)/i);
-  assert.match(migration, /cohort_size integer not null check \(cohort_size >= 10\)/i);
-  assert.match(migration, /peer_count integer not null check \(peer_count >= 10\)/i);
-  assert.match(migration, /status <> 'completed'[\s\S]*?checksum ~ '\^\[0-9a-f\]\{64\}\
-  assert.match(migration, /unique \(owner_id, study_id, idempotency_key_hash\)/i);
-});
-/i);
-  assert.match(migration, /status = 'completed' and completed_at is not null/i);
-  assert.match(migration, /unique \(owner_id, study_id, idempotency_key_hash\)/i);
-});
-/i);
-  assert.match(migration, /not consent_to_aggregate or participation_consent_status = 'accepted'/i);
-});
-
-test("consent, verification, privacy and report publication constraints are explicit", () => {
-  assert.match(migration, /not consent_to_aggregate or participation_consent_status = 'accepted'/i);
-  assert.match(migration, /participation_status not in \('active', 'completed'\) or participation_consent_status = 'accepted'/i);
-  assert.match(migration, /participation_status <> 'withdrawn' or participation_consent_status = 'withdrawn'/i);
-  assert.match(migration, /verification_status in \('unverified', 'verified', 'rejected'\)/i);
-  assert.match(migration, /cohort_size integer not null check \(cohort_size >= 10\)/i);
-  assert.match(migration, /peer_count integer not null check \(peer_count >= 10\)/i);
-  assert.match(migration, /status <> 'completed'[\s\S]*?checksum ~ '\^\[0-9a-f\]\{64\}\
-  assert.match(migration, /unique \(owner_id, study_id, idempotency_key_hash\)/i);
-});
-/i);
-  assert.match(migration, /status = 'completed' and completed_at is not null/i);
-  assert.match(migration, /unique \(owner_id, study_id, idempotency_key_hash\)/i);
+test("consent, evidence review, privacy and immutable artifact fingerprints are constrained", () => {
+  assert.ok(migration.includes("invitation_token_hash ~ '^[0-9a-f]{64}$'"));
+  assert.ok(migration.includes("not consent_to_aggregate or participation_consent_status = 'accepted'"));
+  assert.ok(migration.includes("participation_status not in ('active', 'completed') or participation_consent_status = 'accepted'"));
+  assert.ok(migration.includes("participation_status <> 'withdrawn' or participation_consent_status = 'withdrawn'"));
+  assert.ok(migration.includes("verification_status in ('unverified', 'verified', 'rejected')"));
+  assert.ok(migration.includes("cohort_size integer not null check (cohort_size >= 10)"));
+  assert.ok(migration.includes("peer_count integer not null check (peer_count >= 10)"));
+  assert.ok(migration.includes("input_fingerprint ~ '^[0-9a-f]{64}$'"));
+  assert.ok(migration.includes("checksum ~ '^[0-9a-f]{64}$'"));
+  assert.ok(migration.includes("unique (owner_id, study_id, idempotency_key_hash)"));
 });
