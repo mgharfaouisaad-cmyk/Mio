@@ -1,4 +1,5 @@
 import { getMioQueryTerms, normalizeMioSearchText } from "./retrieval.mjs";
+import { evaluateBenchmarkMetricMethodology, getBenchmarkPrivacyThreshold } from "./benchmark-core.mjs";
 
 function isArray(value) {
   return Array.isArray(value);
