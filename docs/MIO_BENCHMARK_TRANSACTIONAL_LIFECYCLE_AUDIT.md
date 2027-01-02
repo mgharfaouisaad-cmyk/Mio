@@ -108,3 +108,15 @@ Le blocage B2 a reçu une première correction dans le candidat SQL non appliqu�
 La machine à états est une première barrière, pas encore une preuve d'atomicité concurrente. Les contrôles inter-tables font des lectures de précondition mais ne prennent pas encore les verrous de sérialisation nécessaires contre toutes les courses concurrentes. Les futurs points d'entrée transactionnels devront verrouiller l'étude et le run (`FOR UPDATE`), vérifier la version/état attendu et effectuer toutes les mutations en une transaction. Aucun accès DML authenticated n'est accordé par ce candidat.
 
 Les tests ajoutés sont des assertions statiques sur le candidat SQL. Aucune exécution PostgreSQL, test de course, ni application de migration n'a été effectuée. B3–B7 restent ouverts ; les règles détaillées de consentement/retrait et les seuils de cohortes ne sont pas prétendus résolus par cette étape.
+
+
+## Addendum — garde de cohorte calculée à partir des preuves, 2 janvier 2027
+
+Le blocage B3 est partiellement réduit dans le candidat non appliqué :
+- le trigger `mio.enforce_benchmark_aggregate_cohort()` recalcule `cohort_size` à partir des observations `verified`, des participants `active/completed`, du consentement de participation `accepted` et de `consent_to_aggregate = true` ; le comptage porte sur les `subject_id` distincts et filtre métrique, version de catalogue, version de définition, période, dimension et éventuelles dimensions de cohorte ;
+- la valeur `cohort_size` soumise est remplacée par le nombre calculé ; une cohorte sous `max(10, study.minimum_cohort_size)` est rejetée ;
+- la publication revalide les agrégats du run contre les observations et consentements actuels ; elle refuse les slices non publiées, les comptes divergents ou les cohortes devenues trop petites ;
+- les triggers d'insertion/mise à jour verrouillent la ligne étude `FOR UPDATE` pour sérialiser les changements participants/observations et les calculs de cohorte ; les profils de sujets liés à une étude sont figés et la FK sujet passe en `ON DELETE RESTRICT` ;
+- aucun helper SQL exposant le nombre de participants n'est créé : le comptage reste dans des fonctions trigger, non appelables comme une fonction de lecture ordinaire.
+
+**Limites encore ouvertes :** le seuil d'échantillon spécifique à chaque métrique n'est pas stocké comme source DB vérifiable dans ce candidat ; le noyau méthodologique côté serveur doit toujours l'imposer à partir du catalogue approuvé. Les valeurs statistiques (moyenne/percentiles) restent calculées par le moteur de confiance et ne sont pas recalculées par ce trigger. Le retrait de consentement après publication nécessite une politique explicite de retrait/invalidation des agrégats et rapports déjà publiés ; cette politique n'est pas inventée ici. Les courses concurrentes, le comportement RLS et le SQL PL/pgSQL doivent être testés sur PostgreSQL jetable avant toute application réelle.
