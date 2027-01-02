@@ -309,6 +309,202 @@ create index mio_benchmark_publications_owner_study_status_idx
   on mio.benchmark_publications(owner_id, study_id, status);
 
 
+-- Enforce lifecycle transitions at the database boundary. This is an invoker
+-- trigger: it adds no privilege escalation and does not grant table writes.
+create function mio.enforce_benchmark_lifecycle_transition()
+returns trigger
+language plpgsql
+set search_path = pg_catalog, mio
+as $
+declare
+  old_row jsonb := to_jsonb(old);
+  new_row jsonb := to_jsonb(new);
+  old_status text := old_row ->> 'status';
+  new_status text := new_row ->> 'status';
+  transition_allowed boolean := false;
+begin
+  if (new_row ->> 'id') is distinct from (old_row ->> 'id')
+    or (new_row ->> 'owner_id') is distinct from (old_row ->> 'owner_id')
+    or (new_row ->> 'created_at') is distinct from (old_row ->> 'created_at') then
+    raise exception using errcode = '23514', message = 'benchmark_lifecycle_identity_immutable';
+  end if;
+
+  if old_status is distinct from new_status then
+    case tg_table_name
+      when 'benchmark_studies' then
+        transition_allowed :=
+          (old_status = 'draft' and new_status = 'collecting')
+          or (old_status = 'collecting' and new_status = 'analyzing')
+          or (old_status = 'analyzing' and new_status in ('collecting', 'published'))
+          or (old_status = 'published' and new_status = 'archived');
+      when 'benchmark_study_subjects' then
+        transition_allowed :=
+          (old_status = 'invited' and new_status in ('active', 'withdrawn'))
+          or (old_status = 'active' and new_status in ('completed', 'withdrawn'))
+          or (old_status = 'completed' and new_status = 'withdrawn');
+      when 'benchmark_observations' then
+        transition_allowed := old_status = 'unverified' and new_status in ('verified', 'rejected');
+      when 'benchmark_analysis_runs' then
+        transition_allowed :=
+          (old_status = 'queued' and new_status in ('running', 'failed'))
+          or (old_status = 'running' and new_status in ('completed', 'failed'));
+      when 'benchmark_aggregate_slices' then
+        transition_allowed := old_status = 'draft' and new_status = 'published';
+      when 'benchmark_reports' then
+        transition_allowed :=
+          (old_status = 'not_started' and new_status = 'running')
+          or (old_status = 'running' and new_status in ('completed', 'failed'))
+          or (old_status = 'failed' and new_status = 'running');
+      when 'benchmark_publications' then
+        transition_allowed :=
+          (old_status = 'pending' and new_status = 'running')
+          or (old_status = 'running' and new_status in ('published', 'failed'))
+          or (old_status = 'failed' and new_status = 'running');
+      else
+        raise exception using errcode = '23514', message = 'benchmark_lifecycle_table_unsupported';
+    end case;
+
+    if not transition_allowed then
+      raise exception using errcode = '23514', message = 'benchmark_lifecycle_transition_invalid';
+    end if;
+  end if;
+
+  -- Final states are immutable, except that a failed report/publication may
+  -- be retried through the explicit failed -> running transition above.
+  if (tg_table_name = 'benchmark_studies' and old_status = 'archived')
+    or (tg_table_name = 'benchmark_analysis_runs' and old_status in ('completed', 'failed'))
+    or (tg_table_name = 'benchmark_aggregate_slices' and old_status = 'published')
+    or (tg_table_name = 'benchmark_reports' and old_status = 'completed')
+    or (tg_table_name = 'benchmark_publications' and old_status = 'published')
+    or (tg_table_name = 'benchmark_observations' and old_status in ('verified', 'rejected'))
+    or (tg_table_name = 'benchmark_study_subjects' and old_status = 'withdrawn') then
+    if (new_row - array['updated_at']::text[]) is distinct from (old_row - array['updated_at']::text[]) then
+      raise exception using errcode = '23514', message = 'benchmark_lifecycle_terminal_state_immutable';
+    end if;
+  end if;
+
+  -- Bind completion/publication to the exact successful upstream artefact.
+  if tg_table_name = 'benchmark_analysis_runs' and new_status = 'completed'
+    and old_status is distinct from new_status then
+    if new_row ->> 'started_at' is null or new_row ->> 'completed_at' is null
+      or (new_row ->> 'completed_at')::timestamptz < (new_row ->> 'started_at')::timestamptz
+      or not exists (
+        select 1 from mio.benchmark_studies s
+        where s.id = (new_row ->> 'study_id')::uuid
+          and s.owner_id = (new_row ->> 'owner_id')::uuid
+          and s.status = 'analyzing'
+      ) then
+      raise exception using errcode = '23514', message = 'benchmark_analysis_completion_precondition_failed';
+    end if;
+  elsif tg_table_name = 'benchmark_aggregate_slices' and new_status = 'published'
+    and old_status is distinct from new_status then
+    if not exists (
+      select 1 from mio.benchmark_analysis_runs r
+      where r.id = (new_row ->> 'analysis_run_id')::uuid
+        and r.study_id = (new_row ->> 'study_id')::uuid
+        and r.owner_id = (new_row ->> 'owner_id')::uuid
+        and r.status = 'completed'
+    ) then
+      raise exception using errcode = '23514', message = 'benchmark_aggregate_run_not_completed';
+    end if;
+  elsif tg_table_name = 'benchmark_reports' and new_status = 'completed'
+    and old_status is distinct from new_status then
+    if not exists (
+      select 1 from mio.benchmark_analysis_runs r
+      where r.id = (new_row ->> 'analysis_run_id')::uuid
+        and r.study_id = (new_row ->> 'study_id')::uuid
+        and r.owner_id = (new_row ->> 'owner_id')::uuid
+        and r.status = 'completed'
+        and r.input_fingerprint = new_row ->> 'input_fingerprint'
+    ) then
+      raise exception using errcode = '23514', message = 'benchmark_report_run_fingerprint_mismatch';
+    end if;
+  elsif tg_table_name = 'benchmark_publications' and new_status = 'published'
+    and old_status is distinct from new_status then
+    if not exists (
+      select 1
+      from mio.benchmark_analysis_runs r
+      join mio.benchmark_reports p
+        on p.analysis_run_id = r.id
+        and p.study_id = r.study_id
+        and p.owner_id = r.owner_id
+      where r.id = (new_row ->> 'analysis_run_id')::uuid
+        and r.study_id = (new_row ->> 'study_id')::uuid
+        and r.owner_id = (new_row ->> 'owner_id')::uuid
+        and r.status = 'completed'
+        and r.input_fingerprint = new_row ->> 'input_fingerprint'
+        and p.id = (new_row ->> 'report_id')::uuid
+        and p.status = 'completed'
+        and p.input_fingerprint = new_row ->> 'input_fingerprint'
+    ) then
+      raise exception using errcode = '23514', message = 'benchmark_publication_artifact_precondition_failed';
+    end if;
+  elsif tg_table_name = 'benchmark_studies' and new_status = 'published'
+    and old_status is distinct from new_status then
+    if not exists (
+      select 1 from mio.benchmark_publications p
+      where p.study_id = (new_row ->> 'id')::uuid
+        and p.owner_id = (new_row ->> 'owner_id')::uuid
+        and p.status = 'published'
+    ) then
+      raise exception using errcode = '23514', message = 'benchmark_study_publication_missing';
+    end if;
+  end if;
+
+  -- Once a run is created its identity and input snapshot cannot drift.
+  if tg_table_name = 'benchmark_analysis_runs'
+    and ((new_row ->> 'run_id') is distinct from (old_row ->> 'run_id')
+      or (new_row ->> 'input_fingerprint') is distinct from (old_row ->> 'input_fingerprint')
+      or (new_row ->> 'study_id') is distinct from (old_row ->> 'study_id')
+      or (new_row -> 'methodology_versions') is distinct from (old_row -> 'methodology_versions')) then
+    raise exception using errcode = '23514', message = 'benchmark_analysis_snapshot_immutable';
+  end if;
+
+  if tg_table_name = 'benchmark_reports'
+    and ((new_row ->> 'analysis_run_id') is distinct from (old_row ->> 'analysis_run_id')
+      or (new_row ->> 'input_fingerprint') is distinct from (old_row ->> 'input_fingerprint')) then
+    raise exception using errcode = '23514', message = 'benchmark_report_snapshot_immutable';
+  end if;
+
+  if tg_table_name = 'benchmark_publications'
+    and ((new_row ->> 'analysis_run_id') is distinct from (old_row ->> 'analysis_run_id')
+      or (new_row ->> 'input_fingerprint') is distinct from (old_row ->> 'input_fingerprint')
+      or (new_row ->> 'idempotency_key_hash') is distinct from (old_row ->> 'idempotency_key_hash')) then
+    raise exception using errcode = '23514', message = 'benchmark_publication_snapshot_immutable';
+  end if;
+
+  if tg_table_name = 'benchmark_aggregate_slices'
+    and (new_row - array['status', 'published_at']::text[])
+      is distinct from (old_row - array['status', 'published_at']::text[]) then
+    raise exception using errcode = '23514', message = 'benchmark_aggregate_values_immutable';
+  end if;
+
+  return new;
+end;
+$;
+
+create trigger mio_benchmark_studies_lifecycle
+  before update on mio.benchmark_studies
+  for each row execute function mio.enforce_benchmark_lifecycle_transition();
+create trigger mio_benchmark_study_subjects_lifecycle
+  before update on mio.benchmark_study_subjects
+  for each row execute function mio.enforce_benchmark_lifecycle_transition();
+create trigger mio_benchmark_observations_lifecycle
+  before update on mio.benchmark_observations
+  for each row execute function mio.enforce_benchmark_lifecycle_transition();
+create trigger mio_benchmark_analysis_runs_lifecycle
+  before update on mio.benchmark_analysis_runs
+  for each row execute function mio.enforce_benchmark_lifecycle_transition();
+create trigger mio_benchmark_aggregate_slices_lifecycle
+  before update on mio.benchmark_aggregate_slices
+  for each row execute function mio.enforce_benchmark_lifecycle_transition();
+create trigger mio_benchmark_reports_lifecycle
+  before update on mio.benchmark_reports
+  for each row execute function mio.enforce_benchmark_lifecycle_transition();
+create trigger mio_benchmark_publications_lifecycle
+  before update on mio.benchmark_publications
+  for each row execute function mio.enforce_benchmark_lifecycle_transition();
+
 create trigger mio_benchmark_studies_set_updated_at
   before update on mio.benchmark_studies
   for each row execute function mio.set_updated_at();
