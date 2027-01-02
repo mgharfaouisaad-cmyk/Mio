@@ -366,3 +366,16 @@ Cet addendum prévaut sur les anciens états CI et les sections historiques ci-d
 - Audit documenté dans `docs/GENESIS_BENCHMARK_CAPABILITY_AUDIT.md`, commit `0bcbf2c7694fc6247a627f73516481a04ede7184`.
 - Aucun accès aux données métier, aucune exécution de RPC Benchmark, aucune modification de Supabase, aucune modification de Benchmark/EnterOS, aucun déploiement et aucune fusion.
 - Prochaine étape : récupérer en lecture seule les définitions SQL complètes et les versions de méthodologie du moteur Benchmark, puis inventorier chaque métrique et ses invariants avant tout portage. Les tests Auth/Storage Mio restent séparés et ne bloquent pas cette phase d'audit.
+
+
+### Addendum — inspection SQL du moteur Benchmark, 2 janvier 2027
+- Lecture seule des définitions SQL dans le projet partagé `thrgplygafnwuntqyqoq` : `benchmark_calculate_study`, `benchmark_score_study`, `benchmark_generate_report`, `benchmark_study_readiness`, `benchmark_subject_profile_readiness`, `benchmark_industry_scope_matches`, `benchmark_advance_study`, `benchmark_review_observation`, `benchmark_record_observation`, `benchmark_import_observations`, `benchmark_metric_methodology_audit` et triggers associés.
+- Comptage des référentiels : 21 secteurs, 55 sous-secteurs, 31 activités, 62 métriques globales actives réparties en 8 catégories.
+- État méthodologique relevé : 62 règles actives en `pending_review`, 0 approuvée ; 119 profils activité/métrique en `pending_review`, 0 approuvé. Aucun changement effectué.
+- Constat 1 : le matching hiérarchique est utilisé par calcul, scoring et éligibilité, mais `benchmark_study_readiness` conserve l'égalité stricte des identifiants d'industrie. Incohérence de gate confirmée par les définitions.
+- Constat 2 : readiness ne filtre pas sur l'approbation des règles ; le trigger `benchmark_aggregate_publication_guard` exige une règle active approuvée. Dans l'état relevé, la publication d'agrégats est bloquée par la gouvernance méthodologique.
+- Constat 3 : la fonction Edge publie les agrégats avant de créer le rapport ; si la génération du rapport échoue après le passage de l'étude à `published`, le chemin Edge actuel rejette une nouvelle tentative comme déjà publiée. La reprise doit être conçue.
+- Vérification de l'unicité des observations : contrainte unique (participant, métrique, période, dimension), utile à l'interprétation du seuil de pairs dans le scoring.
+- Détails ajoutés à `docs/GENESIS_BENCHMARK_CAPABILITY_AUDIT.md`, commit `2063228bc2380ed6620f24949b55952dd6d9b41f`.
+- Aucun appel de RPC métier, aucune lecture de lignes d'entreprise/observations, aucune modification de table, de fonction, de règle, de migration ou de données. Aucun changement Edge, aucun déploiement.
+- Prochaine étape : inventorier le catalogue métrique et les règles de normalisation/formules, puis concevoir le noyau comparatif pur de Mio avec tests de référence, sans dépendance au schéma Benchmark `public`.
