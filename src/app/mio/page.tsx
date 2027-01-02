@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Activity, BrainCircuit, Check, CircleHelp, FolderKanban, Plus, Search, ShieldCheck, Sparkles, Trash2, Cloud, LogOut, LockKeyhole, PlayCircle, Clock3, ArrowRight } from "lucide-react";
+import { Activity, BrainCircuit, Check, CircleHelp, FolderKanban, Plus, Search, ShieldCheck, Sparkles, Trash2, Cloud, LogOut, LockKeyhole, PlayCircle, Clock3, ArrowRight, BarChart3 } from "lucide-react";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import type { AuthChangeEvent, Session } from "@supabase/supabase-js";
 import { loadMioCloudWorkspace, saveMioWorkspaceToCloud, previewMioWorkspaceTransfer, transferMioWorkspaceWithoutOverwrite, deleteMioCloudEntry, deleteMioCloudProject, type MioTransferPreview } from "@/lib/mio/repository";
@@ -768,6 +768,7 @@ export default function MioWorkspace() {
       <div className="mio-side-label">ESPACE DE TRAVAIL</div>
       <div className="mio-nav active"><BrainCircuit size={17}/> Mio · Compagnon</div>
       <a className="mio-nav" href="/mio/knowledge"><FolderKanban size={17}/> Dossiers & connaissances</a>
+      <a className="mio-nav" href="/mio/benchmark"><BarChart3 size={17}/> GENESIS Benchmark</a>
       <div className="mio-side-label mio-project-label">PROJETS <button aria-label="Ajouter un projet" onClick={() => document.getElementById("new-project")?.focus()}><Plus size={15}/></button></div>
       {projects.map(p => <button key={p.id} className={"mio-project-link " + (p.id === active ? "selected" : "")} onClick={() => setActive(p.id)}><FolderKanban size={15}/><span>{p.name}</span></button>)}
       <div className="mio-sidebar-bottom"><ShieldCheck size={15}/> Espaces cloisonnés</div>
