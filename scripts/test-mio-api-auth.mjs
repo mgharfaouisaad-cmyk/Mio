@@ -205,3 +205,28 @@ assert.equal(wrongContentType.ok, false);
 assert.equal(wrongContentType.status, 415);
 
 console.log("Mio same-origin mutation and bounded JSON body regression tests passed.");
+
+
+const documentApi = await readFile(new URL("documents/file/route.ts", root), "utf8");
+assert.match(documentApi, /createSignedUploadUrl\(path,\s*\{\s*upsert:\s*false\s*\}\)/, "document upload must use a one-time signed token without overwrite");
+assert.match(documentApi, /MAX_FILE_SIZE = 10 \* 1024 \* 1024/, "document upload must enforce the 10 MiB limit on the server");
+assert.match(documentApi, /body\.mimeType !== expectedMime/, "document upload must validate the declared MIME type against its extension");
+assert.match(documentApi, /parts\[0\] !== ownerId/, "document storage paths must be bound to the authenticated owner");
+assert.match(documentApi, /parts\[1\] !== \(projectId \|\| "unassigned"\)/, "document storage paths must be bound to the expected project folder");
+assert.match(documentApi, /\.eq\(["']owner_id["'],\s*user\.id\)[\s\S]{0,100}\.eq\(["']storage_path["'],\s*path\)/, "finalization retries must look up an existing document within the authenticated owner");
+assert.match(documentApi, /alreadyFinalized:\s*true/, "a lost finalize response must be safely retryable without duplicate metadata");
+assert.match(documentApi, /registeredDocument[\s\S]*if \(registeredDocument\)[\s\S]*status:\s*409[\s\S]*storage\.from\(BUCKET\)\.remove/, "abort must refuse to remove a file already registered as a document");
+assert.match(documentApi, /createSignedUrl\(document\.storage_path,\s*60\)/, "document downloads must use short-lived signed URLs");
+assert.match(documentApi, /\.eq\(["']id["'],\s*parsed\.value\.id\)\.eq\(["']owner_id["'],\s*user\.id\)/, "document deletion must only select a document owned by the authenticated user");
+assert.match(documentApi, /if \(storageError\)[\s\S]{0,140}Fichier privé non supprimé ; sa fiche est conservée/, "failed storage deletion must preserve the document metadata row");
+assert.match(documentApi, /if \(rowError\)[\s\S]{0,140}Storage supprimé ; nettoyage de sa fiche à terminer/, "metadata deletion failures must be reported distinctly after storage removal");
+
+const knowledgeComponent = await readFile(new URL("../src/components/mio/knowledge-workspace.tsx", import.meta.url), "utf8");
+const uploadStart = knowledgeComponent.indexOf("let finalizeStarted = false");
+const uploadEnd = knowledgeComponent.indexOf("async function", uploadStart + 20);
+const uploadFlow = knowledgeComponent.slice(uploadStart, uploadEnd > uploadStart ? uploadEnd : uploadStart + 7000);
+assert.ok(uploadStart >= 0, "document upload must track whether finalization has started");
+assert.ok(uploadFlow.indexOf("finalizeStarted = true") < uploadFlow.indexOf('fetch("/api/mio/documents/file"'), "the client must mark finalization before sending the request");
+assert.match(uploadFlow, /if \(uploadPath && !finalizeStarted\)/, "the client must not race a possibly successful finalization with abort cleanup");
+
+console.log("Mio document lifecycle boundary regression tests passed.");
