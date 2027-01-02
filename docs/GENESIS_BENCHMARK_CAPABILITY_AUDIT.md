@@ -258,3 +258,26 @@ Lecture des corps SQL des fonctions dans le backend :
 - Le portail devra filtrer les métriques par étude/activité ; les consentements participation/agrégation resteront distincts et versionnés.
 - Les observations resteront non vérifiées jusqu'à revue ; aucune observation non vérifiée ou non consentie ne pourra alimenter une cohorte agrégée.
 - Aucun correctif n'a été appliqué au moteur historique ; les constats sont destinés à éviter leur reproduction dans Mio.
+
+
+## 17. Cycle de vie d'étude/cohorte dans Mio — 2 janvier 2027
+
+Le contrat pur `src/lib/mio/benchmark-study-lifecycle.mjs` a été ajouté et testé. Il définit les transitions draft → collecting → analyzing → published, avec archivage terminal.
+
+Garde-fous :
+- consentement de participation accepté pour toute observation utilisée ;
+- consentement d'agrégation distinct et obligatoire pour les cohortes agrégées ;
+- observations en attente de revue bloquantes ; observations rejetées exclues ;
+- métrique active et numérique, mappée au bon périmètre, règle globale approuvée et profil activité/métrique approuvé ;
+- période ISO valide, dans la période d'étude ; périmètre sectoriel hiérarchique et pays cohérents ;
+- cohortes dédupliquées par organisation et segmentées par métrique, industrie, pays, taille, devise, période et dimensions ;
+- seuil effectif `max(10, minimum étude, minimum métrique)` ;
+- publication uniquement avec rapport prêt et preuve d'agrégat/rapport privé.
+
+Le parcours privé permet une analyse d'observations vérifiées sans consentement d'agrégation, mais ne crée pas de benchmark inter-entreprises. Le parcours agrégé exige tous les garde-fous méthodologiques et de confidentialité.
+
+Tests de non-régression couvrant transitions, invitation, double consentement, retrait, revue des observations, doublons, seuil de dix organisations, mapping, approbation globale/profil, étude privée, publication et archivage.
+
+CI sur le HEAD `160c0812bb1b874058cdb28eea3ac4287cb78b54` : runs `53291124527` et `53291130880` réussis, incluant typecheck, tous les tests Mio/Benchmark et build Production.
+
+Ce contrat est un module pur uniquement : aucun workflow d'étude n'est encore persistant ou exposé par API ; aucune donnée de participant, observation ou rapport n'a été créée.
