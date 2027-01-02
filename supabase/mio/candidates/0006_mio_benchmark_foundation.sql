@@ -415,9 +415,8 @@ begin
         and ss.owner_id = (row_data ->> 'owner_id')::uuid
         and ss.participation_status in ('active', 'completed')
         and ss.participation_consent_status = 'accepted'
-        and ss.consent_to_aggregate is true
     ) then
-      raise exception using errcode = '23514', message = 'benchmark_observation_participant_not_eligible';
+      raise exception using errcode = '23514', message = 'benchmark_observation_participant_not_active_or_consented';
     end if;
   elsif tg_table_name = 'benchmark_analysis_runs' and study_status <> 'analyzing' then
     raise exception using errcode = '23514', message = 'benchmark_run_study_not_analyzing';
