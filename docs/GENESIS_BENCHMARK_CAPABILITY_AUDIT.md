@@ -175,3 +175,24 @@ Validation CI du HEAD `166bccb36c34593ec535e5ec518c7115b9027bc7` :
 - Les premiers essais du nouveau test ont révélé deux défauts de fixture/validation (profil d'activité absent du jeu de test et motif ISO échappé incorrect) ; ils ont été corrigés avant les runs réussis. Aucun défaut de production n'a été masqué.
 
 Limites actuelles : ce noyau est une fondation testée, pas encore reliée à l'interface Mio, à une source de taxonomie, à une base ou à un moteur de scoring. Il ne calcule aucun score et ne publie aucune comparaison. Cette retenue est volontaire tant que les 62 règles et 119 profils de Benchmark restent en attente de validation méthodologique.
+
+
+## 12. Référentiel local versionné — 2 janvier 2027
+
+Un instantané statique du seul référentiel de référence a été exporté en lecture seule vers `src/lib/mio/benchmark/catalog-v1.json`. Il ne contient ni profils d'entreprises, ni participants, ni observations, ni rapports, ni jetons, ni données personnelles.
+
+Contenu de l'instantané :
+- 107 nœuds de taxonomie ;
+- 62 métriques globales ;
+- 62 règles de comparaison actives ;
+- 59 mappings secteur/sous-secteur ↔ métrique ;
+- 119 profils activité/métrique.
+
+Le module `src/lib/mio/benchmark-catalog.mjs` fournit validation structurelle (références, parenté, cycles, couverture des règles), résumé des catégories/statuts, recherche de métriques héritées depuis le sous-secteur parent et accès aux profils méthodologiques. Il reste local et statique : aucune requête Benchmark distante n'est nécessaire à l'exécution de ces fonctions.
+
+Validation CI sur le commit `830e37e1896da311cb1b5da23cd11ce56161f66c` :
+- run `53289287101` : succès complet, nouveau test d'intégrité du catalogue inclus ;
+- run `53289291996` : succès complet, nouveau test d'intégrité du catalogue inclus.
+- Les contrôles confirment l'intégrité des références du snapshot et préservent explicitement les statuts non approuvés. Aucun indicateur n'est activé pour scoring/publication.
+
+La donnée est un snapshot daté, pas une synchronisation automatique. Toute mise à jour future doit être explicitement versionnée, auditable et revalidée ; ne pas écraser silencieusement ce référentiel.
