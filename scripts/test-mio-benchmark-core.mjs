@@ -30,6 +30,7 @@ const approvedRule = {
   minimumSampleSize: 5,
 };
 const approvedProfile = {
+  activityId: "subsector-a1",
   comparisonReviewStatus: "approved",
   denominator: "eligible_students",
   normalizationMethod: "per_eligible_student",
@@ -166,4 +167,35 @@ test("observation eligibility rejects non-numeric values and unapproved methodol
     comparisonRule: { ...approvedRule, reviewStatus: "pending_review" },
   });
   assert.ok(pendingRule.blockers.includes("methodology_not_approved"));
+});
+
+test("unscoped studies may compare across industries but still require a matching activity profile", () => {
+  const result = evaluateBenchmarkObservationEligibility({
+    ...eligibleInput,
+    study: { ...eligibleInput.study, industryId: null },
+  });
+  assert.equal(result.eligible, true);
+  assert.deepEqual(result.blockers, []);
+});
+
+test("observation periods are always required and must be valid ISO dates", () => {
+  const missingPeriod = evaluateBenchmarkObservationEligibility({
+    ...eligibleInput,
+    observation: { ...eligibleInput.observation, periodStart: null },
+  });
+  assert.ok(missingPeriod.blockers.includes("observation_period_required_or_invalid"));
+
+  const invalidDate = evaluateBenchmarkObservationEligibility({
+    ...eligibleInput,
+    observation: { ...eligibleInput.observation, periodStart: "2026-02-30" },
+  });
+  assert.ok(invalidDate.blockers.includes("observation_period_required_or_invalid"));
+});
+
+test("activity-specific methodology cannot be borrowed from an unrelated branch", () => {
+  const result = evaluateBenchmarkObservationEligibility({
+    ...eligibleInput,
+    activityProfile: { ...approvedProfile, activityId: "sector-b" },
+  });
+  assert.ok(result.blockers.includes("activity_profile_scope_mismatch"));
 });
