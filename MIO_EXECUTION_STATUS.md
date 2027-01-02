@@ -687,3 +687,13 @@ Cet addendum prévaut sur les anciens états CI et les sections historiques ci-d
 - Aucun fichier 0001–0005 n'a été appliqué ou réordonné ; aucune candidate 0006 n'a été appliquée, même en Preview. Le baseline canonique doit être reconstruit depuis les migrations distantes exactes et l'état actuel avant toute application.
 - Le candidat reste SELECT-only, sans mutation, sans bucket, sans SECURITY DEFINER ; tests statiques seulement, pas de validation PostgreSQL réelle.
 - Aucune donnée métier lue/modifiée, aucun DDL/DML, aucun changement Auth/grants distant, aucun déploiement, aucune fusion.
+
+
+### Addendum — matrice complète des capacités Benchmark et CI, 2 janvier 2027
+- Création de `docs/GENESIS_BENCHMARK_MIO_CAPABILITY_MATRIX.md` : capacité, source Benchmark, maturité, risque, adaptateur Mio et tests d'acceptation pour taxonomie, KPI, mappings, profils, méthodologie, observations, consentement, cycle de vie, privacy, agrégation, scoring, readiness, rapports, publication, assistant et UI.
+- L'interface `/mio/benchmark` affiche désormais aussi le nombre de profils activité/métrique en attente (119), en plus des règles en revue (62).
+- Ajout de `request_id` aux observations du candidat SELECT-only avec index unique partiel par owner ; l'adaptateur restitue cet identifiant pour le futur replay idempotent.
+- Les deux workflows du commit matrice `b7e93d374057a1530e269b4afb4466d8321e7634` ont réussi, runs `53294680574` et `53294677255`, tests Benchmark complets et build Production compris.
+- Le HEAD documentaire `84ca170cfc7369763e8504e9ec7cd9e75d804168` est encore en CI au dernier contrôle ; aucune validation n'est anticipée.
+- La candidate SQL reste sous `supabase/mio/candidates/`, hors migrations applicables ; baseline local/distant non réconcilié ; aucun DDL/DML distant.
+- Aucun test Auth/Storage réel, aucun endpoint de mutation, aucune publication, aucun merge ni déploiement.
