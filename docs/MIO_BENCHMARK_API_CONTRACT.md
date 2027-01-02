@@ -78,3 +78,17 @@ Ne pas accorder globalement INSERT/UPDATE/DELETE aux neuf tables simplement pour
 ## 7. État
 
 Seule la route catalogue GET est implémentée et testée statiquement. Toutes les routes de mutation ci-dessus restent absentes. Aucun objet Benchmark n'a été créé dans Supabase et aucune migration n'a été appliquée.
+
+
+## 8. Adaptateur de persistance strict
+
+Le module `src/lib/mio/benchmark-persistence-adapter.mjs` prépare la conversion des lignes PostgreSQL vers des objets domaine sans faire de requête :
+- scope propriétaire et projet exacts obligatoires ;
+- validation des UUID, dates ISO, nombres finis, états et consentements ;
+- preuve HTTP(S) sans credentials, revue complète pour les observations finales ;
+- seuil distinct de confidentialité pour agrégats et scores ;
+- approbation méthodologique obligatoire pour exposer agrégats, scores et publications ;
+- rapport limité au chemin `owner/study/run/file` et checksum SHA-256 ;
+- score individuel interdit sans autorisation explicite de vue privée.
+
+Les adaptateurs sont testés isolément. Ils ne sont pas encore branchés à une route, car le schéma candidate reste SELECT-only et aucune transaction d'écriture n'est autorisée.
