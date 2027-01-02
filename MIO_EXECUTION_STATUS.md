@@ -3,7 +3,7 @@
 Dernière mise à jour : 2 janvier 2027  
 Dépôt : `mgharfaouisaad-cmyk/Mio`  
 Branche de travail : `mio-logical-isolation`  
-HEAD PR courant : `5778c21a3d38e45ee2c62f60fd7e8df68f4f1bc6` (documentation, PR #16)
+HEAD PR courant : `8c25e6c47223c0817ddd314cdd49d9f73c0b3b73` (documentation, PR #16)
 Dernier commit applicatif Benchmark validé par les deux workflows : `663c4cdb3a7389b66cc974abfe08b917313c7781`  
 PR #16 : ouverte en brouillon, non fusionnée.
 
