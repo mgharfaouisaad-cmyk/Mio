@@ -100,10 +100,8 @@ export default function MioKnowledgeWorkspace() {
       if (!nextId) setError("Connecte-toi depuis Mio Workspace pour ouvrir la mémoire persistante.");
       else setError("");
     };
-    // Subscribe first: INITIAL_SESSION is authoritative and must not be overwritten
-    // by a slower getUser() result from the previous auth state.
+    // INITIAL_SESSION is the sole initial identity authority; do not race it with getUser().
     const { data: listener } = client.auth.onAuthStateChange((_event: AuthChangeEvent, session: Session | null) => applySession(session?.user ?? null));
-    // INITIAL_SESSION is the sole initial identity authority; avoid stale lookup races.
     return () => { active = false; listener.subscription.unsubscribe(); };
   }, [client, clearPrivateData]);
 
