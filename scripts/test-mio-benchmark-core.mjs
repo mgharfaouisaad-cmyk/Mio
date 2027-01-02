@@ -6,6 +6,8 @@ import {
   evaluateBenchmarkCohortEligibility,
   evaluateBenchmarkMetricMethodology,
   evaluateBenchmarkObservationEligibility,
+  benchmarkAggregateSlices,
+  benchmarkScorePeers,
 } from "../src/lib/mio/benchmark-core.mjs";
 
 const industryNodes = [
@@ -215,4 +217,94 @@ test("cohort privacy threshold counts distinct subjects, not observation rows", 
     evaluateBenchmarkCohortEligibility(tenUnique, 12, 5),
     { eligible: false, distinctSubjectCount: 10, threshold: 12 },
   );
+});
+
+
+test("aggregation publishes only slices meeting distinct-subject privacy threshold", () => {
+  const observations = Array.from({ length: 10 }, (_, index) => ({
+    subjectId: "school-" + index,
+    metricId: "attendance-rate",
+    periodStart: "2026-09-01",
+    periodEnd: "2027-06-30",
+    dimensionKey: "primary",
+    industryId: "education",
+    countryCode: "MA",
+    sizeBand: "small",
+    currency: "MAD",
+    numericValue: 80 + index,
+  }));
+  observations.push({
+    subjectId: "one-off",
+    metricId: "attendance-rate",
+    periodStart: "2026-09-01",
+    periodEnd: "2027-06-30",
+    dimensionKey: "secondary",
+    industryId: "education",
+    countryCode: "MA",
+    sizeBand: "small",
+    currency: "MAD",
+    numericValue: 99,
+  });
+  const result = benchmarkAggregateSlices(observations, 2, 5);
+  assert.equal(result.privacyThreshold, 10);
+  assert.equal(result.slicesWritten, 1);
+  assert.equal(result.slicesBelowThreshold, 1);
+  assert.equal(result.slices[0].cohortSize, 10);
+  assert.equal(result.slices[0].mean, 84.5);
+  assert.equal(result.slices[0].median, 84.5);
+  assert.equal(result.slices[0].percentile25, 82.25);
+  assert.equal(result.slices[0].percentile75, 86.75);
+  assert.equal(result.slices[0].percentile90, 88.1);
+  assert.equal(result.slices[0].methodologyVersion, "1.3");
+});
+
+test("aggregation rejects duplicate subjects in a slice and malformed observations", () => {
+  const duplicate = [
+    { subjectId: "s1", metricId: "m1", periodStart: "2026-01-01", periodEnd: "2026-12-31", numericValue: 1 },
+    { subjectId: "s1", metricId: "m1", periodStart: "2026-01-01", periodEnd: "2026-12-31", numericValue: 2 },
+  ];
+  assert.throws(() => benchmarkAggregateSlices(duplicate, 10, 1), /duplicate_subject_in_aggregate_slice/);
+  assert.throws(() => benchmarkAggregateSlices([{ ...duplicate[0], numericValue: Infinity }], 10, 1), TypeError);
+});
+
+test("peer scoring follows direction, tie ranks and median gap", () => {
+  const peers = Array.from({ length: 10 }, (_, index) => ({
+    subjectId: "peer-" + index,
+    numericValue: index < 2 ? 10 : index * 10,
+  }));
+  const higher = benchmarkScorePeers(peers, "higher_is_better");
+  assert.equal(higher.eligible, true);
+  assert.equal(higher.scores[0].percentileRank, 0);
+  assert.equal(higher.scores[1].percentileRank, 0);
+  assert.equal(higher.scores[9].performanceScore, 100);
+  assert.equal(higher.scores[0].comparisonMedian, 50);
+  assert.equal(higher.scores[0].gapFromMedianPct, -80);
+
+  const lower = benchmarkScorePeers(peers, "lower_is_better");
+  assert.equal(lower.scores[0].percentileRank, 100);
+  assert.equal(lower.scores[9].performanceScore, 0);
+});
+
+test("target-range scoring is bounded and requires a valid range", () => {
+  const peers = Array.from({ length: 10 }, (_, index) => ({
+    subjectId: "target-" + index,
+    numericValue: 70 + index * 5,
+  }));
+  const result = benchmarkScorePeers(peers, "target_range", { targetMin: 90, targetMax: 100 });
+  assert.equal(result.scores.find(row => row.numericValue === 95)?.performanceScore, 100);
+  assert.ok(result.scores.every(row => row.performanceScore >= 0 && row.performanceScore <= 100));
+  assert.throws(() => benchmarkScorePeers(peers, "target_range"), /target_range requires/);
+});
+
+test("peer scoring fails closed below the privacy threshold", () => {
+  const peers = Array.from({ length: 9 }, (_, index) => ({
+    subjectId: "peer-" + index,
+    numericValue: index,
+  }));
+  assert.deepEqual(benchmarkScorePeers(peers, "higher_is_better"), {
+    eligible: false,
+    peerCount: 9,
+    privacyThreshold: 10,
+    scores: [],
+  });
 });
