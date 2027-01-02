@@ -552,3 +552,14 @@ Cet addendum prévaut sur les anciens états CI et les sections historiques ci-d
 - Le premier CI de ce document a révélé `nonEmpty is not defined` dans le validateur de catalogue ; le helper a été ajouté dans le commit `c30bfd866bcfc8ef341cea32263f4db299b09279`.
 - CI sur HEAD `c30bfd866bcfc8ef341cea32263f4db299b09279` : runs `53292558925` et `53292564702` réussis, tous tests Benchmark/Mio, typecheck, smoke tests et build Production.
 - Prochaine étape : relire les décisions ouvertes du modèle, produire une migration locale candidate et des tests statiques FK/RLS ; aucune application distante sans autorisation explicite.
+
+
+### Addendum — durcissement du catalogue Benchmark et réconciliation migrations, 2 janvier 2027
+- Durcissement de validateBenchmarkCatalogSnapshot : identité/versions/type/direction des métriques, état et seuil des règles, statut/échantillon des profils, pertinence/flags des mappings, doublons de couples industrie-métrique et auto-parentage.
+- Ajout de tests pour mapping dupliqué et définitions invalides.
+- CI des commits de code incluant ces contrôles : runs `53292558925` et `53292564702` terminés avec succès ; typecheck, tests Mio/Benchmark (catalogue, API, diagnostic, cycle de vie, observations, publication) et build Production réussis.
+- Audit en lecture seule de l'historique distant Supabase : migrations Mio enregistrées sous les versions `20261229213026` à `20261230205345`. Le dossier local `supabase/mio/migrations/0001` et `0002` vise encore `public.gc_*` et ne correspond pas au schéma distant `mio.*`; les fichiers locaux 0003/0004 sont conceptuellement correspondants mais leurs noms/versions diffèrent ; 0005 n'est pas dans l'historique distant observé.
+- Création de `docs/MIO_MIGRATION_HISTORY_RECONCILIATION.md`, commit `f1fa433972c8bbf9e94df4cc3ee7188feab69e12`. Cette divergence bloque la création/application d'une migration Benchmark tant que le baseline canonique n'est pas reconstruit.
+- Le schéma distant Mio reste en lecture seule : aucune table/policy/bucket/extension/migration créée ou appliquée ; aucune donnée Benchmark ou EnterOS touchée.
+- Aucun test Auth/Storage à deux comptes réels n'a été exécuté ; aucun secret demandé ou utilisé.
+- Prochaine étape : reconstruire le baseline de migrations Mio depuis l'historique distant et le schéma réellement vérifié, puis créer une candidate Benchmark isolée et des tests statiques RLS/FK avant tout branchement de persistance.
