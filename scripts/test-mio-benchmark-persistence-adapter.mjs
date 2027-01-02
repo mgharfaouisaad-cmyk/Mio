@@ -62,7 +62,7 @@ function observationRow(overrides = {}) {
   return {
     id: OBSERVATION, owner_id: OWNER, study_id: STUDY, study_subject_id: STUDY_SUBJECT,
     metric_code: "attendance_rate", catalog_version: "benchmark-catalog-v1",
-    metric_definition_version: 1, numeric_value: "94.5",
+    metric_definition_version: 1, request_id: "b0000000-0000-4000-8000-00000000000b", numeric_value: "94.5",
     period_start: "2026-01-01", period_end: "2026-12-31",
     dimensions: { country_code: "MA" }, dimension_key: '{"country_code":"MA"}',
     source_title: "Annual report", source_url: "https://example.com/report.pdf",
@@ -119,6 +119,7 @@ test("participant adapter keeps participation and aggregation consent separate",
 test("observation adapter validates owner, study, evidence, dates and review completeness", () => {
   const mapped = mapBenchmarkObservationRow(observationRow(), { ownerId: OWNER, studyId: STUDY });
   assert.equal(mapped.numericValue, 94.5);
+  assert.equal(mapped.requestId, "b0000000-0000-4000-8000-00000000000b");
   assert.equal(mapped.verificationStatus, "unverified");
   assert.throws(
     () => mapBenchmarkObservationRow(observationRow({ owner_id: SUBJECT }), { ownerId: OWNER, studyId: STUDY }),
