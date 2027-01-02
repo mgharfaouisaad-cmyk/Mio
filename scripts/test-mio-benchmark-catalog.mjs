@@ -80,6 +80,14 @@ test("catalog validation detects broken parent and metric references", () => {
   assert.equal(result.valid, false);
   assert.ok(result.blockers.includes("taxonomy_parent_missing:" + invalid.taxonomy[0].code));
   assert.ok(result.blockers.includes("mapping_metric_missing"));
+
+  const cycle = structuredClone(catalog);
+  const first = cycle.taxonomy[0];
+  const second = cycle.taxonomy[1];
+  first.parentSourceId = second.sourceId;
+  second.parentSourceId = first.sourceId;
+  const cycleResult = validateBenchmarkCatalogSnapshot(cycle);
+  assert.ok(cycleResult.blockers.some(blocker => blocker.startsWith("taxonomy_cycle:")));
 });
 
 test("unknown and inactive industry nodes return no inherited metrics", () => {
