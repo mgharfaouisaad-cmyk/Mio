@@ -3,7 +3,8 @@
 Dernière mise à jour : 2 janvier 2027  
 Dépôt : `mgharfaouisaad-cmyk/Mio`  
 Branche de travail : `mio-logical-isolation`  
-HEAD validé CI : `9beb29c5b800aab3b50d8b0186f4f5e65d0066cb`  
+HEAD PR courant : `c243175e45ebfb5b7e11d06084a6e7a279089462` (documentation)  
+Dernier commit applicatif validé CI : `16ee0051559490760a71964689b9fe63d0e9f4ad`  
 PR #16 : ouverte en brouillon, non fusionnée.
 
 ## Garde-fous actifs — état courant
@@ -239,7 +240,7 @@ Décision produit confirmée le 31 décembre 2026 :
 ### Vérification Supabase en lecture seule
 - Projet `thrgplygafnwuntqyqoq` confirmé `ACTIVE_HEALTHY`.
 - Les migrations `mio_durable_conversations` et `mio_request_idempotency` sont présentes dans l'historique distant.
-- Tables `mio.conversations` et `mio.conversation_messages` : zéro ligne au contrôle.
+- Les dix tables Mio (`activity`, `conversation_messages`, `conversations`, `documents`, `dossiers`, `memories`, `profiles`, `projects`, `sources`, `work_items`) sont à zéro ligne au contrôle.
 - RLS activé sur les deux tables ; politiques `owner_id = auth.uid()` en lecture/écriture.
 - Clé étrangère composite message → conversation sur `(conversation_id, owner_id)`, et clé étrangère composite conversation → projet sur `(project_id, owner_id)`.
 - Index unique d'idempotence confirmé.
@@ -267,8 +268,8 @@ Décision produit confirmée le 31 décembre 2026 :
 - CI du commit `15f331a8d76e53000b11a908397f726205d5f213`, run `53225766873` : succès complet, y compris les 14 tests de conversation/récupération, le test HTTP et le build Production.
 
 ### Dernière validation et état de déploiement — 2 janvier 2027
-- HEAD courant : `27b6c6a0b513e20d7c4bdf5621b1a0baf8a1024d`, PR #16 toujours `OPEN`, `DRAFT`, `merged=false).
-- CI de ce HEAD : runs `53226752390` et `53226748304`, tous deux succès. Les contrôles incluent typecheck, tous les tests Mio, le test HTTP local (503 fail-closed / 403 cross-origin) et le build de production.
+- HEAD courant : `c243175e45ebfb5b7e11d06084a6e7a279089462` (documentation), PR #16 toujours `OPEN`, `DRAFT`, `merged=false`.
+- Dernier commit applicatif `16ee0051559490760a71964689b9fe63d0e9f4ad` : runs `53226682670` et `53226673557`, succès. Le HEAD documentaire `c243175e45ebfb5b7e11d06084a6e7a279089462` : run `53226936394`, succès. Les contrôles incluent typecheck, tous les tests Mio, le test HTTP local (503 fail-closed / 403 cross-origin) et le build de production.
 - Les deux interfaces client Mio (workspace et knowledge) utilisent désormais `INITIAL_SESSION` comme seule autorité d'initialisation ; aucun appel client `getUser()` concurrent ne peut écraser la session initiale.
 - Une session initiale signée-out ne doit pas effacer les brouillons anonymes : seul un véritable changement d'identité réinitialise l'espace visible. Les tests de non-régression couvrent ce comportement.
 - L'archive locale n'est réclamée par un compte qu'après transfert cloud sans conflits ni éléments orphelins. En cas de conflit, elle reste disponible et non attribuée.
