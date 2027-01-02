@@ -571,3 +571,15 @@ Cet addendum prévaut sur les anciens états CI et les sections historiques ci-d
 - Le relevé de migrations distantes confirme l'écart avec les fichiers locaux 0001/0002 historiques. Aucun accès au SQL source historique n'est fourni par le relevé ; reconstruction à partir de l'état réel et des fichiers versionnés nécessaire.
 - Documentation de réconciliation ajoutée dans `docs/MIO_MIGRATION_HISTORY_RECONCILIATION.md`, commit `f1fa433972c8bbf9e94df4cc3ee7188feab69e12`.
 - Aucune migration ou DDL exécuté ; la candidate Benchmark reste non créée, en attente du baseline canonique.
+
+
+### Addendum — candidate SQL Benchmark et contrats d'API, 2 janvier 2027
+- La candidate `supabase/mio/migrations/0006_mio_benchmark_foundation.sql` a été réduite à un seul bloc transactionnel cohérent (9 tables, 9 politiques RLS SELECT owner-scoped, 9 activations RLS) ; le suffixe dupliqué a été supprimé.
+- Correction de contraintes SQL mal formées repérées par inspection, ajout du lien consentement participation/agrégation, statut retrait, version de consentement, checksum SHA-256 des rapports terminés, et FK reviewer en RESTRICT.
+- Vérification des ACL par défaut distants : le schéma `mio` attribue par défaut `arwd` à authenticated sur les nouvelles tables. La candidate révoque INSERT/UPDATE/DELETE et n'accorde que SELECT ; les politiques restent SELECT-only. Cela bloque les écritures directes jusqu'à l'existence de routes transactionnelles contrôlées.
+- La candidate réutilise `mio.set_updated_at()`, fonction existante vérifiée en lecture seule ; aucun bucket ou objet de stockage n'est créé.
+- Ajout de contrôles statiques sur les chaînes/parenthèses, les blocs transactionnels, le nombre de tables/RLS/policies, les FKs, les droits et les contraintes.
+- Runs `53293143568` et `53293140356` terminés avec succès : typecheck, tous les tests Mio/Benchmark, test de candidate SQL et build Production.
+- Contrat API documenté dans `docs/MIO_BENCHMARK_API_CONTRACT.md` : seul GET catalogue existe ; les routes de mutation restent absentes, les exigences owner/project, same-origin, idempotence et transactions sont définies.
+- Le modèle et les limites de la candidate sont documentés dans `docs/MIO_BENCHMARK_DATA_MODEL.md` et `docs/GENESIS_BENCHMARK_CAPABILITY_AUDIT.md`.
+- La candidate 0006 reste non appliquée ; l'historique de migrations local/distant reste à réconcilier avant toute application. Aucun objet ou donnée Benchmark/EnterOS modifié dans Supabase.
