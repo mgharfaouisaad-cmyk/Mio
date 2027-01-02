@@ -28,6 +28,11 @@ assert.match(conversationsApi, /conversation\.project_id !== expectedProjectId/,
 assert.match(conversationsApi, /\.eq\(["']conversation_id["'],\s*conversationId\)[\s\S]{0,120}\.eq\(["']owner_id["'],\s*user\.id\)/, "message history must be scoped to both thread and owner");
 assert.match(conversationsApi, /\.eq\(["']id["'],\s*projectId\)\.eq\(["']owner_id["'],\s*user\.id\)/, "new conversation creation must verify project ownership");
 
+const conversationIdempotencyMigration = await readFile(new URL("../../supabase/mio/migrations/0004_mio_request_idempotency.sql", import.meta.url), "utf8");
+assert.match(conversationIdempotencyMigration, /create unique index if not exists mio_conversation_messages_request_id_uidx/, "request IDs must be protected by a database uniqueness constraint");
+assert.match(conversationIdempotencyMigration, /on mio\.conversation_messages \(owner_id, \(metadata ->> 'request_id'\)\)/, "request idempotency must be isolated by owner");
+assert.match(conversationIdempotencyMigration, /where role = 'user' and metadata \? 'request_id'/, "idempotency must apply only to user turns carrying a request ID");
+
 const assistApi = await readFile(new URL("assist/route.ts", root), "utf8");
 assert.match(assistApi, /\.eq\(["']conversation_id["'],\s*conversation\.id\)\.eq\(["']owner_id["'],\s*user\.id\)/, "assistant context history must be scoped to the owned conversation");
 assert.match(assistApi, /conversation\.project_id !== requestedProjectId/, "assistant requests must match the conversation's project scope");
