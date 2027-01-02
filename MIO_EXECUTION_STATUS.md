@@ -455,3 +455,12 @@ Cet addendum prévaut sur les anciens états CI et les sections historiques ci-d
 - Documentation : `docs/GENESIS_BENCHMARK_CAPABILITY_AUDIT.md`, commit `3675a906a3b4f2b77e9fa6ed61d5e6b3467232dc`.
 - Aucun accès aux données d'entreprises/observations, aucune mutation Supabase, aucun appel de calcul/scoring/publication, aucun déploiement.
 - Prochaine étape : compléter l'audit des règles métier et des invariants de matching, puis concevoir les structures de données d'étude/cohorte dans Mio sans réutiliser les tables/RPC publiques Benchmark.
+
+
+### Addendum — audit du workflow de consentement et des mappings Benchmark, 2 janvier 2027
+- Lecture seule des fonctions et triggers : invitation à usage unique avec hash SHA-256/expiration/révocation ; consentement participation distinct de l'agrégation ; trigger `pilot_capture_invitation_consent` conserve la version de consentement ; jeton portail haché et expirant après 30 jours.
+- Portail : invitation acceptée, participant actif/terminé, étude en collecte ; observations numériques avec période et source HTTP(S), créées en `unverified` ; vérification requiert décision et note d'au moins 12 caractères.
+- Constat majeur : les fonctions historiques de calcul, scoring, readiness et eligibility ne consultent ni `benchmark_industry_metric_map` ni `benchmark_activity_metric_profile`. Le portail participant retourne tous les KPI numériques actifs et la soumission ne vérifie pas le mapping secteur/métrique. La garde publication ne vérifie que la règle globale.
+- Conséquence : le mapping et les profils du catalogue ne sont pas appliqués comme garde-fous dans le moteur historique. Mio appliquera ses propres gates strictes : métrique mappée, règle globale approuvée et profil activité/métrique approuvé.
+- Aucun correctif historique, aucune modification Supabase, aucun appel de RPC métier et aucune donnée individuelle consultée. Détails consignés dans `docs/GENESIS_BENCHMARK_CAPABILITY_AUDIT.md`, commit `d4b574925cf8fa6fccf679170ddb21f1675e066d`.
+- Prochaine étape : formaliser le workflow étude/cohorte/consentement de Mio comme machine à états pure et testée, puis définir les contrats de données avant toute persistance.
