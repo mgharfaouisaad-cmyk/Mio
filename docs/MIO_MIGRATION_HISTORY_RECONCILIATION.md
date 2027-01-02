@@ -56,3 +56,6 @@ Les relevés décrivent l'état actuel, mais ne prouvent pas l'historique de cha
 ## Mise en quarantaine de la candidate Benchmark
 
 Le SQL Benchmark a été déplacé hors du répertoire de migrations vers `supabase/mio/candidates/0006_mio_benchmark_foundation.sql`. Le fichier ne peut donc plus être pris pour une migration numérotée à appliquer par erreur dans cette séquence locale. Le test statique lit désormais le chemin de candidate. Les migrations 0001 à 0005 restent non réconciliées ; ne pas les pousser en bloc vers le projet distant.
+
+
+L'instantané descriptif des colonnes, contraintes, index, RLS, grants, fonctions et triggers relevés est consigné dans `docs/MIO_SCHEMA_BASELINE_SNAPSHOT.md`. Il décrit l'état actuel, sans prétendre reconstituer le SQL historique exact.
