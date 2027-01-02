@@ -65,3 +65,36 @@ test("conversation history ignores malformed assistant metadata", () => {
   assert.equal(result[0].id, "u");
   assert.equal(result[0].metadata.delivery_status, "pending");
 });
+
+
+test("conversation history marks stale awaiting turns as interrupted without mutating storage data", () => {
+  const now = Date.parse("2027-01-02T12:10:00.000Z");
+  const oldTurn = {
+    id: "user-stale", role: "user", content: "requête interrompue",
+    created_at: "2027-01-02T12:07:00.000Z",
+    metadata: { request_id: "req-stale", delivery_status: "awaiting_assistant", keep: true },
+  };
+  const result = reconcileMioConversationHistory([oldTurn], now);
+  assert.equal(result[0].metadata.delivery_status, "failed");
+  assert.match(result[0].metadata.failure_reason, /Traitement interrompu/);
+  assert.equal(result[0].metadata.keep, true);
+  assert.equal(oldTurn.metadata.delivery_status, "awaiting_assistant");
+});
+
+test("conversation history leaves recent awaiting turns pending", () => {
+  const now = Date.parse("2027-01-02T12:10:00.000Z");
+  const result = reconcileMioConversationHistory([{
+    id: "user-recent", role: "user", created_at: "2027-01-02T12:09:30.000Z",
+    metadata: { delivery_status: "awaiting_assistant" },
+  }], now);
+  assert.equal(result[0].metadata.delivery_status, "awaiting_assistant");
+});
+
+test("conversation history never marks a durable assistant reply as interrupted", () => {
+  const now = Date.parse("2027-01-02T12:10:00.000Z");
+  const result = reconcileMioConversationHistory([
+    { id: "assistant-old", role: "assistant", metadata: { in_reply_to_message_id: "user-old" } },
+    { id: "user-old", role: "user", created_at: "2027-01-02T12:01:00.000Z", metadata: { delivery_status: "awaiting_assistant" } },
+  ], now);
+  assert.equal(result.find(message => message.id === "user-old").metadata.delivery_status, "completed");
+});
