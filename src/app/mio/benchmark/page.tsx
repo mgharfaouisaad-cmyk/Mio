@@ -35,8 +35,18 @@ type BenchmarkMetric = {
   methodologyStatus: string;
   activityProfileStatus: string;
   methodologyBlockers: string[];
+  requiredDimensions: string[];
+  missingDimensions: string[];
+  recommendedActions: string[];
   availableForComparison: boolean;
   privacyThreshold: number;
+};
+
+type DiagnosticSummary = {
+  totalMetrics: number;
+  readyForComparison: number;
+  methodologyBlocked: number;
+  missingDimensions: number;
 };
 
 const categoryLabels: Record<string, string> = {
@@ -65,6 +75,7 @@ export default function MioBenchmarkPage() {
   const [selectedIndustryCode, setSelectedIndustryCode] = useState("");
   const [industry, setIndustry] = useState<Industry | null>(null);
   const [metrics, setMetrics] = useState<BenchmarkMetric[]>([]);
+  const [diagnosticSummary, setDiagnosticSummary] = useState<DiagnosticSummary | null>(null);
   const [search, setSearch] = useState("");
   const [loadingCatalog, setLoadingCatalog] = useState(true);
   const [loadingMetrics, setLoadingMetrics] = useState(false);
@@ -120,6 +131,7 @@ export default function MioBenchmarkPage() {
         if (!response.ok) throw new Error(typeof result.error === "string" ? result.error : "Métriques indisponibles.");
         setIndustry(result.industry ?? null);
         setMetrics(Array.isArray(result.metrics) ? result.metrics : []);
+        setDiagnosticSummary(result.diagnostic?.summary ?? null);
       } catch (cause) {
         if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : "Lecture des métriques impossible.");
       } finally {
@@ -223,6 +235,9 @@ export default function MioBenchmarkPage() {
             </label>
           </div>
 
+          {diagnosticSummary && <div style={{ border: "1px solid rgba(159,181,214,.14)", borderRadius: 12, background: "rgba(16,26,43,.55)", padding: 13, marginBottom: 14, color: "#aab8ce", fontSize: 12 }}>
+            Diagnostic : {diagnosticSummary.readyForComparison} / {diagnosticSummary.totalMetrics} indicateur(s) prêt(s) · {diagnosticSummary.methodologyBlocked} méthode(s) à valider · {diagnosticSummary.missingDimensions} indicateur(s) avec dimensions manquantes.
+          </div>}
           {loadingMetrics ? <p style={{ color: "#91a5be" }}>Chargement des indicateurs…</p> : visibleMetrics.length === 0 ? (
             <div style={{ border: "1px dashed rgba(159,181,214,.22)", borderRadius: 14, padding: 24, color: "#91a5be" }}>Aucun indicateur mappé pour ce secteur dans le référentiel actuel.</div>
           ) : (
@@ -240,7 +255,7 @@ export default function MioBenchmarkPage() {
                       color: metric.availableForComparison ? "#68e1df" : "#efc27e",
                       background: metric.availableForComparison ? "rgba(104,225,223,.08)" : "rgba(160,110,35,.12)",
                       borderRadius: 99, padding: "5px 8px", fontSize: 10, whiteSpace: "nowrap",
-                    }}>{metric.availableForComparison ? "Méthode approuvée" : "En revue"}</span>
+                    }}>{metric.availableForComparison ? "Prête à comparer" : "À compléter"}</span>
                   </div>
                   {metric.description && <p style={{ color: "#aab8ce", fontSize: 12, lineHeight: 1.6, margin: "12px 0" }}>{metric.description}</p>}
                   {metric.formula && <div style={{ borderRadius: 9, background: "rgba(6,13,24,.7)", padding: 10, color: "#c8d7ea", fontSize: 11, lineHeight: 1.5, overflowWrap: "anywhere" }}>Formule : {metric.formula}</div>}
@@ -252,8 +267,11 @@ export default function MioBenchmarkPage() {
                   <div style={{ borderTop: "1px solid rgba(159,181,214,.12)", marginTop: 14, paddingTop: 11, color: "#91a5be", fontSize: 11, lineHeight: 1.6 }}>
                     <div>Mapping : {metric.mappedAt.name}</div>
                     <div>Profil : {metric.activityProfileStatus} · Méthode : {metric.methodologyStatus}</div>
-                    {metric.methodologyBlockers.length > 0 && <div style={{ color: "#efc27e", marginTop: 5 }}>Validation requise : {metric.methodologyBlockers.length} point(s)</div>}
-                    <div style={{ marginTop: 5, color: "#8296b0" }}>{metric.requiredForProfile ? "Requise pour le profil" : "Indicateur complémentaire"} · {metric.relevance}</div>
+                    {metric.methodologyBlockers.length > 0 && <div style={{ color: "#efc27e", marginTop: 5 }}>Validation méthodologique : {metric.methodologyBlockers.length} point(s)</div>}
+                    <div style={{ marginTop: 5 }}>Dimensions requises : {metric.requiredDimensions.length ? metric.requiredDimensions.join(", ") : "à définir"}</div>
+                    {metric.missingDimensions.length > 0 && <div style={{ color: "#efc27e", marginTop: 4 }}>Dimensions non renseignées : {metric.missingDimensions.join(", ")}</div>}
+                    {metric.recommendedActions.length > 0 && <ul style={{ margin: "8px 0 0", paddingLeft: 17, color: "#b8c8dc" }}>{metric.recommendedActions.slice(0, 3).map((action,index) => <li key={index}>{action}</li>)}</ul>}
+                    <div style={{ marginTop: 7, color: "#8296b0" }}>{metric.requiredForProfile ? "Requise pour le profil" : "Indicateur complémentaire"} · {metric.relevance}</div>
                   </div>
                 </article>
               ))}
