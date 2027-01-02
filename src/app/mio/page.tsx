@@ -812,7 +812,7 @@ export default function MioWorkspace() {
             <p style={{margin:"8px 0",fontSize:13}}>Éléments à ajouter : {transferPreview.entriesToCreate.length} · déjà présents : {transferPreview.entriesAlreadyPresent.length} · conflits : {transferPreview.entryConflicts.length}</p>
             {transferPreview.entriesWithMissingProject.length > 0 && <p style={{margin:"8px 0",fontSize:13,color:"#9a5b13"}}>Éléments sans projet compatible : {transferPreview.entriesWithMissingProject.length}</p>}
             {(transferPreview.projectConflicts.length > 0 || transferPreview.entryConflicts.length > 0) && <p style={{margin:"8px 0",fontSize:13,color:"#9a5b13"}}>Les identifiants en conflit seront ignorés. Les contenus cloud ne seront jamais remplacés.</p>}
-            <button className="mio-primary" type="button" onClick={transferToCloud} disabled={cloudBusy || (transferPreview.projectsToCreate.length === 0 && transferPreview.entriesToCreate.length === 0)}><Cloud size={14}/> Confirmer l’ajout sans écrasement</button>
+            <button className="mio-primary" type="button" onClick={transferToCloud} disabled={cloudBusy || (!legacyRecoverySource && transferPreview.projectsToCreate.length === 0 && transferPreview.entriesToCreate.length === 0)}><Cloud size={14}/> Confirmer l’ajout sans écrasement</button>
           </div>}
         </section>
         <div className="mio-welcome"><div><div className="mio-eyebrow"><Sparkles size={14}/> INTELLIGENCE DE TRAVAIL</div><h1>Bonjour. Je suis <em>Mio.</em></h1><p>Un centre de continuité pour organiser les projets, conserver les décisions et transformer les idées en travail vérifiable.</p></div><div className="mio-orb"><BrainCircuit size={43}/></div></div>
