@@ -217,7 +217,7 @@ assert.match(documentApi, /createSignedUploadUrl\(path,\s*\{\s*upsert:\s*false\s
 assert.match(documentApi, /MAX_FILE_SIZE = 10 \* 1024 \* 1024/, "document upload must enforce the 10 MiB limit on the server");
 assert.match(documentApi, /body\.mimeType !== expectedMime/, "document upload must validate the declared MIME type against its extension");
 assert.match(documentApi, /parts\[0\] !== ownerId/, "document storage paths must be bound to the authenticated owner");
-assert.match(documentApi, /parts\[1\] !== \(projectId \|\| "unassigned"\)/, "document storage paths must be bound to the expected project folder");
+assert.match(documentApi, /parts\[1\] === \(projectId \|\| "unassigned"\)/, "document storage paths must be bound to the expected project folder");
 assert.match(documentApi, /\.eq\(["']owner_id["'],\s*user\.id\)[\s\S]{0,100}\.eq\(["']storage_path["'],\s*path\)/, "finalization retries must look up an existing document within the authenticated owner");
 assert.match(documentApi, /alreadyFinalized:\s*true/, "a lost finalize response must be safely retryable without duplicate metadata");
 assert.match(documentApi, /registeredDocument[\s\S]*if \(registeredDocument\)[\s\S]*status:\s*409[\s\S]*storage\.from\(BUCKET\)\.remove/, "abort must refuse to remove a file already registered as a document");
