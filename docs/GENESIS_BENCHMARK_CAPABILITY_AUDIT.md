@@ -281,3 +281,22 @@ Tests de non-régression couvrant transitions, invitation, double consentement, 
 CI sur le HEAD `160c0812bb1b874058cdb28eea3ac4287cb78b54` : runs `53291124527` et `53291130880` réussis, incluant typecheck, tous les tests Mio/Benchmark et build Production.
 
 Ce contrat est un module pur uniquement : aucun workflow d'étude n'est encore persistant ou exposé par API ; aucune donnée de participant, observation ou rapport n'a été créée.
+
+
+## 18. Contrat de soumission et revue d'observations — 2 janvier 2027
+
+Le module pur `src/lib/mio/benchmark-observations.mjs` complète le cycle de vie :
+- soumission seulement pendant une étude en collecte, par un participant actif ayant accepté la participation ;
+- métrique active, numérique, mappée, avec règle globale et profil présents ;
+- scope sectoriel hiérarchique, pays et dates contrôlés ;
+- valeur numérique finie, source titrée et URL HTTP(S) sans identifiants intégrés ;
+- dimensions requises non vides, valeurs scalaires finies et absence de clés inattendues ;
+- consentement agrégé conservé séparément ; une soumission pilote peut être acceptée avec méthode en attente, mais est explicitement marquée `methodologyPending` et ne passe pas la porte de cohorte.
+
+La revue humaine est une opération distincte : propriétaire de l'étude ou administrateur plateforme, observation actuellement `unverified`, décision verified/rejected, note 12–2 000 caractères ; une décision verified exige la source, une valeur numérique et une période valide. Le module retourne un patch proposé et ne persiste rien.
+
+Tests de non-régression : consentements distincts, méthode en attente, mapping, scope, pays, période, source, URL dangereuse/avec identifiants, dimensions absentes/blanches/inattendues/invalides, autorisation reviewer, note, validation et rejet.
+
+CI sur le HEAD code `0071d1a05f8120646af15b3f524bf538c6c61df1` : runs `53291509077` et `53291514529` réussis, typecheck, tous tests Mio/Benchmark et build Production.
+
+Aucune route de mutation, aucune table, aucun participant, aucune observation ou revue réelle créée. L'authentification, l'autorisation, la journalisation transactionnelle et les tests Auth/Storage restent nécessaires avant toute persistance.
