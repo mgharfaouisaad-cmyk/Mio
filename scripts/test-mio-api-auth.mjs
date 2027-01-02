@@ -221,10 +221,10 @@ assert.match(documentApi, /\.eq\(["']id["'],\s*parsed\.value\.id\)\.eq\(["']owne
 assert.match(documentApi, /if \(storageError\)[\s\S]{0,140}Fichier privé non supprimé ; sa fiche est conservée/, "failed storage deletion must preserve the document metadata row");
 assert.match(documentApi, /if \(rowError\)[\s\S]{0,140}Storage supprimé ; nettoyage de sa fiche à terminer/, "metadata deletion failures must be reported distinctly after storage removal");
 
-const knowledgeComponent = await readFile(new URL("../src/components/mio/knowledge-workspace.tsx", import.meta.url), "utf8");
-const uploadStart = knowledgeComponent.indexOf("let finalizeStarted = false");
-const uploadEnd = knowledgeComponent.indexOf("async function", uploadStart + 20);
-const uploadFlow = knowledgeComponent.slice(uploadStart, uploadEnd > uploadStart ? uploadEnd : uploadStart + 7000);
+const documentKnowledgeComponent = await readFile(new URL("../src/components/mio/knowledge-workspace.tsx", import.meta.url), "utf8");
+const uploadStart = documentKnowledgeComponent.indexOf("let finalizeStarted = false");
+const uploadEnd = documentKnowledgeComponent.indexOf("async function", uploadStart + 20);
+const uploadFlow = documentKnowledgeComponent.slice(uploadStart, uploadEnd > uploadStart ? uploadEnd : uploadStart + 7000);
 assert.ok(uploadStart >= 0, "document upload must track whether finalization has started");
 const finalizeFlagIndex = uploadFlow.indexOf("finalizeStarted = true");
 const finalizeRequestIndex = uploadFlow.indexOf('fetch("/api/mio/documents/file"', finalizeFlagIndex);
