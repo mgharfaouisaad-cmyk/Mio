@@ -95,6 +95,7 @@ console.log("Mio legacy archive recovery regression tests passed (11 assertions)
 const rlsOptimization = await readFile(new URL("../supabase/mio/migrations/0005_mio_rls_initplan_optimization.sql", import.meta.url), "utf8");
 assert.equal((rlsOptimization.match(/owner_id = \(select auth\.uid\(\)\)/g) ?? []).length, 4, "both Mio conversation RLS policies must evaluate auth.uid() through a scalar subquery for USING and WITH CHECK");
 assert.equal((rlsOptimization.match(/create policy mio_(?:conversations|conversation_messages)_owner_all/g) ?? []).length, 2, "the optimization must recreate only the two audited Mio owner policies");
+assert.equal((rlsOptimization.match(/for all to authenticated/g) ?? []).length, 2, "the optimized policies must preserve the authenticated-only role scope");
 assert.equal(/public\.|benchmark_|enteros_/i.test(rlsOptimization), false, "the Mio RLS optimization must not touch Benchmark, EnterOS, or public-schema policies");
 console.log("Mio conversation RLS performance regression tests passed (3 assertions).");
 
