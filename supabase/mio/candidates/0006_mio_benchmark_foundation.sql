@@ -412,6 +412,16 @@ begin
     end if;
   end if;
 
+  if tg_table_name = 'benchmark_study_subjects' then
+    perform 1 from mio.benchmark_subjects subject
+    where subject.id = (row_data ->> 'subject_id')::uuid
+      and subject.owner_id = (row_data ->> 'owner_id')::uuid
+    for update;
+    if not found then
+      raise exception using errcode = '23503', message = 'benchmark_subject_missing';
+    end if;
+  end if;
+
   if tg_table_name = 'benchmark_studies' then
     initial_status := row_data ->> 'status';
     expected_status := 'draft';
