@@ -596,3 +596,11 @@ Cet addendum prévaut sur les anciens états CI et les sections historiques ci-d
 - Contrats API futurs documentés dans `docs/MIO_BENCHMARK_API_CONTRACT.md` : seule la route GET du catalogue est active ; toutes les mutations restent absentes.
 - Aucun objet de migration appliqué, aucune table créée, aucun DML, aucun bucket, aucune route mutation, aucun RPC Benchmark historique, aucun déploiement et aucune fusion.
 - Prochaine étape : terminer CI du HEAD courant, puis auditer et concevoir les mécanismes transactionnels d'écriture sans élargir les privilèges directs ; maintenir les gates méthodologiques en mode fail-closed.
+
+
+### Addendum — candidate Benchmark mise en quarantaine, 2 janvier 2027
+- Déplacement du SQL non appliqué hors de `supabase/mio/migrations` vers `supabase/mio/candidates/0006_mio_benchmark_foundation.sql` pour éviter qu'il soit confondu avec une migration prête à pousser.
+- Le test statique a été redirigé vers ce chemin ; le fichier numéroté 0006 a été supprimé du répertoire migrations. Vérification de l'arborescence : migrations 0001–0005 seulement ; candidate isolée présente.
+- Les commits de déplacement et de documentation sont dans l'historique de la branche ; PR #16 reste OPEN/DRAFT.
+- Les workflows sur les versions précédentes ont validé les tests candidate après correction des échappements regex ; les runs du dernier commit sont à recontrôler avant toute affirmation de succès final.
+- Aucun DDL distant ni aucune donnée Benchmark/EnterOS modifiée.
