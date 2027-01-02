@@ -223,13 +223,13 @@ assert.match(documentApi, /if \(storageError\)[\s\S]{0,140}Fichier privé non su
 assert.match(documentApi, /if \(rowError\)[\s\S]{0,140}Storage supprimé ; nettoyage de sa fiche à terminer/, "metadata deletion failures must be reported distinctly after storage removal");
 
 const documentKnowledgeComponent = await readFile(new URL("../src/components/mio/knowledge-workspace.tsx", import.meta.url), "utf8");
-const uploadStart = documentKnowledgeComponent.indexOf("let finalizeStarted = false");
-const uploadEnd = documentKnowledgeComponent.indexOf("async function", uploadStart + 20);
-const uploadFlow = documentKnowledgeComponent.slice(uploadStart, uploadEnd > uploadStart ? uploadEnd : uploadStart + 7000);
-assert.ok(uploadStart >= 0, "document upload must track whether finalization has started");
-const finalizeFlagIndex = uploadFlow.indexOf("finalizeStarted = true");
-const finalizeRequestIndex = uploadFlow.indexOf('fetch("/api/mio/documents/file"', finalizeFlagIndex);
-assert.ok(finalizeFlagIndex >= 0 && finalizeRequestIndex > finalizeFlagIndex, "the client must mark finalization before sending the finalize request");
-assert.match(uploadFlow, /if \(uploadPath && !finalizeStarted\)/, "the client must not race a possibly successful finalization with abort cleanup");
+const docLifecycleUploadStart = documentKnowledgeComponent.indexOf("let finalizeStarted = false");
+const docLifecycleUploadEnd = documentKnowledgeComponent.indexOf("async function", docLifecycleUploadStart + 20);
+const docLifecycleUploadFlow = documentKnowledgeComponent.slice(docLifecycleUploadStart, docLifecycleUploadEnd > docLifecycleUploadStart ? docLifecycleUploadEnd : docLifecycleUploadStart + 7000);
+assert.ok(docLifecycleUploadStart >= 0, "document upload must track whether finalization has started");
+const docLifecycleFinalizeFlagIndex = docLifecycleUploadFlow.indexOf("finalizeStarted = true");
+const docLifecycleFinalizeRequestIndex = docLifecycleUploadFlow.indexOf('fetch("/api/mio/documents/file"', docLifecycleFinalizeFlagIndex);
+assert.ok(docLifecycleFinalizeFlagIndex >= 0 && docLifecycleFinalizeRequestIndex > docLifecycleFinalizeFlagIndex, "the client must mark finalization before sending the finalize request");
+assert.match(docLifecycleUploadFlow, /if \(uploadPath && !finalizeStarted\)/, "the client must not race a possibly successful finalization with abort cleanup");
 
 console.log("Mio document lifecycle boundary regression tests passed.");
