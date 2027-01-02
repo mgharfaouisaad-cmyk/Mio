@@ -24,6 +24,10 @@ function isRecord(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
+function nonEmpty(value) {
+  return typeof value === "string" && value.trim().length > 0;
+}
+
 function requiredString(value, code) {
   if (typeof value !== "string" || value.trim().length === 0) fail(code);
   return value;
@@ -159,15 +163,23 @@ export function mapBenchmarkSubjectRow(row, { ownerId }) {
 export function mapBenchmarkStudySubjectRow(row, { ownerId, studyId }) {
   const expectedOwnerId = ownerScope(row, ownerId, studyId);
   const consentStatus = enumValue(row.participation_consent_status, CONSENT_STATUSES, "benchmark_consent_status_invalid");
+  const participationStatus = enumValue(row.participation_status, PARTICIPATION_STATUSES, "benchmark_participation_status_invalid");
   const consentToAggregate = row.consent_to_aggregate === true;
   if (row.consent_to_aggregate !== true && row.consent_to_aggregate !== false) fail("benchmark_aggregation_consent_invalid");
   if (consentToAggregate && consentStatus !== "accepted") fail("benchmark_aggregation_consent_without_participation_consent");
+  if (["active", "completed"].includes(participationStatus) && consentStatus !== "accepted") {
+    fail("benchmark_active_participant_without_consent");
+  }
+  if (participationStatus === "withdrawn" && consentStatus !== "withdrawn") {
+    fail("benchmark_withdrawal_status_mismatch");
+  }
+  if (consentStatus === "accepted" && !nonEmpty(row.consent_version)) fail("benchmark_consent_version_missing");
   return {
     id: uuid(row.id, "benchmark_study_subject_id_invalid"),
     ownerId: expectedOwnerId,
     studyId: uuid(row.study_id, "benchmark_study_id_invalid"),
     subjectId: uuid(row.subject_id, "benchmark_subject_id_invalid"),
-    participationStatus: enumValue(row.participation_status, PARTICIPATION_STATUSES, "benchmark_participation_status_invalid"),
+    participationStatus,
     participationConsentStatus: consentStatus,
     consentToAggregate,
     consentVersion: nullableString(row.consent_version, "benchmark_consent_version_invalid"),
@@ -189,7 +201,8 @@ export function mapBenchmarkObservationRow(row, { ownerId, studyId }) {
   if (verificationStatus === "unverified" && (reviewedAt !== null || reviewedBy !== null || reviewNote !== null)) {
     fail("benchmark_unverified_observation_has_review");
   }
-  if (verificationStatus !== "unverified" && (!reviewedAt || !reviewedBy || !reviewNote || reviewNote.trim().length < 12)) {
+  if (verificationStatus !== "unverified" && (!reviewedAt || !reviewedBy || !reviewNote
+    || reviewNote.trim().length < 12 || reviewNote.trim().length > 2000)) {
     fail("benchmark_final_observation_review_incomplete");
   }
   return {
@@ -244,8 +257,13 @@ export function mapBenchmarkAggregateSliceRow(row, {
 }) {
   const expectedOwnerId = ownerScope(row, ownerId, studyId);
   const cohortSize = safeInteger(row.cohort_size, "benchmark_aggregate_cohort_invalid", 10);
-  const threshold = Math.max(10, studyMinimumCohortSize, metricMinimumSampleSize);
+  const studyMinimum = safeInteger(studyMinimumCohortSize, "benchmark_study_cohort_threshold_invalid", 10);
+  const metricMinimum = safeInteger(metricMinimumSampleSize, "benchmark_metric_cohort_threshold_invalid", 10);
+  const threshold = Math.max(10, studyMinimum, metricMinimum);
   if (cohortSize < threshold) fail("benchmark_aggregate_below_privacy_threshold");
+  const periodStart = isoDate(row.period_start, "benchmark_aggregate_period_invalid");
+  const periodEnd = isoDate(row.period_end, "benchmark_aggregate_period_invalid");
+  if (periodStart > periodEnd) fail("benchmark_aggregate_period_invalid");
   const percentile25 = finiteNumber(row.percentile_25, "benchmark_aggregate_value_invalid");
   const median = finiteNumber(row.median_value, "benchmark_aggregate_value_invalid");
   const percentile75 = finiteNumber(row.percentile_75, "benchmark_aggregate_value_invalid");
@@ -253,6 +271,13 @@ export function mapBenchmarkAggregateSliceRow(row, {
   if (!(percentile25 <= median && median <= percentile75 && percentile75 <= percentile90)) {
     fail("benchmark_aggregate_percentile_order_invalid");
   }
+  const standardDeviation = row.standard_deviation === null
+    ? null
+    : finiteNumber(row.standard_deviation, "benchmark_aggregate_stddev_invalid");
+  if (standardDeviation !== null && standardDeviation < 0) fail("benchmark_aggregate_stddev_invalid");
+  const status = enumValue(row.status, new Set(["draft", "published"]), "benchmark_aggregate_status_invalid");
+  const publishedAt = validTimestamp(row.published_at, "benchmark_aggregate_published_at_invalid");
+  if ((status === "published") !== (publishedAt !== null)) fail("benchmark_aggregate_publication_state_invalid");
   return {
     id: uuid(row.id, "benchmark_aggregate_id_invalid"),
     ownerId: expectedOwnerId,
@@ -261,8 +286,8 @@ export function mapBenchmarkAggregateSliceRow(row, {
     metricCode: requiredString(row.metric_code, "benchmark_metric_code_invalid"),
     catalogVersion: requiredString(row.catalog_version, "benchmark_catalog_version_missing"),
     metricDefinitionVersion: safeInteger(row.metric_definition_version, "benchmark_metric_definition_version_invalid", 1),
-    periodStart: isoDate(row.period_start, "benchmark_aggregate_period_invalid"),
-    periodEnd: isoDate(row.period_end, "benchmark_aggregate_period_invalid"),
+    periodStart,
+    periodEnd,
     dimensionKey: requiredString(row.dimension_key, "benchmark_dimension_key_invalid"),
     industryCode: nullableString(row.industry_code, "benchmark_industry_code_invalid"),
     countryCode: nullableString(row.country_code, "benchmark_country_code_invalid"),
@@ -274,10 +299,10 @@ export function mapBenchmarkAggregateSliceRow(row, {
     percentile25,
     percentile75,
     percentile90,
-    standardDeviation: row.standard_deviation === null ? null : finiteNumber(row.standard_deviation, "benchmark_aggregate_stddev_invalid"),
+    standardDeviation,
     methodologyVersion: requiredString(row.methodology_version, "benchmark_methodology_version_missing"),
-    status: enumValue(row.status, new Set(["draft", "published"]), "benchmark_aggregate_status_invalid"),
-    publishedAt: validTimestamp(row.published_at, "benchmark_aggregate_published_at_invalid"),
+    status,
+    publishedAt,
   };
 }
 
@@ -287,7 +312,7 @@ export function mapBenchmarkReportRow(row, { ownerId, studyId }) {
   const inputFingerprint = validFingerprint(row.input_fingerprint, "benchmark_report_fingerprint_invalid");
   const storagePath = nullableString(row.storage_path, "benchmark_report_path_invalid");
   const checksum = row.checksum === null ? null : validFingerprint(row.checksum, "benchmark_report_checksum_invalid");
-  if (status === "completed" && (!storagePath || !checksum)) fail("benchmark_completed_report_incomplete");
+  if (status === "completed" && (!storagePath || !storagePath.trim() || !checksum)) fail("benchmark_completed_report_incomplete");
   return {
     id: uuid(row.id, "benchmark_report_id_invalid"),
     ownerId: expectedOwnerId,
@@ -325,6 +350,15 @@ export function mapBenchmarkSubjectScoreRow(row, { ownerId, studyId, allowPrivat
   if (allowPrivateScores !== true) fail("benchmark_individual_score_view_not_allowed");
   const expectedOwnerId = ownerScope(row, ownerId, studyId);
   const peerCount = safeInteger(row.peer_count, "benchmark_score_peer_count_invalid", 10);
+  const periodStart = isoDate(row.period_start, "benchmark_score_period_invalid");
+  const periodEnd = isoDate(row.period_end, "benchmark_score_period_invalid");
+  if (periodStart > periodEnd) fail("benchmark_score_period_invalid");
+  const percentileRank = finiteNumber(row.percentile_rank, "benchmark_score_percentile_invalid");
+  if (percentileRank < 0 || percentileRank > 100) fail("benchmark_score_percentile_invalid");
+  const performanceScore = row.performance_score === null
+    ? null
+    : finiteNumber(row.performance_score, "benchmark_score_invalid");
+  if (performanceScore !== null && (performanceScore < 0 || performanceScore > 100)) fail("benchmark_score_invalid");
   return {
     id: uuid(row.id, "benchmark_score_id_invalid"),
     ownerId: expectedOwnerId,
@@ -334,13 +368,13 @@ export function mapBenchmarkSubjectScoreRow(row, { ownerId, studyId, allowPrivat
     metricCode: requiredString(row.metric_code, "benchmark_metric_code_invalid"),
     catalogVersion: requiredString(row.catalog_version, "benchmark_catalog_version_missing"),
     metricDefinitionVersion: safeInteger(row.metric_definition_version, "benchmark_metric_definition_version_invalid", 1),
-    periodStart: isoDate(row.period_start, "benchmark_score_period_invalid"),
-    periodEnd: isoDate(row.period_end, "benchmark_score_period_invalid"),
+    periodStart,
+    periodEnd,
     dimensionKey: requiredString(row.dimension_key, "benchmark_dimension_key_invalid"),
     observedValue: finiteNumber(row.observed_value, "benchmark_score_value_invalid"),
     peerCount,
-    percentileRank: finiteNumber(row.percentile_rank, "benchmark_score_percentile_invalid"),
-    performanceScore: row.performance_score === null ? null : finiteNumber(row.performance_score, "benchmark_score_invalid"),
+    percentileRank,
+    performanceScore,
     comparisonMedian: finiteNumber(row.comparison_median, "benchmark_score_median_invalid"),
     gapFromMedianPct: row.gap_from_median_pct === null ? null : finiteNumber(row.gap_from_median_pct, "benchmark_score_gap_invalid"),
     metricDirection: enumValue(row.metric_direction, new Set(["higher_is_better", "lower_is_better", "target_range"]), "benchmark_metric_direction_invalid"),
