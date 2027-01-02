@@ -715,3 +715,10 @@ Cet addendum prévaut sur les anciens états CI et les sections historiques ci-d
 - Le HEAD courant après les nouveaux tests et la documentation est à recontrôler ; aucun succès CI n'est anticipé.
 - Aucun accès aux données Benchmark historiques, aucune migration appliquée, aucun DDL/DML distant, aucune route de mutation, aucun déploiement ni merge. PR #16 reste OPEN/DRAFT.
 - Prochaine étape : vérifier les deux workflows du HEAD actuel, puis poursuivre l'audit transactionnel des opérations Benchmark avant tout branchement de persistance.
+
+
+### Addendum — correction du test d'index idempotent, 2 janvier 2027
+- Le workflow sur le commit 67bfa82faa a échoué uniquement dans le test statique du schéma candidat (étape 18/23), après succès du typecheck, des tests d'isolation, API, Benchmark, observations et publication. L'assertion regex du nouvel index partiel avait un échappement incorrect (`[\\s\\S]` dans une regex littérale) et ne reconnaissait pas le texte SQL ; le test n'indiquait pas une erreur de syntaxe SQL ou de migration.
+- Correction de l'assertion vers une classe regex correcte couvrant tout caractère (`[\s\S]`) dans `scripts/test-mio-benchmark-schema-candidate.mjs`, commit `5f66f92f10c8fc61d7771ee4a15405af09d058f2`.
+- Le workflow push du nouveau HEAD est en cours au moment de cette note ; le résultat n'est pas anticipé. La correction sera considérée validée seulement après les workflows Push et Pull Request.
+- Aucun code SQL candidat modifié, aucune migration appliquée, aucune donnée distante modifiée, aucun déploiement ni merge. PR #16 reste OPEN/DRAFT.
