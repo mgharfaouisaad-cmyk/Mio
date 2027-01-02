@@ -253,6 +253,13 @@ Décision produit confirmée le 31 décembre 2026 :
 - Zéro objet dans le bucket au moment du contrôle.
 - Les contrôles SQL confirment la configuration, pas encore le cycle HTTP réel de ticket signé, upload, finalisation, téléchargement et suppression. RLS n'est pas FORCE sur les tables Mio ; l'application ne doit donc jamais introduire de client privilégié pour les parcours utilisateurs.
 
+### Contrôle RLS élargi et HTTP local
+- Catalogue PostgreSQL relu sur les dix tables Mio : RLS activé sur `activity`, `conversation_messages`, `conversations`, `documents`, `dossiers`, `memories`, `profiles`, `projects`, `sources` et `work_items`.
+- Les dix tables disposent de politiques adaptées au propriétaire ; le rôle `anon` n'a ni USAGE sur le schéma `mio), ni privilège SELECT sur ces tables. `authenticated` dispose de SELECT sous RLS.
+- `anon` et `authenticated` ont `rolbypassrls=false). `service_role` a `rolbypassrls=true) et ne doit jamais être utilisé dans les parcours utilisateurs Mio. RLS n'est pas FORCE ; le client serveur courant utilise uniquement la clé publishable et la session utilisateur.
+- Nouveau test HTTP exécuté sur un serveur Next local : endpoint conversations fail-closed sans configuration (503) et mutation cross-origin refusée (403). Ce test ne simule pas une session authentifiée.
+- CI du commit `15f331a8d76e53000b11a908397f726205d5f213`, run `53225766873) : succès complet, y compris les 14 tests de conversation/récupération, le test HTTP et le build Production.
+
 ### Limites et suite
 1. Terminer les tests de récupération locale sur plusieurs comptes et navigateurs sans exposer de données entre comptes.
 2. Construire une suite d'intégration authentifiée avec comptes de test isolés ; ne pas utiliser de comptes métier ni créer de données persistantes dans la base partagée.
