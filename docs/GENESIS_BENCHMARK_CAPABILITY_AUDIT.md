@@ -372,3 +372,19 @@ Conséquence :
 - ne pas appliquer de migration tant que le modèle et la politique de conservation/revue ne sont pas validés.
 
 La proposition détaillée est dans `docs/MIO_BENCHMARK_DATA_MODEL.md`. Elle est documentaire uniquement et ne crée aucun objet.
+
+
+## 21. Modèle de persistance isolé proposé — 2 janvier 2027
+
+Le dépôt contient `docs/MIO_BENCHMARK_DATA_MODEL.md`, proposition de conception pour les futures tables `mio.benchmark_*` : études, sujets, liens participants/consentements, observations, runs immuables, agrégats, scores privés, rapports et journal de publication idempotent.
+
+La proposition respecte les contrats déjà préparés :
+- owner/project isolation et FK composites ;
+- consentement participation/agrégation distinct et versionné ;
+- observation revue avant agrégation ;
+- fingerprint d'analyse et versions de méthode ;
+- agrégats sans identifiants individuels ;
+- scores individuels privés ;
+- rapports privés et publication atomique/idempotente.
+
+Les décisions invitation sans compte, séparation des reviewers, durée de conservation et collaboration d'équipe restent ouvertes. Aucun SQL de migration n'a été créé ou appliqué ; aucun bucket ni table n'a été créé.
