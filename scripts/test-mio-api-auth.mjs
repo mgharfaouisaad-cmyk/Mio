@@ -43,6 +43,8 @@ assert.match(assistApi, /\.eq\(["']conversation_id["'],\s*conversation\.id\)\.eq
 assert.match(assistApi, /conversation\.project_id !== requestedProjectId/, "assistant requests must match the conversation's project scope");
 assert.match(assistApi, /\.eq\(["']project_id["'],\s*contextProjectId\)\.eq\(["']owner_id["'],\s*user\.id\)/, "project memory retrieval must enforce project and owner scope");
 assert.match(assistApi, /contains\("metadata", \{ request_id: requestId \}\)/, "assistant retries must look up the existing owner-scoped request id");
+assert.match(assistApi, /const \{ error \} = await db\.from\("conversation_messages"\)\.update\(\{ metadata \}\)[\s\S]{0,160}return !error;/, "delivery status updates must surface persistence failures");
+assert.match(assistApi, /if \(!\(await markUserMessage\("completed"\)\)\)/, "the API must not report success when the completed state was not persisted");
 assert.match(assistApi, /in_reply_to_message_id: savedUserMessage\.id/, "assistant replies must be linked to the exact durable user turn");
 
 const connection = await readFile(new URL("connection/route.ts", root), "utf8");
