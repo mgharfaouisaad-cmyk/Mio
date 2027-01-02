@@ -35,6 +35,7 @@ export default function MioWorkspace() {
   const [draftVerification, setDraftVerification] = useState<Entry["verification"]>("to_check");
   const [kind, setKind] = useState<Entry["kind"]>("note");
   const [ready, setReady] = useState(false);
+  const [authResolved, setAuthResolved] = useState(false);
   const [deletedSeedProjects, setDeletedSeedProjects] = useState<string[]>([]);
   const [deletedSeedEntries, setDeletedSeedEntries] = useState<string[]>([]);
   const [authUser, setAuthUser] = useState<{ id: string; email?: string } | null>(null);
@@ -106,15 +107,33 @@ export default function MioWorkspace() {
   }, []);
 
   useEffect(() => {
-    if (ready) localStorage.setItem(STORE, JSON.stringify({ projects, entries, active, deletedSeedProjects, deletedSeedEntries }));
-  }, [projects, entries, active, deletedSeedProjects, deletedSeedEntries, ready]);
+    // Shared local storage is anonymous-only. Authenticated workspaces persist through
+    // the owner-scoped cloud API and must never write private data into the shared key.
+    if (ready && authResolved && !authUser) localStorage.setItem(STORE, JSON.stringify({ projects, entries, active, deletedSeedProjects, deletedSeedEntries }));
+  }, [projects, entries, active, deletedSeedProjects, deletedSeedEntries, ready, authResolved, authUser?.id]);
   useEffect(() => {
     const client = getSupabaseBrowserClient();
     if (!client) return;
     client.auth.getUser().then((result: { data: { user: { id: string; email?: string } | null } }) => {
-      activeUserIdRef.current = result.data.user?.id ?? null;
-      setAuthUser(result.data.user ? { id: result.data.user.id, email: result.data.user.email } : null);
-    });
+      const user = result.data.user;
+      activeUserIdRef.current = user?.id ?? null;
+      if (user) {
+        // Legacy shared drafts have no trustworthy owner. Quarantine them; never
+        // display them inside an authenticated account.
+        const legacy = localStorage.getItem(STORE);
+        if (legacy && !localStorage.getItem("mio-legacy-unassigned-workspace-v1")) {
+          localStorage.setItem("mio-legacy-unassigned-workspace-v1", legacy);
+        }
+        setProjects(seedProjects);
+        setEntries(seedEntries);
+        setActive(seedProjects[0]?.id ?? "");
+        setDeletedSeedProjects([]);
+        setDeletedSeedEntries([]);
+        setLocalSnapshotAvailable(Boolean(localStorage.getItem(preservedLocalStoreKey(user.id))));
+      }
+      setAuthUser(user ? { id: user.id, email: user.email } : null);
+      setAuthResolved(true);
+    }).catch(() => setAuthResolved(true));
     const { data: listener } = client.auth.onAuthStateChange((_event: AuthChangeEvent, session: Session | null) => {
       const previousUserId = activeUserIdRef.current;
       const nextUserId = session?.user.id ?? null;
@@ -138,6 +157,13 @@ export default function MioWorkspace() {
         setConversationError("");
         setAssistantError("");
         setCloudMessage(nextUserId ? "Changement de compte : espace isolé, chargement de la mémoire du nouveau compte." : "Déconnexion : les données privées restent dans la sauvegarde propre au compte.");
+      }
+      setAuthResolved(true);
+      if (session?.user) {
+        const legacy = localStorage.getItem(STORE);
+        if (legacy && !localStorage.getItem("mio-legacy-unassigned-workspace-v1")) {
+          localStorage.setItem("mio-legacy-unassigned-workspace-v1", legacy);
+        }
       }
       if (!session?.user) {
         assistantRequestRef.current?.abort();
@@ -225,7 +251,7 @@ export default function MioWorkspace() {
         const alreadyPreserved = localStorage.getItem(preserveKey);
         if (!alreadyPreserved) {
           // Read the persisted browser snapshot rather than relying on a stale React closure.
-          const stored = localStorage.getItem(STORE);
+          const stored = null; // Shared anonymous drafts are never attributed to a signed-in owner.
           const parsed = stored ? JSON.parse(stored) as { projects?: Project[]; entries?: Entry[]; active?: string; deletedSeedProjects?: string[]; deletedSeedEntries?: string[] } : {};
           const localSnapshot = {
             format: "mio-preserved-local-workspace",
@@ -400,7 +426,9 @@ export default function MioWorkspace() {
         .then(() => setCloudMessage("Toutes les modifications sont synchronisées avec Mio."))
         .catch(error => setCloudMessage(error instanceof Error ? error.message : "Échec de synchronisation."));
     }, 650);
-    return () => window.clearTimeout(timer);
+    if (!authResolved) return <main className="mio-shell"><div className="mio-loading">Initialisation sécurisée de ton espace Mio…</div></main>;
+
+  return () => window.clearTimeout(timer);
   }, [projects, entries, cloudConnected, ready]);
 
 
