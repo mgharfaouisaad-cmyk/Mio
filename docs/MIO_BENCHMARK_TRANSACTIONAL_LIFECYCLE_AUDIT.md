@@ -185,3 +185,19 @@ Dans le candidat SQL, `reviewed_by` référence seulement `auth.users(id)`. Cela
 Propriétaire autorisé ; utilisateur non lié refusé ; réviseur délégué actif autorisé ; réviseur révoqué refusé ; rôle platform_admin vérifié autorisé ; booléen/role forgé dans le body ignoré ; acteur manquant refusé ; seconde revue d'une observation déjà vérifiée/refusée refusée ; preuve d'audit atomique.
 
 Aucun rôle ni table de délégation n'a été inventé dans ce lot. Il faut confirmer si les études seront strictement owner-only ou si les propriétaires pourront déléguer des réviseurs ; ce choix détermine le schéma et la politique RLS. En attendant, aucune route de mutation de revue n'est créée.
+
+
+## B6 — audit et première contrainte des artefacts d'analyse/rapport, 2 janvier 2027
+
+### État observé
+
+Le candidat lie maintenant rapport et run exact par FK composite ; la finalisation du rapport exige un run completed avec le même `input_fingerprint`, et la publication vérifie à nouveau cette correspondance. Le run fige `run_id`, `study_id`, `input_fingerprint` et `methodology_versions` après insertion. Le rapport completed exige un `storage_path` et un checksum SHA-256 de forme hexadécimale ; les rapports completed sont immuables.
+
+Nouvelle protection candidate : `storage_path` doit être exactement sous `owner_id/study_id/analysis_run_id/filename`, avec un nom de fichier limité à un jeu de caractères sûr ; checksum doit être null ou SHA-256 hexadécimal ; les états `not_started/failed` ne peuvent conserver un artefact partiel. L'adaptateur vérifie également le périmètre du chemin.
+
+### Limites restantes
+
+- Le fingerprint du run est seulement vérifié sur sa forme et son immutabilité après insertion ; le serveur doit calculer ce fingerprint depuis un snapshot canonique des observations, du catalogue et des versions méthodologiques approuvées. Un hash fourni par le client ne constitue pas une preuve.
+- `methodology_versions` reste un objet JSON sans schéma canonique ni relation FK vers le catalogue versionné ; l'approbation méthodologique reste une décision du moteur de confiance.
+- La contrainte SQL ne vérifie pas que l'objet existe réellement dans Storage, ni que le checksum correspond aux octets stockés. Il faut une orchestration de type saga : objet temporaire privé, upload, relecture/recalcul checksum, finalisation transactionnelle du rapport, puis nettoyage/réconciliation des artefacts orphelins.
+- Aucun endpoint de génération/lecture de rapport ni test Storage E2E n'est ajouté ici. Les tests restent statiques ; la politique d'accès au bucket et la taille maximale des rapports doivent être confirmées dans la conception de l'API.
