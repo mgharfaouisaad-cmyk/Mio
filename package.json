@@ -15,7 +15,8 @@
     "test:mio-sync-version": "node --test scripts/test-mio-sync-version.mjs",
     "test:mio-api-auth": "node scripts/test-mio-api-auth.mjs",
     "test:mio-benchmark": "node --test scripts/test-mio-benchmark-core.mjs",
-    "test:mio-benchmark-catalog": "node --test scripts/test-mio-benchmark-catalog.mjs"
+    "test:mio-benchmark-catalog": "node --test scripts/test-mio-benchmark-catalog.mjs",
+    "test:mio-benchmark-api": "node --test scripts/test-mio-benchmark-api.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.7.0",
