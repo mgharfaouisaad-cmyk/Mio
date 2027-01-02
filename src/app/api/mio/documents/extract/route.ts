@@ -77,7 +77,13 @@ export async function POST(request: Request) {
   if (!document) return NextResponse.json({ error: "Document introuvable pour ce compte." }, { status: 404 });
 
   const path = typeof document.storage_path === "string" ? document.storage_path : "";
-  if (!path.startsWith(user.id + "/") || path.includes("..") || path.startsWith("/")) {
+  const pathParts = path.split("/");
+  const expectedFolder = document.project_id || "unassigned";
+  if (
+    path.length > 512 || path.startsWith("/") || path.includes("..") || pathParts.length !== 3
+    || pathParts[0] !== user.id || pathParts[1] !== expectedFolder
+    || !/^[0-9a-f-]{36}-[A-Za-z0-9._-]{1,140}$/.test(pathParts[2])
+  ) {
     return NextResponse.json({ error: "Chemin de stockage non autorisé." }, { status: 403 });
   }
   const size = Number(document.size_bytes ?? 0);
@@ -100,6 +106,9 @@ export async function POST(request: Request) {
   const { data: blob, error: downloadError } = await supabase.storage.from(BUCKET).download(path);
   if (downloadError || !blob) return NextResponse.json({ error: "Téléchargement privé du document impossible." }, { status: 502 });
   if (blob.size > MAX_FILE_SIZE) return NextResponse.json({ error: "Le fichier stocké dépasse la limite autorisée." }, { status: 413 });
+  if (blob.size !== size) return NextResponse.json({ error: "La taille réelle du fichier ne correspond pas à sa fiche documentaire." }, { status: 409 });
+  const expectedMime = MIME_BY_EXTENSION[extension];
+  if (blob.type && blob.type !== expectedMime) return NextResponse.json({ error: "Le type MIME réel du fichier ne correspond pas à sa fiche documentaire." }, { status: 415 });
 
   try {
     const bytes = Buffer.from(await blob.arrayBuffer());
