@@ -83,6 +83,17 @@ export async function POST(request: Request) {
 
   if (body.action === "abort") {
     if (!safeStoragePath(body.path, user.id)) return NextResponse.json({ error: "Chemin de stockage non autorisé." }, { status: 403 });
+
+    // An upload can be finalized even when the browser loses the finalize response.
+    // Never let the cleanup path delete an object that already backs a Mio document.
+    const { data: registeredDocument, error: registrationError } = await db.from("documents")
+      .select("id")
+      .eq("owner_id", user.id)
+      .eq("storage_path", body.path)
+      .maybeSingle();
+    if (registrationError) return NextResponse.json({ error: "Vérification du document temporaire impossible." }, { status: 503 });
+    if (registeredDocument) return NextResponse.json({ error: "Ce fichier est déjà enregistré dans Mio et ne peut pas être nettoyé comme temporaire." }, { status: 409 });
+
     const { error } = await supabase.storage.from(BUCKET).remove([body.path as string]);
     if (error) return NextResponse.json({ error: "Nettoyage du fichier temporaire impossible." }, { status: 502 });
     return NextResponse.json({ aborted: true });
