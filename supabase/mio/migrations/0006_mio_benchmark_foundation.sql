@@ -1,5 +1,7 @@
 -- CANDIDATE ONLY — Mio Benchmark isolated persistence foundation.
 -- DO NOT APPLY to Supabase without a separate reviewed and authorized change.
+-- This is not production-ready: lifecycle/methodology gates still need DB-level
+-- enforcement or restricted write paths before authenticated DML is enabled.
 -- All rows remain in schema mio and are scoped by owner_id.
 begin;
 
