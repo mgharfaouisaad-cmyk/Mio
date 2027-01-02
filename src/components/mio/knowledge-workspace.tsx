@@ -15,6 +15,8 @@ type WorkItem = { id: string; title: string; content: string | null; kind: strin
 type ActivityRow = { id: number; project_id: string | null; entity_type: string; entity_id: string | null; action: string; details: Record<string, unknown>; created_at: string };
 type Tab = "dossiers" | "memories" | "sources" | "documents";
 
+const BUCKET = "mio-private-documents";
+
 
 export default function MioKnowledgeWorkspace() {
   const client = getSupabaseBrowserClient();
@@ -147,27 +149,39 @@ export default function MioKnowledgeWorkspace() {
   }
 
   async function uploadDocument(file?: File) {
-    if (!file || !userId) return;
+    if (!file || !client || !userId) return;
     const selectedDossier = dossierId ? dossiers.find(row => row.id === dossierId) : null;
     if (dossierId && (!selectedDossier || !isMioDossierLinkAllowed(selectedDossier.project_id, projectId || null))) {
       setError("Le dossier sélectionné doit appartenir au projet actif avant l'import du document."); return;
     }
     setBusy(true); setError(""); setMessage("");
+    let uploadPath = "";
     try {
-      const form = new FormData();
-      form.set("file", file);
-      form.set("projectId", projectId || "");
-      form.set("dossierId", dossierId || "");
-      const response = await fetch("/api/mio/documents/file", { method: "POST", credentials: "same-origin", body: form });
-      const result = await response.json() as { error?: string; document?: DocumentRow; activityLogged?: boolean };
-      if (!response.ok || !result.document) throw new Error(result.error || "Téléversement impossible.");
+      const metadata = { filename: file.name, mimeType: file.type, sizeBytes: file.size, projectId: projectId || null, dossierId: dossierId || null };
+      const prepareResponse = await fetch("/api/mio/documents/file", {
+        method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "prepare", ...metadata }),
+      });
+      const prepared = await prepareResponse.json() as { error?: string; path?: string; token?: string };
+      if (!prepareResponse.ok || !prepared.path || !prepared.token) throw new Error(prepared.error || "Autorisation de téléversement impossible.");
+      uploadPath = prepared.path;
+      const uploaded = await client.storage.from(BUCKET).uploadToSignedUrl(prepared.path, prepared.token, file, { contentType: file.type });
+      if (uploaded.error) throw new Error("Téléversement privé impossible : " + uploaded.error.message);
+
+      const finalizeResponse = await fetch("/api/mio/documents/file", {
+        method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "finalize", path: prepared.path, ...metadata }),
+      });
+      const finalized = await finalizeResponse.json() as { error?: string; document?: DocumentRow; activityLogged?: boolean };
+      if (!finalizeResponse.ok || !finalized.document) throw new Error(finalized.error || "Finalisation du document impossible.");
+      uploadPath = "";
       resetForm();
       const extension = file.name.split(".").pop()?.toLowerCase() ?? "";
       if (["pdf", "txt", "docx", "xlsx", "pptx"].includes(extension)) {
         try {
           const extractionResponse = await fetch("/api/mio/documents/extract", {
             method: "POST", credentials: "same-origin",
-            headers: { "Content-Type": "application/json" }, body: JSON.stringify({ documentId: result.document.id }),
+            headers: { "Content-Type": "application/json" }, body: JSON.stringify({ documentId: finalized.document.id }),
           });
           const extractionResult = await extractionResponse.json() as { message?: string; error?: string };
           if (!extractionResponse.ok) throw new Error(extractionResult.error || "Extraction indisponible.");
@@ -176,10 +190,18 @@ export default function MioKnowledgeWorkspace() {
           setMessage("Document privé enregistré. Extraction à relancer : " + (e instanceof Error ? e.message : "erreur inconnue."));
         }
       } else setMessage("Image privée enregistrée. L’OCR des images seules sera ajouté dans une étape dédiée.");
-      if (result.activityLogged === false) setMessage("Document enregistré ; journal d’activité à vérifier.");
+      if (finalized.activityLogged === false) setMessage("Document enregistré ; journal d’activité à vérifier.");
       await load();
-    } catch (e) { setError(e instanceof Error ? e.message : "Téléversement impossible."); }
-    finally { setBusy(false); }
+    } catch (e) {
+      if (uploadPath) {
+        const cleanup = await fetch("/api/mio/documents/file", {
+          method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "abort", path: uploadPath }),
+        });
+        if (!cleanup.ok) setMessage("Le téléversement a échoué et le nettoyage du fichier temporaire doit être vérifié.");
+      }
+      setError(e instanceof Error ? e.message : "Téléversement impossible.");
+    } finally { setBusy(false); }
   }
 
   async function extractDocument(file: DocumentRow, useOcr = false) {
