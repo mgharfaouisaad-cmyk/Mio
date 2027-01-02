@@ -196,3 +196,14 @@ Validation CI sur le commit `830e37e1896da311cb1b5da23cd11ce56161f66c` :
 - Les contrôles confirment l'intégrité des références du snapshot et préservent explicitement les statuts non approuvés. Aucun indicateur n'est activé pour scoring/publication.
 
 La donnée est un snapshot daté, pas une synchronisation automatique. Toute mise à jour future doit être explicitement versionnée, auditable et revalidée ; ne pas écraser silencieusement ce référentiel.
+
+
+## 13. Exposition interne et exploration dans Mio — 2 janvier 2027
+
+- API GET `/api/mio/benchmark/catalog` : authentification par la session Mio, réponse `private, no-store`, résumé des catégories et nœuds taxonomiques ; `?industry=<code>` retourne les métriques héritées et leurs statuts de méthode.
+- Le référentiel est lu depuis le snapshot local versionné. L'API n'interroge aucune table Benchmark, n'appelle aucun RPC Benchmark et ne manipule aucune clé service-role.
+- Page `/mio/benchmark` ajoutée à la navigation Mio : exploration par secteur, sous-secteur ou activité, recherche d'indicateurs, formule/unité/direction, mapping parent, état de revue, bloqueurs et seuil de cohorte.
+- La page indique explicitement qu'aucun score n'est calculé dans cette version. Les métriques en attente sont présentées comme « En revue » et ne sont pas annoncées comme comparables.
+- Tests statiques de frontière API : authentification obligatoire, absence de client/service-role/lecture du schéma public, usage du snapshot local, validation des codes de taxonomie et lien de navigation.
+- CI sur le HEAD `82b05289f9f728b8548a3bb5e0b595eaaa0e6fda` : runs `53289695146` et `53289699769` réussis, incluant typecheck, noyau, catalogue, tests de frontière API, tests Mio existants et build Production.
+- Limite : l'API et la page sont couvertes par tests statiques, typecheck et build ; aucun parcours navigateur authentifié réel n'a encore été exécuté. Aucun score, rapport, étude, observation ou agrégat n'a été créé.
