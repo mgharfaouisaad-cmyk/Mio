@@ -78,7 +78,7 @@ export async function POST(request: Request) {
     const path = [user.id, projectId || "unassigned", crypto.randomUUID() + "-" + cleaned].join("/");
     const { data, error } = await supabase.storage.from(BUCKET).createSignedUploadUrl(path, { upsert: false });
     if (error || !data?.token) return NextResponse.json({ error: "Autorisation de téléversement privé indisponible." }, { status: 502 });
-    return NextResponse.json({ path, token: data.token, expiresIn: 120 });
+    return NextResponse.json({ path, token: data.token });
   }
 
   if (body.action === "abort") {
@@ -110,7 +110,9 @@ export async function POST(request: Request) {
   if (listError) return NextResponse.json({ error: "Vérification du fichier téléversé impossible." }, { status: 502 });
   if (!object) return NextResponse.json({ error: "Fichier temporaire introuvable ; le téléversement n'a pas abouti." }, { status: 404 });
   const objectSize = Number(object.metadata?.size ?? 0);
-  if (objectSize && objectSize !== Number(body.sizeBytes)) return NextResponse.json({ error: "La taille du fichier téléversé ne correspond pas à la déclaration." }, { status: 400 });
+  if (!Number.isFinite(objectSize) || objectSize <= 0 || objectSize !== Number(body.sizeBytes)) return NextResponse.json({ error: "La taille du fichier téléversé ne correspond pas à la déclaration." }, { status: 400 });
+  const storedMime = object.metadata?.mimetype;
+  if (typeof storedMime === "string" && storedMime !== expectedMime) return NextResponse.json({ error: "Le type MIME du fichier téléversé ne correspond pas à la déclaration." }, { status: 415 });
 
   const { data: source, error: sourceError } = await db.from("sources").insert({
     owner_id: user.id, project_id: projectId, dossier_id: dossierId,
@@ -139,10 +141,10 @@ export async function GET(request: Request) {
   const { supabase, user, db } = context;
   const id = new URL(request.url).searchParams.get("id");
   if (!validId(id)) return NextResponse.json({ error: "Identifiant de document invalide." }, { status: 400 });
-  const { data: document, error } = await db.from("documents").select("id,storage_path")
+  const { data: document, error } = await db.from("documents").select("id,storage_path,project_id")
     .eq("id", id).eq("owner_id", user.id).maybeSingle();
   if (error) return NextResponse.json({ error: "Lecture du document impossible." }, { status: 503 });
-  if (!document || !safeStoragePath(document.storage_path, user.id)) return NextResponse.json({ error: "Document introuvable." }, { status: 404 });
+  if (!document || !safeStoragePath(document.storage_path, user.id, document.project_id)) return NextResponse.json({ error: "Document introuvable." }, { status: 404 });
   const { data, error: signedError } = await supabase.storage.from(BUCKET).createSignedUrl(document.storage_path, 60);
   if (signedError || !data?.signedUrl) return NextResponse.json({ error: "Lien privé indisponible." }, { status: 502 });
   return NextResponse.json({ signedUrl: data.signedUrl, expiresIn: 60 });
@@ -160,7 +162,7 @@ export async function DELETE(request: Request) {
     .eq("id", parsed.value.id).eq("owner_id", user.id).maybeSingle();
   if (error) return NextResponse.json({ error: "Lecture du document impossible." }, { status: 503 });
   if (!document) return NextResponse.json({ error: "Document introuvable." }, { status: 404 });
-  if (!safeStoragePath(document.storage_path, user.id)) return NextResponse.json({ error: "Chemin de stockage non autorisé." }, { status: 403 });
+  if (!safeStoragePath(document.storage_path, user.id, document.project_id)) return NextResponse.json({ error: "Chemin de stockage non autorisé." }, { status: 403 });
   const { error: storageError } = await supabase.storage.from(BUCKET).remove([document.storage_path]);
   if (storageError) return NextResponse.json({ error: "Fichier privé non supprimé ; sa fiche est conservée." }, { status: 502 });
   const { error: rowError } = await db.from("documents").delete().eq("id", document.id).eq("owner_id", user.id);
