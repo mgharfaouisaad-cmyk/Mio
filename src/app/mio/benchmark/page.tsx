@@ -235,7 +235,12 @@ export default function MioBenchmarkPage() {
                       <h3 style={{ fontSize: 16, margin: "7px 0 5px" }}>{metric.name}</h3>
                       <div style={{ color: "#8296b0", fontSize: 11 }}>{metric.code}</div>
                     </div>
-                    <span style={{ border: "1px solid rgba(239,180,90,.35)", color: "#efc27e", background: "rgba(160,110,35,.12)", borderRadius: 99, padding: "5px 8px", fontSize: 10, whiteSpace: "nowrap" }}>En revue</span>
+                    <span style={{
+                      border: "1px solid " + (metric.availableForComparison ? "rgba(104,225,223,.4)" : "rgba(239,180,90,.35)"),
+                      color: metric.availableForComparison ? "#68e1df" : "#efc27e",
+                      background: metric.availableForComparison ? "rgba(104,225,223,.08)" : "rgba(160,110,35,.12)",
+                      borderRadius: 99, padding: "5px 8px", fontSize: 10, whiteSpace: "nowrap",
+                    }}>{metric.availableForComparison ? "Méthode approuvée" : "En revue"}</span>
                   </div>
                   {metric.description && <p style={{ color: "#aab8ce", fontSize: 12, lineHeight: 1.6, margin: "12px 0" }}>{metric.description}</p>}
                   {metric.formula && <div style={{ borderRadius: 9, background: "rgba(6,13,24,.7)", padding: 10, color: "#c8d7ea", fontSize: 11, lineHeight: 1.5, overflowWrap: "anywhere" }}>Formule : {metric.formula}</div>}
@@ -258,7 +263,7 @@ export default function MioBenchmarkPage() {
 
         <footer style={{ borderTop: "1px solid rgba(159,181,214,.14)", marginTop: 36, paddingTop: 18, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap", color: "#718198", fontSize: 11 }}>
           <span>GENESIS Benchmark · Référentiel interne · Aucune donnée d'entreprise affichée</span>
-          <span><BarChart3 size={14} style={{ display: "inline", verticalAlign: "middle", marginRight: 5 }}/> Scoring désactivé tant que la méthode n'est pas approuvée</span>
+          <span><BarChart3 size={14} style={{ display: "inline", verticalAlign: "middle", marginRight: 5 }}/> Aucun score n'est calculé dans cette version de Mio</span>
         </footer>
       </div>
     </main>
