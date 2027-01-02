@@ -322,3 +322,14 @@ Cet addendum prévaut sur les anciens états CI et les sections historiques ci-d
 - docs/MIO_SUPABASE_SETUP.md contient le dernier relevé bucket, politiques Storage, avertissements RLS et statut non-appliqué de la migration candidate 0005.
 - CI des deux workflows sur le code 8c17f22 : succès. CI des commits documentaires cc4be138 et a2889998 encore en cours au dernier contrôle ; le run du commit 0ca68a31058e07b113af359b84f950bce75bf431 est en file d'attente.
 - PR #16 demeure ouverte, brouillon et non fusionnée. Aucun déploiement ni changement distant de schéma n'a été effectué.
+
+
+### Addendum technique — 2 janvier 2027, contrôles complémentaires
+- Commit 70b3349 : la finalisation documentaire signale désormais explicitement si la suppression compensatoire de la source associée a échoué après un échec d'insertion du document ; elle indique également qu'un fichier temporaire reste à nettoyer.
+- Commit b5ab988 : test de non-régression du nettoyage compensatoire de source.
+- Migration candidate 0005 : deux politiques recréées avec le rôle `authenticated` conservé explicitement, prédicats owner_id = (select auth.uid()), et transaction BEGIN/COMMIT. La migration reste non appliquée à Supabase.
+- Commit 025b005 : le test d'atomicité contenait un échappement regex incorrect et a échoué dans les deux workflows. Le défaut était limité au test ; le SQL conservait son atomicité.
+- Commit 212fa17 : regex corrigée. Les deux workflows CI de ce commit sont réussis (typecheck, tests Mio, smoke HTTP local et build Production).
+- Commit 1ab309b : alignement de la feuille de route avec l'Option B et correction de l'exemple .env ; deux workflows CI encore en cours au dernier contrôle, compilation de production en cours.
+- Le test authentifié réel avec deux sessions et le cycle Storage réel restent non exécutés. Aucun compte de test, fichier, enregistrement, DDL ou politique distante n'a été créé/modifié.
+- Aucun déploiement Production, aucune fusion, aucun appel IA payant. PR #16 toujours ouverte en brouillon.
