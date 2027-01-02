@@ -704,3 +704,14 @@ Cet addendum prévaut sur les anciens états CI et les sections historiques ci-d
 - Le candidat 0006 demeure uniquement dans `supabase/mio/candidates/` ; aucune migration distante ou Preview n'a été appliquée.
 - Les données Benchmark existantes dans le schéma public partagé ne sont ni lues individuellement ni modifiées par Mio.
 - La séparation logique reste donc effective : catalogue statique local + modules purs + contrats/adaptateurs ; aucune persistance Benchmark distante active.
+
+
+### Addendum — durcissement de l'idempotence des observations Benchmark, 2 janvier 2027
+- Revue des changements depuis le HEAD 3dfdf33f0287de96a0d2f8c046a729b05de3559c : matrice de capacités Benchmark, affichage des profils en revue, ajout de request_id UUID aux observations candidates et adaptateur de lecture correspondant.
+- Clarification du contrat : le request_id est unique à l'échelle du propriétaire, non réutilisable entre études ; un replay ne peut être confirmé qu'après comparaison du contenu normalisé, l'index unique seul ne prouvant pas l'équivalence de contenu. Les lignes historiques/importées peuvent conserver request_id NULL.
+- Tests de l'adaptateur ajoutés pour le cas request_id nul et le rejet d'un identifiant mal formé ; test SQL statique renforcé pour exiger l'index unique partiel avec WHERE request_id IS NOT NULL.
+- Modifications : scripts/test-mio-benchmark-persistence-adapter.mjs, scripts/test-mio-benchmark-schema-candidate.mjs, docs/MIO_BENCHMARK_API_CONTRACT.md. Commits 919afd7040573176ca541da3d42c4027a1f30391, 67bfa82faaf435b771eabf1b6ea24f83de599df4, e882c7ec8ef1c4bfd9ea892433a48f0fca87a0ba.
+- Les workflows du HEAD précédent 9511a1d178a7e388286f2d9d5dc49fff0c9f747a ont tous deux réussi : push 53294944782, PR 53294949119.
+- Le HEAD courant après les nouveaux tests et la documentation est à recontrôler ; aucun succès CI n'est anticipé.
+- Aucun accès aux données Benchmark historiques, aucune migration appliquée, aucun DDL/DML distant, aucune route de mutation, aucun déploiement ni merge. PR #16 reste OPEN/DRAFT.
+- Prochaine étape : vérifier les deux workflows du HEAD actuel, puis poursuivre l'audit transactionnel des opérations Benchmark avant tout branchement de persistance.
