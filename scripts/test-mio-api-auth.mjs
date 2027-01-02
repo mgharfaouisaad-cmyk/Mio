@@ -99,7 +99,7 @@ assert.match(workspacePage, /client\.auth\.onAuthStateChange/, "workspace accoun
 assert.match(workspacePage, /if \(previousUserId !== nextUserId\)/, "every account identity transition, including logout and first login, must reset the visible workspace");
 assert.match(workspacePage, /localStorage\.setItem\(STORE, JSON\.stringify\(\{\s*projects: seedProjects, entries: seedEntries/s, "logout must clear the shared local workspace snapshot");
 assert.doesNotMatch(workspacePage, /const raw = previousUserId \? localStorage\.getItem\(preservedLocalStoreKey\(previousUserId\)\)/, "logout must not restore a private account backup into the shared workspace");
-assert.match(workspacePage, /localSnapshotAvailable\(Boolean\(nextUserId && localStorage\.getItem\(preservedLocalStoreKey\(nextUserId\)\)\)\)/, "a preserved backup must be surfaced only for the matching signed-in account");
+assert.match(workspacePage, /setLocalSnapshotAvailable\(Boolean\(nextUserId && localStorage\.getItem\(preservedLocalStoreKey\(nextUserId\)\)\)\)/, "a preserved backup must be surfaced only for the matching signed-in account");
 
 assert.match(workspacePage, /signInWithPassword/, "the existing Auth rollback path must remain available until private-session migration is proven");
 
