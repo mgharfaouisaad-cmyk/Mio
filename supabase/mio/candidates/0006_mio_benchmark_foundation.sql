@@ -391,6 +391,51 @@ begin
     end if;
   end if;
 
+  -- A run may start only while its study is explicitly in analysis.
+  if tg_table_name = 'benchmark_analysis_runs' and new_status = 'running'
+    and old_status is distinct from new_status then
+    if not exists (
+      select 1 from mio.benchmark_studies s
+      where s.id = (new_row ->> 'study_id')::uuid
+        and s.owner_id = (new_row ->> 'owner_id')::uuid
+        and s.status = 'analyzing'
+    ) then
+      raise exception using errcode = '23514', message = 'benchmark_run_study_not_analyzing';
+    end if;
+  elsif tg_table_name = 'benchmark_reports' and new_status = 'running'
+    and old_status is distinct from new_status then
+    if not exists (
+      select 1 from mio.benchmark_analysis_runs r
+      where r.id = (new_row ->> 'analysis_run_id')::uuid
+        and r.study_id = (new_row ->> 'study_id')::uuid
+        and r.owner_id = (new_row ->> 'owner_id')::uuid
+        and r.status = 'completed'
+        and r.input_fingerprint = new_row ->> 'input_fingerprint'
+    ) then
+      raise exception using errcode = '23514', message = 'benchmark_report_run_not_completed';
+    end if;
+  elsif tg_table_name = 'benchmark_publications' and new_status = 'running'
+    and old_status is distinct from new_status then
+    if not exists (
+      select 1
+      from mio.benchmark_analysis_runs r
+      join mio.benchmark_reports p
+        on p.analysis_run_id = r.id
+        and p.study_id = r.study_id
+        and p.owner_id = r.owner_id
+      where r.id = (new_row ->> 'analysis_run_id')::uuid
+        and r.study_id = (new_row ->> 'study_id')::uuid
+        and r.owner_id = (new_row ->> 'owner_id')::uuid
+        and r.status = 'completed'
+        and r.input_fingerprint = new_row ->> 'input_fingerprint'
+        and p.id = (new_row ->> 'report_id')::uuid
+        and p.status = 'completed'
+        and p.input_fingerprint = new_row ->> 'input_fingerprint'
+    ) then
+      raise exception using errcode = '23514', message = 'benchmark_publication_artifact_not_ready';
+    end if;
+  end if;
+
   -- Bind completion/publication to the exact successful upstream artefact.
   if tg_table_name = 'benchmark_analysis_runs' and new_status = 'completed'
     and old_status is distinct from new_status then
