@@ -7,6 +7,7 @@ const protectedRoutes = [
   { path: "assist/route.ts", methods: ["POST"] },
   { path: "conversations/route.ts", methods: ["GET", "POST"] },
   { path: "documents/extract/route.ts", methods: ["POST"] },
+  { path: "documents/file/route.ts", methods: ["POST", "GET", "DELETE"] },
 ];
 
 for (const route of protectedRoutes) {
