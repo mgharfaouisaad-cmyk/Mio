@@ -51,7 +51,7 @@ assert.match(knowledgeApi, /\\.eq\\(["']owner_id["'],\\s*user\\.id\\)/, "knowled
 assert.match(knowledgeApi, /from\\(["'](?:dossiers|memories|sources|documents|work_items|activity)["']\\)/, "knowledge API must read the private knowledge resources");
 assert.doesNotMatch(knowledgeApi, /SERVICE_ROLE|service_role/i, "knowledge API must not use a privileged service role");
 const knowledgeComponent = await readFile(new URL("../src/components/mio/knowledge-workspace.tsx", import.meta.url), "utf8");
-assert.match(knowledgeComponent, /fetch\\(["']\\/api\\/mio\\/knowledge["']/, "knowledge workspace reads must use the same-origin server API");
+assert.ok(knowledgeComponent.includes('fetch("/api/mio/knowledge"'), "knowledge workspace reads must use the same-origin server API");
 assert.doesNotMatch(knowledgeComponent.slice(knowledgeComponent.indexOf("const load = useCallback"), knowledgeComponent.indexOf("  }, [userId, projectId, selectedDossierId]);")), /\\.from\\(/, "knowledge workspace load must not query Supabase tables in the browser");
 
 const workspacePage = await readFile(new URL("../src/app/mio/page.tsx", import.meta.url), "utf8");
