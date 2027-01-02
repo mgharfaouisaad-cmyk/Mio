@@ -91,8 +91,10 @@ export default function MioKnowledgeWorkspace() {
   useEffect(() => {
     if (!client) { setError("Configuration Supabase absente."); return; }
     let active = true;
+    let sessionInitialized = false;
     const applySession = (user: { id: string; email?: string } | null) => {
       if (!active) return;
+      sessionInitialized = true;
       const nextId = user?.id ?? "";
       if (nextId !== activeUserIdRef.current) clearPrivateData();
       activeUserIdRef.current = nextId;
@@ -100,10 +102,14 @@ export default function MioKnowledgeWorkspace() {
       if (!nextId) setError("Connecte-toi depuis Mio Workspace pour ouvrir la mémoire persistante.");
       else setError("");
     };
-    void client.auth.getUser().then((result: { data: { user: { id: string; email?: string } | null }; error: unknown }) => {
-      if (active) applySession(result.error ? null : result.data.user);
-    });
+    // Subscribe first: INITIAL_SESSION is authoritative and must not be overwritten
+    // by a slower getUser() result from the previous auth state.
     const { data: listener } = client.auth.onAuthStateChange((_event: AuthChangeEvent, session: Session | null) => applySession(session?.user ?? null));
+    void client.auth.getUser().then((result: { data: { user: { id: string; email?: string } | null }; error: unknown }) => {
+      if (active && !sessionInitialized) applySession(result.error ? null : result.data.user);
+    }).catch(() => {
+      if (active && !sessionInitialized) applySession(null);
+    });
     return () => { active = false; listener.subscription.unsubscribe(); };
   }, [client, clearPrivateData]);
 
