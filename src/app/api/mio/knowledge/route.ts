@@ -50,8 +50,9 @@ export async function POST(request: Request) {
   const projectId = validId(body.projectId) ? body.projectId : null;
   const dossierId = validId(body.dossierId) ? body.dossierId : null;
   const sourceId = validId(body.sourceId) ? body.sourceId : null;
+  let activityProjectId = projectId;
   const writeActivity = async (entityType: string, entityId: string | null, operation: string, details: Record<string, unknown> = {}) => {
-    const { error } = await db.from("activity").insert({ owner_id: user.id, project_id: projectId, entity_type: entityType, entity_id: entityId, action: operation, details });
+    const { error } = await db.from("activity").insert({ owner_id: user.id, project_id: activityProjectId, entity_type: entityType, entity_id: entityId, action: operation, details });
     return !error;
   };
   if (projectId) {
@@ -90,6 +91,10 @@ export async function POST(request: Request) {
   }
   if (!validId(body.id)) return NextResponse.json({ error: "Identifiant invalide." }, { status: 400 });
   const table = action.includes("dossier") ? "dossiers" : action.includes("memory") ? "memories" : "sources";
+  const { data: existing, error: existingError } = await db.from(table).select("id,project_id").eq("id", body.id).eq("owner_id", user.id).maybeSingle();
+  if (existingError) return NextResponse.json({ error: "Vérification de l’élément impossible." }, { status: 503 });
+  if (!existing) return NextResponse.json({ error: "Élément introuvable ou non autorisé." }, { status: 404 });
+  activityProjectId = existing.project_id;
   if (action.startsWith("delete_")) {
     const { error } = await db.from(table).delete().eq("id", body.id).eq("owner_id", user.id);
     if (error) return NextResponse.json({ error: "Suppression impossible." }, { status: 503 });
