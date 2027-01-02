@@ -112,15 +112,19 @@ export default function MioKnowledgeWorkspace() {
 
   useEffect(() => { if (userId) void load(); }, [userId, load]);
 
-  async function logActivity(entityType: string, entityId: string | null, action: string, details: Record<string, unknown> = {}) {
-    if (!db || !userId) return;
-    const { error: logError } = await db.from("activity").insert({ owner_id: userId, project_id: projectId || null, entity_type: entityType, entity_id: entityId, action, details });
-    if (logError) console.warn("Mio activity log:", logError.message);
+  async function mutateKnowledge(payload: Record<string, unknown>) {
+    const response = await fetch("/api/mio/knowledge", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+    const result = await response.json() as { error?: string; id?: string; activityLogged?: boolean };
+    if (!response.ok) throw new Error(result.error || "Opération sur la mémoire impossible.");
+    if (result.activityLogged === false) setMessage("Modification enregistrée ; journal d’activité à vérifier.");
+    return result;
   }
 
-  function resetForm() {
-    setTitle(""); setDescription(""); setContent(""); setSourceUri(""); setExcerpt("");
-    setDossierId(""); setMemorySourceId("");
+  async function addDossier() {
+    if (!userId || !projectId || !title.trim()) return;
+    setBusy(true); setError("");
+    try { const result = await mutateKnowledge({ action: "create_dossier", projectId, title: title.trim(), description: description.trim() }); setSelectedDossierId(result.id || ""); resetForm(); await load(); }
+    catch (e) { setError(e instanceof Error ? e.message : "Création du dossier impossible."); } finally { setBusy(false); }
   }
 
   async function addDossier() {
@@ -139,58 +143,29 @@ export default function MioKnowledgeWorkspace() {
   }
 
   async function addMemory() {
-    if (!db || !userId || !title.trim() || !content.trim()) return;
+    if (!userId || !title.trim() || !content.trim()) return;
     const selectedSource = memorySourceId ? sources.find(row => row.id === memorySourceId) : null;
-    if (memorySourceId && (!selectedSource || !isMioSourceLinkAllowed(selectedSource.project_id, projectId || null))) {
-      setError("La source sélectionnée appartient à un autre périmètre de projet."); return;
-    }
+    if (memorySourceId && (!selectedSource || !isMioSourceLinkAllowed(selectedSource.project_id, projectId || null))) { setError("La source sélectionnée appartient à un autre périmètre de projet."); return; }
     setBusy(true); setError("");
-    try {
-      const { data, error: insertError } = await db.from("memories").insert({
-        owner_id: userId, project_id: projectId || null, source_id: memorySourceId || null,
-        title: title.trim(), content: content.trim(), category, confidence,
-        verified_at: confidence === "confirmed" ? new Date().toISOString() : null
-      }).select("id").single();
-      if (insertError) throw insertError;
-      await logActivity("memory", data.id, "create", { title: title.trim(), category, source_id: memorySourceId || null });
-      resetForm(); await load();
-    } catch (e) { setError(e instanceof Error ? e.message : "Enregistrement de la mémoire impossible."); }
-    finally { setBusy(false); }
+    try { await mutateKnowledge({ action: "create_memory", projectId: projectId || null, sourceId: memorySourceId || null, title: title.trim(), content: content.trim(), category, confidence }); resetForm(); await load(); }
+    catch (e) { setError(e instanceof Error ? e.message : "Enregistrement de la mémoire impossible."); } finally { setBusy(false); }
   }
 
   async function supersedeMemory(memory: Memory) {
-    if (!db || !userId || memory.status !== "active") return;
-    if (!window.confirm("Marquer cette mémoire comme remplacée ? Elle restera consultable dans l’historique.")) return;
+    if (memory.status !== "active" || !window.confirm("Marquer cette mémoire comme remplacée ? Elle restera consultable dans l’historique.")) return;
     setBusy(true); setError(""); setMessage("");
-    try {
-      const result = await db.from("memories").update({ status: "superseded" }).eq("id", memory.id).eq("owner_id", userId).eq("status", "active");
-      if (result.error) throw result.error;
-      await logActivity("memory", memory.id, "supersede", { title: memory.title, previous_status: "active" });
-      setMessage("Mémoire marquée comme remplacée ; son contenu est conservé dans l’historique.");
-      await load();
-    } catch (e) { setError(e instanceof Error ? e.message : "Impossible de mettre à jour le statut de la mémoire."); }
-    finally { setBusy(false); }
+    try { await mutateKnowledge({ action: "supersede_memory", id: memory.id, projectId: projectId || null }); setMessage("Mémoire marquée comme remplacée ; son contenu est conservé dans l’historique."); await load(); }
+    catch (e) { setError(e instanceof Error ? e.message : "Impossible de mettre à jour le statut de la mémoire."); } finally { setBusy(false); }
   }
 
   async function addSource() {
-    if (!db || !userId || !title.trim()) return;
+    if (!userId || !title.trim()) return;
     const selectedDossier = dossierId ? dossiers.find(row => row.id === dossierId) : null;
-    if (dossierId && (!selectedDossier || !isMioDossierLinkAllowed(selectedDossier.project_id, projectId || null))) {
-      setError("Le dossier sélectionné doit appartenir au projet actif."); return;
-    }
+    if (dossierId && (!selectedDossier || !isMioDossierLinkAllowed(selectedDossier.project_id, projectId || null))) { setError("Le dossier sélectionné doit appartenir au projet actif."); return; }
     if (sourceUri.trim() && !/^https?:\/\//i.test(sourceUri.trim())) { setError("L’URL doit commencer par http:// ou https://."); return; }
     setBusy(true); setError("");
-    try {
-      const { data, error: insertError } = await db.from("sources").insert({
-        owner_id: userId, project_id: projectId || null, dossier_id: dossierId || null,
-        source_type: sourceType, title: title.trim(), source_uri: sourceUri.trim() || null,
-        excerpt: excerpt.trim() || null
-      }).select("id").single();
-      if (insertError) throw insertError;
-      await logActivity("source", data.id, "capture", { title: title.trim() });
-      resetForm(); await load();
-    } catch (e) { setError(e instanceof Error ? e.message : "Enregistrement de la source impossible."); }
-    finally { setBusy(false); }
+    try { await mutateKnowledge({ action: "create_source", projectId: projectId || null, dossierId: dossierId || null, sourceType, title: title.trim(), sourceUri: sourceUri.trim(), excerpt: excerpt.trim() }); resetForm(); await load(); }
+    catch (e) { setError(e instanceof Error ? e.message : "Enregistrement de la source impossible."); } finally { setBusy(false); }
   }
 
   async function uploadDocument(file?: File) {
@@ -316,79 +291,54 @@ export default function MioKnowledgeWorkspace() {
   }
 
   async function removeRecord(type: Tab, id: string) {
-    if (!db || !client || !userId || !confirm("Supprimer définitivement cet élément ?")) return;
+    if (!confirm("Supprimer définitivement cet élément ?")) return;
     setBusy(true); setError(""); setMessage("");
     try {
       if (type === "documents") {
+        if (!client || !db || !userId) throw new Error("Session Mio indisponible.");
         const file = documents.find(row => row.id === id);
-        // Remove the private object first. If Storage refuses, keep its DB record
-        // so the exact storage_path remains available for a safe retry.
-        if (file) {
-          const removed = await client.storage.from(BUCKET).remove([file.storage_path]);
-          if (removed.error) throw new Error("Fichier non supprimé dans Storage ; sa fiche est conservée pour permettre une nouvelle tentative. " + removed.error.message);
-        }
+        if (file) { const removed = await client.storage.from(BUCKET).remove([file.storage_path]); if (removed.error) throw new Error("Fichier Storage non supprimé ; sa fiche est conservée. " + removed.error.message); }
         const result = await db.from("documents").delete().eq("id", id).eq("owner_id", userId);
-        if (result.error) {
-          if (file) setMessage("Fichier Storage supprimé, mais sa fiche reste présente. Relance la suppression pour terminer le nettoyage.");
-          throw result.error;
-        }
-      } else if (type === "dossiers") {
-        const result = await db.from("dossiers").delete().eq("id", id).eq("owner_id", userId);
-        if (result.error) throw result.error;
-        if (selectedDossierId === id) setSelectedDossierId("");
-      } else if (type === "memories") {
-        const result = await db.from("memories").delete().eq("id", id).eq("owner_id", userId);
-        if (result.error) throw result.error;
+        if (result.error) throw new Error("Fichier Storage supprimé, mais nettoyage de la fiche à terminer.");
       } else {
-        const result = await db.from("sources").delete().eq("id", id).eq("owner_id", userId);
-        if (result.error) throw result.error;
+        await mutateKnowledge({ action: type === "dossiers" ? "delete_dossier" : type === "memories" ? "delete_memory" : "delete_source", id, projectId: projectId || null });
+        if (type === "dossiers" && selectedDossierId === id) setSelectedDossierId("");
       }
-      await logActivity(type === "dossiers" ? "dossier" : type === "memories" ? "memory" : type === "sources" ? "source" : "document", id, "delete");
       await load();
-    } catch (e) { setError(e instanceof Error ? e.message : "Suppression impossible."); }
-    finally { setBusy(false); }
+    } catch (e) { setError(e instanceof Error ? e.message : "Suppression impossible."); } finally { setBusy(false); }
   }
 
   async function editRecord(type: "dossiers" | "memories" | "sources", row: Dossier | Memory | Source) {
-    if (!db || !userId) return;
+    if (!userId) return;
     const nextTitle = window.prompt("Titre", row.title);
     if (nextTitle === null) return;
     if (!nextTitle.trim() || nextTitle.trim().length > 250) { setError("Le titre doit contenir entre 1 et 250 caractères."); return; }
     setBusy(true); setError("");
     try {
-      let values: Record<string, unknown> = { title: nextTitle.trim() };
+      let payload: Record<string, unknown> = { id: row.id, title: nextTitle.trim(), projectId: projectId || null };
       if (type === "dossiers") {
-        const dossier = row as Dossier;
-        const nextDescription = window.prompt("Description", dossier.description ?? "");
+        const dossier = row as Dossier, nextDescription = window.prompt("Description", dossier.description ?? "");
         if (nextDescription === null) return;
         const nextStatus = window.prompt("Statut : open, in_progress, blocked, completed, archived", dossier.status);
         if (nextStatus === null) return;
-        if (!DOSSIER_STATUSES.includes(nextStatus)) throw new Error("Statut de dossier invalide.");
-        values = { ...values, description: nextDescription.trim() || null, status: nextStatus };
+        payload = { ...payload, action: "update_dossier", description: nextDescription.trim(), status: nextStatus };
       } else if (type === "memories") {
-        const memory = row as Memory;
-        const nextContent = window.prompt("Contenu de la mémoire", memory.content);
+        const memory = row as Memory, nextContent = window.prompt("Contenu de la mémoire", memory.content);
         if (nextContent === null) return;
         if (!nextContent.trim()) throw new Error("Le contenu de la mémoire ne peut pas être vide.");
         const nextConfidence = window.prompt("Niveau : confirmed, probable, unverified ou assumption", memory.confidence);
         if (nextConfidence === null) return;
-        if (!["confirmed", "probable", "unverified", "assumption"].includes(nextConfidence)) throw new Error("Niveau de confiance invalide.");
-        values = { ...values, content: nextContent.trim(), confidence: nextConfidence, verified_at: nextConfidence === "confirmed" ? new Date().toISOString() : null };
+        payload = { ...payload, action: "update_memory", content: nextContent.trim(), confidence: nextConfidence };
       } else {
-        const source = row as Source;
-        const nextUri = window.prompt("URL (facultative)", source.source_uri ?? "");
+        const source = row as Source, nextUri = window.prompt("URL (facultative)", source.source_uri ?? "");
         if (nextUri === null) return;
         if (nextUri.trim() && !/^https?:\/\//i.test(nextUri.trim())) throw new Error("L’URL doit commencer par http:// ou https://.");
         const nextExcerpt = window.prompt("Extrait / référence", source.excerpt ?? "");
         if (nextExcerpt === null) return;
-        values = { ...values, source_uri: nextUri.trim() || null, excerpt: nextExcerpt.trim() || null };
+        payload = { ...payload, action: "update_source", sourceUri: nextUri.trim(), excerpt: nextExcerpt.trim() };
       }
-      const result = await db.from(type).update(values).eq("id", row.id).eq("owner_id", userId);
-      if (result.error) throw result.error;
-      await logActivity(type === "dossiers" ? "dossier" : type === "memories" ? "memory" : "source", row.id, "update", { title: nextTitle.trim() });
-      setMessage("Modification enregistrée."); await load();
-    } catch (e) { setError(e instanceof Error ? e.message : "Modification impossible."); }
-    finally { setBusy(false); }
+      await mutateKnowledge(payload); setMessage("Modification enregistrée."); await load();
+    } catch (e) { setError(e instanceof Error ? e.message : "Modification impossible."); } finally { setBusy(false); }
   }
 
   async function openSource(source: Source) {
