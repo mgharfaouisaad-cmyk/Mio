@@ -109,6 +109,8 @@ test("consent, evidence review, privacy and immutable artifact fingerprints are 
   assert.ok(migration.includes("input_fingerprint ~ '^[0-9a-f]{64}$'"));
   assert.ok(migration.includes("checksum ~ '^[0-9a-f]{64}$'"));
   assert.ok(migration.includes("unique (owner_id, study_id, idempotency_key_hash)"));
+  assert.ok(migration.includes("create unique index mio_benchmark_observations_owner_request_uidx"));
+  assert.ok(migration.includes("on mio.benchmark_observations(owner_id, request_id)"));
 });
 
 
