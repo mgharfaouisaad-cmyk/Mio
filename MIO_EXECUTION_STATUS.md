@@ -645,3 +645,14 @@ Cet addendum prévaut sur les anciens états CI et les sections historiques ci-d
 - Candidate Benchmark hors migrations : les workflows `53293613285` et `53293617787` ont terminé avec succès, tests candidate et build Production inclus. Les runs `53293601990` et `53293606551` sur le commit précédent ont également réussi.
 - PR #16 demeure OPEN/DRAFT/non fusionnée. Aucun déploiement, DDL distant, mutation Supabase, ou opération Benchmark/EnterOS.
 - Prochaine étape sûre : achever la réconciliation du baseline local/distant et l'audit du chemin d'écriture transactionnel ; pas de DML direct ni de migration appliquée tant que ces contrôles ne sont pas terminés.
+
+
+### Addendum — adaptateurs de persistance Benchmark stricts, 2 janvier 2027
+- Ajout de `src/lib/mio/benchmark-persistence-adapter.mjs` et de ses types : mapping strict des études, sujets, participants, observations, runs, agrégats, rapports, publications et scores individuels.
+- Contrôles : owner exact, project scope explicite, étude exacte, UUID, dates ISO, valeurs numériques finies, consentements, preuve HTTP(S) sans credentials, revue complète, hash SHA-256, chemin Storage `owner/study/run/file`, seuil de cohorte, méthode approuvée et autorisation explicite pour score individuel.
+- Les agrégats, scores et publications échouent fermés si la méthode n'est pas approuvée ; les scores individuels échouent aussi sans autorisation privée explicite.
+- Tests ajoutés dans `scripts/test-mio-benchmark-persistence-adapter.mjs` et inclus dans les deux workflows CI.
+- CI sur commit `52e9759ee23654aeb9ee4092fa4a2cb62b0722ff` : runs `53293909101` et `53293904157` réussis, tous les tests Benchmark et build Production inclus.
+- Durcissement supplémentaire du chemin Storage et exigence explicite de contexte projet : commits ultérieurs `408692022b81fcd1fa253a43ccfc1aa2c93f20b8`, `fcf67f9d2a447cfe7cea2960a03fd4124e74bae7`, `e4748010845828e61ccb8b2cd30158ff61da0d27`, tests CI encore en cours.
+- Contrat documenté dans `docs/MIO_BENCHMARK_API_CONTRACT.md`. Les adaptateurs ne sont pas encore utilisés par une route ; la migration reste SELECT-only.
+- Aucun accès aux lignes Benchmark réelles, aucune écriture Supabase, aucune migration appliquée, aucun endpoint de mutation, aucun déploiement, aucune fusion.
