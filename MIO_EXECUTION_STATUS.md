@@ -3,8 +3,8 @@
 Dernière mise à jour : 2 janvier 2027  
 Dépôt : `mgharfaouisaad-cmyk/Mio`  
 Branche de travail : `mio-logical-isolation`  
-HEAD PR courant : `c243175e45ebfb5b7e11d06084a6e7a279089462` (documentation)  
-Dernier commit applicatif validé CI : `16ee0051559490760a71964689b9fe63d0e9f4ad`  
+HEAD PR courant : `b7e93d374057a1530e269b4afb4466d8321e7634` (matrice de capacités, PR #16)
+Dernier commit applicatif Benchmark validé par les deux workflows : `663c4cdb3a7389b66cc974abfe08b917313c7781`  
 PR #16 : ouverte en brouillon, non fusionnée.
 
 ## Garde-fous actifs — état courant
