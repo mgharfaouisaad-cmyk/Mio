@@ -72,6 +72,7 @@ export async function POST(request: Request) {
       if (!projectId) return NextResponse.json({ error: "Un projet est requis pour créer un dossier." }, { status: 400 });
       result = await db.from("dossiers").insert({ owner_id: user.id, project_id: projectId, title: (body.title as string).trim(), description: (body.description as string || "").trim() || null }).select("id").single();
     } else if (action === "create_memory") {
+      if (!validText(body.content, 20000)) return NextResponse.json({ error: "Le contenu de la mémoire est obligatoire." }, { status: 400 });
       if (body.confidence !== undefined && !["confirmed","probable","unverified","assumption"].includes(String(body.confidence))) return NextResponse.json({ error: "Niveau de confiance invalide." }, { status: 400 });
       if (sourceId) {
         const { data: source, error } = await db.from("sources").select("id,project_id").eq("id", sourceId).eq("owner_id", user.id).maybeSingle();
