@@ -85,7 +85,7 @@ for (const name of ["uploadDocument", "openDocument"]) {
   assert.doesNotMatch(body, /storage\.from\(/, name + " must not access Storage directly in the browser");
 }
 const removeStart = knowledgeComponent.indexOf("async function removeRecord(");
-const removeEnd = knowledgeComponent.indexOf("\\n  async function ", removeStart + 1);
+const removeEnd = knowledgeComponent.indexOf("\n  async function ", removeStart + 1);
 assert.doesNotMatch(knowledgeComponent.slice(removeStart, removeEnd), /storage\.from\(|db\.from\(["\x27]documents/, "document deletion must use the server API");
 
 const workspacePage = await readFile(new URL("../src/app/mio/page.tsx", import.meta.url), "utf8");
