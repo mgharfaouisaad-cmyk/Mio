@@ -88,6 +88,11 @@ function validFingerprint(value, code) {
   return value;
 }
 
+function validCohortFingerprint(value, code) {
+  if (typeof value !== "string" || !/^[0-9a-f]{32}$/.test(value)) fail(code);
+  return value;
+}
+
 function objectValue(value, code) {
   if (!isRecord(value)) fail(code);
   return value;
@@ -300,6 +305,7 @@ export function mapBenchmarkAggregateSliceRow(row, {
     sizeBand: nullableString(row.size_band, "benchmark_size_band_invalid"),
     currency: nullableString(row.currency, "benchmark_currency_invalid"),
     cohortSize,
+    cohortFingerprint: validCohortFingerprint(row.cohort_fingerprint, "benchmark_aggregate_cohort_fingerprint_invalid"),
     mean: finiteNumber(row.mean_value, "benchmark_aggregate_value_invalid"),
     median,
     percentile25,
