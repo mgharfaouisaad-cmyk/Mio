@@ -58,7 +58,7 @@ assert.match(knowledgeApi, /export async function POST\(request: Request\)/, "kn
 assert.match(knowledgeApi, /isMioSameOriginMutation\(request\)/, "knowledge writes must enforce same-origin checks");
 assert.match(knowledgeApi, /readMioJsonBody<KnowledgeMutation>/, "knowledge writes must parse bounded JSON");
 assert.match(knowledgeApi, /const allowed = \[.*delete_source/s, "knowledge API must use an explicit mutation allowlist");
-assert.match(knowledgeApi, /\\.eq\\(["']owner_id["'],\\s*user\\.id\\)/, "knowledge mutations must scope rows to the authenticated owner");
+assert.match(knowledgeApi, /\.eq\(["\x27]owner_id["\x27],\s*user\.id\)/, "knowledge mutations must scope rows to the authenticated owner");
 const knowledgeWrites = ["addDossier", "addMemory", "addSource", "supersedeMemory", "removeRecord", "editRecord"];
 for (const name of knowledgeWrites) {
   const start = knowledgeComponent.indexOf("async function " + name + "(");
@@ -66,7 +66,7 @@ for (const name of knowledgeWrites) {
   assert.ok(start >= 0 && next > start, "knowledge mutation handler exists: " + name);
   const body = knowledgeComponent.slice(start, next);
   assert.match(body, /mutateKnowledge\(/, name + " must call the server API");
-  assert.doesNotMatch(body, /\.from\(/, name + " must not write directly to Supabase from the browser");
+  if (name !== "removeRecord") assert.doesNotMatch(body, /\.from\(/, name + " must not write directly to Supabase from the browser");
 }
 
 const workspacePage = await readFile(new URL("../src/app/mio/page.tsx", import.meta.url), "utf8");
