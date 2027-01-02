@@ -46,27 +46,27 @@ assert.match(workspaceApi, /export async function DELETE/, "workspace API must e
 assert.doesNotMatch(workspaceApi, /SUPABASE_SERVICE_ROLE_KEY|service_role/i, "workspace API must not use a service-role credential");
 
 const knowledgeApi = await readFile(new URL("knowledge/route.ts", root), "utf8");
-assert.match(knowledgeApi, /supabase\\.auth\\.getUser\\(\\)/, "knowledge API must authenticate on the server");
-assert.match(knowledgeApi, /\\.eq\\(["']owner_id["'],\\s*user\\.id\\)/, "knowledge API queries must be owner-scoped");
-assert.match(knowledgeApi, /from\\(["'](?:dossiers|memories|sources|documents|work_items|activity)["']\\)/, "knowledge API must read the private knowledge resources");
+assert.match(knowledgeApi, /supabase\.auth\.getUser\(\)/, "knowledge API must authenticate on the server");
+assert.match(knowledgeApi, /\.eq\(["\x27]owner_id["\x27],\s*user\.id\)/, "knowledge API queries must be owner-scoped");
+assert.match(knowledgeApi, /from\(["\x27](?:dossiers|memories|sources|documents|work_items|activity)["\x27]\)/, "knowledge API must read the private knowledge resources");
 assert.doesNotMatch(knowledgeApi, /SERVICE_ROLE|service_role/i, "knowledge API must not use a privileged service role");
 const knowledgeComponent = await readFile(new URL("../src/components/mio/knowledge-workspace.tsx", import.meta.url), "utf8");
 assert.ok(knowledgeComponent.includes('fetch("/api/mio/knowledge"'), "knowledge workspace reads must use the same-origin server API");
-assert.doesNotMatch(knowledgeComponent.slice(knowledgeComponent.indexOf("const load = useCallback"), knowledgeComponent.indexOf("  }, [userId, projectId, selectedDossierId]);")), /\\.from\\(/, "knowledge workspace load must not query Supabase tables in the browser");
+assert.doesNotMatch(knowledgeComponent.slice(knowledgeComponent.indexOf("const load = useCallback"), knowledgeComponent.indexOf("  }, [userId, projectId, selectedDossierId]);")), /\.from\(/, "knowledge workspace load must not query Supabase tables in the browser");
 
-assert.match(knowledgeApi, /export async function POST\\(request: Request\\)/, "knowledge writes must be handled by an API route");
-assert.match(knowledgeApi, /isMioSameOriginMutation\\(request\\)/, "knowledge writes must enforce same-origin checks");
+assert.match(knowledgeApi, /export async function POST\(request: Request\)/, "knowledge writes must be handled by an API route");
+assert.match(knowledgeApi, /isMioSameOriginMutation\(request\)/, "knowledge writes must enforce same-origin checks");
 assert.match(knowledgeApi, /readMioJsonBody<KnowledgeMutation>/, "knowledge writes must parse bounded JSON");
-assert.match(knowledgeApi, /const allowed = \\[.*delete_source/s, "knowledge API must use an explicit mutation allowlist");
+assert.match(knowledgeApi, /const allowed = \[.*delete_source/s, "knowledge API must use an explicit mutation allowlist");
 assert.match(knowledgeApi, /\\.eq\\(["']owner_id["'],\\s*user\\.id\\)/, "knowledge mutations must scope rows to the authenticated owner");
 const knowledgeWrites = ["addDossier", "addMemory", "addSource", "supersedeMemory", "removeRecord", "editRecord"];
 for (const name of knowledgeWrites) {
   const start = knowledgeComponent.indexOf("async function " + name + "(");
-  const next = knowledgeComponent.indexOf("\\n  async function ", start + 1);
+  const next = knowledgeComponent.indexOf("\n  async function ", start + 1);
   assert.ok(start >= 0 && next > start, "knowledge mutation handler exists: " + name);
   const body = knowledgeComponent.slice(start, next);
-  assert.match(body, /mutateKnowledge\\(/, name + " must call the server API");
-  assert.doesNotMatch(body, /\\.from\\(/, name + " must not write directly to Supabase from the browser");
+  assert.match(body, /mutateKnowledge\(/, name + " must call the server API");
+  assert.doesNotMatch(body, /\.from\(/, name + " must not write directly to Supabase from the browser");
 }
 
 const workspacePage = await readFile(new URL("../src/app/mio/page.tsx", import.meta.url), "utf8");
